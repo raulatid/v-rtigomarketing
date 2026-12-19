@@ -4,7 +4,6 @@ import { createLimiter } from './rateLimit'
 import type { MailConfig } from './config'
 import type { RenderedEmail } from './renderEmail'
 import type { SendOutcome } from './resend'
-import { BUDGET_RANGES, REVENUE_RANGES } from '../src/content/site'
 
 /**
  * A typed stand-in for the transport. Typed rather than inferred so that
@@ -58,8 +57,6 @@ const contactBody = {
 
 const auditBody = {
   plan: 'auditoria-seo-completa',
-  revenue: REVENUE_RANGES[0],
-  budget: BUDGET_RANGES[0],
   name: 'Nombre Prueba',
   email: 'prueba@example.com',
   website: 'example.com',
@@ -116,12 +113,13 @@ describe('a submission that should arrive', () => {
     expect(message.subject).toMatch(/auditor/i)
     // Normalised on the way through, so the recipient sees what was checked.
     expect(message.text).toContain('https://example.com/')
-    // The whole point of the two business-context fields is that a person reads them,
-    // so "it validated" is not the assertion that matters — "it arrived" is.
-    // This is the end of the path the plan names: UI -> validation -> payload
-    // -> server validation -> email.
-    expect(message.text).toContain(auditBody.revenue)
-    expect(message.text).toContain(auditBody.budget)
+    // "It validated" is not the assertion that matters — "it arrived" is. This
+    // is the end of the path the plan names: UI -> validation -> payload ->
+    // server validation -> email.
+    expect(message.text).toContain(auditBody.name)
+    expect(message.text).toContain(auditBody.email)
+    // Not asked for since 2026-12-19.
+    expect(message.text).not.toMatch(/facturación|presupuesto/i)
   })
 
   it('accepts a form somebody left open for an hour', async () => {

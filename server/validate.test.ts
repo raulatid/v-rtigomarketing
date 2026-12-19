@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { parseAuditBody, parseContactBody, CAPS, PLANS } from './validate'
-import { BUDGET_RANGES, REVENUE_RANGES } from '../src/content/site'
 
 /**
  * The server's own reading of a submission. The client validates too, and these
@@ -16,8 +15,6 @@ import { BUDGET_RANGES, REVENUE_RANGES } from '../src/content/site'
 
 const audit = {
   plan: 'auditoria-seo-completa',
-  revenue: REVENUE_RANGES[0],
-  budget: BUDGET_RANGES[0],
   name: 'Nombre Prueba',
   email: 'prueba@example.com',
   website: 'https://example.com',
@@ -271,35 +268,12 @@ describe('the audit form in particular', () => {
     }
   })
 
-  it('accepts each billing range the dropdown offers and nothing else', () => {
-    // Read from the generated content, like PLANS above: the ranges are the
-    // client's, in Sanity, and the point is the CLOSED set.
-    expect(REVENUE_RANGES.length).toBeGreaterThan(0)
-    for (const range of REVENUE_RANGES) {
-      expect(auditValue({ revenue: range }).revenue, range).toBe(range)
-    }
-    // What the field accepted when it was free text is refused now, and so is
-    // a near-miss of a real range.
-    for (const revenue of ['', '   ', '20k / 100k', REVENUE_RANGES[0] + ' aprox.', 42]) {
-      expect(auditFields({ revenue }), String(revenue)).toHaveProperty('revenue')
-    }
-    expect(auditFields({ revenue: undefined })).toHaveProperty('revenue')
-    expect(auditFields({ revenue: 'a'.repeat(CAPS.revenue + 1) })).toHaveProperty('revenue')
-  })
-
-  it('accepts each monthly-budget bracket the dropdown offers and nothing else', () => {
-    // The same closed set as the billing range, since 2026-09-18.
-    expect(BUDGET_RANGES.length).toBeGreaterThan(0)
-    for (const range of BUDGET_RANGES) {
-      expect(auditValue({ budget: range }).budget, range).toBe(range)
-    }
-    // What the field accepted when it was free text is refused now, and so is
-    // a near-miss of a real bracket.
-    for (const budget of ['', '   ', 'aprox. 3.000 al mes', BUDGET_RANGES[0] + ' aprox.', 42]) {
-      expect(auditFields({ budget }), String(budget)).toHaveProperty('budget')
-    }
-    expect(auditFields({ budget: undefined })).toHaveProperty('budget')
-    expect(auditFields({ budget: 'a'.repeat(CAPS.budget + 1) })).toHaveProperty('budget')
+  it('accepts and drops the two money fields a tab from before 2026-12-19 still sends', () => {
+    // The form stopped asking for turnover and monthly budget that day. A page
+    // left open across the deploy posts them anyway, and that is a real lead:
+    // the request goes through, and neither value is kept.
+    const value = auditValue({ revenue: 'Menos de 100.000 €', budget: 'Menos de 1.000 €' })
+    expect(Object.keys(value).sort()).toEqual(['email', 'name', 'phone', 'plan', 'website'])
   })
 
   it('treats the phone as the one optional field', () => {

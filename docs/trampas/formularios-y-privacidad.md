@@ -11,8 +11,8 @@ Errores reales y comportamientos que parecen bugs pero son intencionados. Las de
 5. **Con el remitente sandbox de Resend hace falta `MAIL_TO_OVERRIDE`.** Sin él, `server/config.ts` rechaza la configuración: el sandbox solo entrega al dueño de la cuenta.
 6. **Un honeypot relleno responde éxito y no envía nada.** Es el único «éxito» falso del código, y es intencionado: un rechazo le diría al script qué campo dejar vacío. Fija: `e2e/forms.spec.ts` («a filled honeypot is accepted and silently discarded»).
 7. **El limitador es por instancia y orientativo.** Cada instancia de función tiene sus contadores, y la IP sale de `x-forwarded-for`, que no es una identidad.
-8. **Cambiar `contactEmail`, los tramos o los mensajes en Sanity no hace nada hasta redesplegar.** `server/recipient.ts` y `server/validate.ts` leen el contenido generado en el build.
-9. **`CAPS.revenue` y `CAPS.budget` son copias de `EDITORIAL_BOUNDS` y nadie comprueba que coincidan.** Solo lo dice un comentario en `server/validate.ts`. Si cambias el límite en `editorialBounds.ts`, cámbialo también en el servidor. Sin test.
+8. **Cambiar `contactEmail` o los mensajes en Sanity no hace nada hasta redesplegar.** `server/recipient.ts` lee el contenido generado en el build.
+9. **`revenue` y `budget` pueden llegar al servidor aunque el formulario ya no los pida** (desde el 2026-12-19): los manda una pestaña abierta desde antes. Se ignoran sin error, a propósito. Fija: `server/validate.test.ts`.
 
 ## Consentimiento
 
@@ -61,4 +61,4 @@ Errores reales y comportamientos que parecen bugs pero son intencionados. Las de
 | `vercel.json` | `scripts/vercelConfig.test.ts`; tras desplegar, comprobar que responde el despliegue nuevo |
 | Textos legales y de cookies | revisión del texto en el dataset de producción frente a lo que carga el código |
 
-**Sin cobertura:** `CAPS` frente a `EDITORIAL_BOUNDS`; la semilla de Playwright frente a `CONSENT_VERSION`; la CSP real con GA4 cargado en producción; que los textos visibles describan lo que de verdad se carga.
+**Sin cobertura:** la semilla de Playwright frente a `CONSENT_VERSION`; la CSP real con GA4 cargado en producción; que los textos visibles describan lo que de verdad se carga.

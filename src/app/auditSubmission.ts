@@ -34,17 +34,6 @@ export interface AuditRequest {
    * `server/validate.ts` and with submissions already in the client's inbox.
    */
   plan: string
-  /**
-   * Turnover band: one of the client's ranges from Sanity, verbatim — the
-   * dropdown's label is its value. Never parsed; it travels as text into an
-   * email a human reads.
-   */
-  revenue: string
-  /**
-   * Monthly budget: one of the client's brackets from Sanity, verbatim, on the
-   * same terms as `revenue` (free text until 2026-09-18).
-   */
-  budget: string
   name: string
   email: string
   website: string

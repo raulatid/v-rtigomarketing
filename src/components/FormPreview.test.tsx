@@ -49,15 +49,13 @@ it('renders the contact draft, updates its confirmation, and refuses submissions
   expect(focus).not.toHaveBeenCalled()
 })
 
-it('uses draft audit ranges without changing camera state or submitting', () => {
+it('previews the audit form without changing camera state or submitting', () => {
   const submit = vi.fn()
   const initial = {...auditView}
-  const preview = {state: 'form' as const, revenueRanges: ['Rango del borrador'], budgetRanges: ['Presupuesto del borrador'], successTitle: 'Recibido', successBody: 'Respuesta del borrador'}
+  const preview = {state: 'form' as const, successTitle: 'Recibido', successBody: 'Respuesta del borrador'}
   act(() => root.render(<AuditSection ready={false} onOpenChange={() => {}} onOpenLegal={() => {}}
     submit={submit} preview={preview} />))
-  expect(container.querySelectorAll('.audit-field')).toHaveLength(7)
-  expect(container.querySelector('#audit-revenue')?.textContent).toContain('Rango del borrador')
-  expect(container.querySelector('#audit-budget')?.textContent).toContain('Presupuesto del borrador')
+  expect(container.querySelectorAll('.audit-field')).toHaveLength(5)
   act(() => {container.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))})
   expect(submit).not.toHaveBeenCalled()
   expect(auditView).toEqual(initial)

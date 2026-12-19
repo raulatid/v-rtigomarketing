@@ -389,23 +389,6 @@ export function siteSettingsProblems(entry: SiteSettings): Problem[] {
   if (!nonEmpty(entry.contactSuccessTitle)) at('contactSuccessTitle', 'must be a non-empty string')
   if (!nonEmpty(entry.contactSuccessBody)) at('contactSuccessBody', 'must be a non-empty string')
 
-  // The audit form's billing dropdown. Empty is a required select with nothing
-  // to pick — a form nobody can send, since the server refuses anything not in
-  // this list — and a duplicate is one option shown twice. The mapper supplies
-  // placeholders for an absent list, so either here means it was bypassed.
-  // The monthly-budget dropdown (2026-09-18) is the same arrangement.
-  for (const key of ['revenueRanges', 'budgetRanges'] as const) {
-    const ranges = entry[key]
-    if (!Array.isArray(ranges) || ranges.length === 0) {
-      at(key, 'at least one required')
-    } else {
-      ranges.forEach((range, i) => {
-        if (!nonEmpty(range)) at(key + '[' + i + ']', 'must be a non-empty string')
-        else if (ranges.indexOf(range) !== i) at(key + '[' + i + ']', 'is listed twice')
-      })
-    }
-  }
-
   // The footer renders this list and the contact section links it. An empty one
   // leaves the site with no way to reach anybody, which is a content mistake
   // worth stopping a deployment for.

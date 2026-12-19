@@ -3,11 +3,9 @@ import { SITE_SETTINGS } from './generated/siteSettings'
 import { siteSettingsProblems } from './invariants'
 import {
   BOOKING_LABEL,
-  BUDGET_RANGES,
   BOOKING_URL,
   CONTACT_EMAIL,
   COPYRIGHT,
-  REVENUE_RANGES,
   SITE_PHONES,
 } from './site'
 import { LEGAL_DOCS } from './legal'
@@ -63,21 +61,6 @@ describe('the compatibility adapter', () => {
     // own, and this is what makes that safe.
     expect(BOOKING_LABEL).toBe(SITE_SETTINGS[0].bookingLabel)
     expect(BOOKING_LABEL.length).toBeGreaterThan(0)
-  })
-
-  it('always has billing ranges for the audit dropdown', () => {
-    // The build substitutes placeholders when the CMS has none, so the select
-    // can never render with nothing to pick — which would be a form nobody can
-    // send, since the server refuses anything outside this list.
-    expect(REVENUE_RANGES).toEqual(SITE_SETTINGS[0].revenueRanges)
-    expect(REVENUE_RANGES.length).toBeGreaterThan(0)
-    expect(new Set(REVENUE_RANGES).size).toBe(REVENUE_RANGES.length)
-  })
-
-  it('always has monthly-budget brackets for the audit dropdown', () => {
-    expect(BUDGET_RANGES).toEqual(SITE_SETTINGS[0].budgetRanges)
-    expect(BUDGET_RANGES.length).toBeGreaterThan(0)
-    expect(new Set(BUDGET_RANGES).size).toBe(BUDGET_RANGES.length)
   })
 
   it('offers at least one dialable number', () => {

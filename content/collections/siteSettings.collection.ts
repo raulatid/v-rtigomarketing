@@ -49,12 +49,6 @@ const {
   successTitle: SUCCESS_TITLE_MAX,
   /** Two lines under that heading. */
   successBody: SUCCESS_BODY_MAX,
-  /** One option in the audit form's billing dropdown. */
-  revenueRange: REVENUE_RANGE_MAX,
-  revenueRanges: REVENUE_RANGES_MAX,
-  /** One option in the audit form's monthly-budget dropdown. */
-  budgetRange: BUDGET_RANGE_MAX,
-  budgetRanges: BUDGET_RANGES_MAX,
 } = EDITORIAL_BOUNDS.siteSettings
 
 /**
@@ -205,64 +199,6 @@ function headlineCopy(
   return text(report, path, raw, { max })
 }
 
-/**
- * The audit form's billing ranges before the client has given us any.
- *
- * PLACEHOLDERS. The client did not know their brackets when the dropdown was
- * built (2026-09-14) and will write them in the Studio; these four are seeded
- * into the dataset as well, so the editor sees them as something to replace.
- * The fallback is the SUCCESS_FALLBACKS reasoning again — a dataset that
- * predates the field must still build — with a sharper edge: the select is
- * required and the server refuses anything outside this list, so an empty one
- * would be a form nobody can send.
- */
-const REVENUE_RANGES_FALLBACK = [
-  'Menos de 100.000 €',
-  '100.000 - 500.000 €',
-  '500.000 - 1.000.000 €',
-  'Más de 1.000.000 €',
-] as const
-
-/**
- * The audit form's monthly-budget brackets before the client has given us any
- * (2026-09-18). PLACEHOLDERS, for exactly the reasons above: the field was
- * free text until the client asked for a dropdown like the billing one, and
- * they will write their own brackets in the Studio.
- */
-const BUDGET_RANGES_FALLBACK = [
-  'Menos de 1.000 €',
-  '1.000 - 2.000 €',
-  '2.000 - 5.000 €',
-  'Más de 5.000 €',
-] as const
-
-/**
- * Each range is at once the option's label and the value the form submits,
- * so a present list is held to what a `<select>` needs: bounded, no blank
- * entries, and no two alike (one option shown twice, and a duplicate React key).
- * Shared by the two range dropdowns, which differ only in bounds and fallback.
- */
-function rangeList(
-  report: Report,
-  path: string,
-  raw: unknown,
-  bounds: { each: number; count: number; fallback: readonly string[] },
-): string[] | undefined {
-  if (raw === null || raw === undefined || (Array.isArray(raw) && raw.length === 0)) {
-    return [...bounds.fallback]
-  }
-  const ranges = boundedArray(report, path, raw, bounds.count, (r, p, v) =>
-    text(r, p, v, { max: bounds.each }),
-  )
-  if (ranges === undefined) return undefined
-  for (const [i, range] of ranges.entries()) {
-    if (ranges.indexOf(range) !== i) {
-      return report.fail(path + '[' + i + ']', JSON.stringify(range) + ' is listed twice')
-    }
-  }
-  return ranges
-}
-
 function phone(report: Report, path: string, raw: unknown): SitePhone | undefined {
   if (raw === null || typeof raw !== 'object') {
     return report.fail(path, 'expected an object')
@@ -311,8 +247,6 @@ export const siteSettingsCollection = collection<SiteSettings>({
       auditSuccessBody,
       contactSuccessTitle,
       contactSuccessBody,
-      revenueRanges,
-      budgetRanges,
       cookieCopy
     }`,
   },
@@ -380,16 +314,6 @@ export const siteSettingsCollection = collection<SiteSettings>({
       source.contactSuccessBody,
       SUCCESS_BODY_MAX,
     )
-    const ranges = rangeList(scoped, 'revenueRanges', source.revenueRanges, {
-      each: REVENUE_RANGE_MAX,
-      count: REVENUE_RANGES_MAX,
-      fallback: REVENUE_RANGES_FALLBACK,
-    })
-    const budgets = rangeList(scoped, 'budgetRanges', source.budgetRanges, {
-      each: BUDGET_RANGE_MAX,
-      count: BUDGET_RANGES_MAX,
-      fallback: BUDGET_RANGES_FALLBACK,
-    })
     const cookieCopy = { ...DEFAULT_COOKIE_COPY }
     if (source.cookieCopy != null) {
       if (typeof source.cookieCopy !== 'object' || Array.isArray(source.cookieCopy)) {
@@ -415,9 +339,7 @@ export const siteSettingsCollection = collection<SiteSettings>({
       auditSuccessTitle === undefined ||
       auditSuccessBody === undefined ||
       contactSuccessTitle === undefined ||
-      contactSuccessBody === undefined ||
-      ranges === undefined ||
-      budgets === undefined
+      contactSuccessBody === undefined
     ) {
       return { ok: false, problems }
     }
@@ -440,8 +362,6 @@ export const siteSettingsCollection = collection<SiteSettings>({
       auditSuccessBody,
       contactSuccessTitle,
       contactSuccessBody,
-      revenueRanges: ranges,
-      budgetRanges: budgets,
       cookieCopy,
     }
 

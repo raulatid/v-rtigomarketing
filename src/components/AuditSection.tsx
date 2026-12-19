@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom'
 import { auditView, shiftsFor, type AuditPhase } from '../app/auditView'
 import { submitAuditRequest, type SubmitAuditRequest } from '../app/auditSubmission'
 import { codeOf, fieldsOf, type SubmissionErrorCode } from '../app/submissionError'
-import { BUDGET_RANGES, FORM_MESSAGES, REVENUE_RANGES, type LegalDocId } from '../content/site'
+import { FORM_MESSAGES, type LegalDocId } from '../content/site'
 import { ownsEscape, trapTab } from './focusTrap'
 
 /**
@@ -53,7 +53,7 @@ const REDUCED_MS = 60
 // full width in CSS and the camera recomposition is skipped (plan 005 §13).
 const MOBILE_MAX = 768
 
-type Field = 'plan' | 'name' | 'email' | 'website' | 'phone' | 'revenue' | 'budget'
+type Field = 'plan' | 'name' | 'email' | 'website' | 'phone'
 type Values = Record<Field, string>
 type Errors = Partial<Record<Field, string>>
 
@@ -63,8 +63,6 @@ type Errors = Partial<Record<Field, string>>
 // inbox, and renaming it would break both for a caption.
 const FIELD_ORDER: Field[] = [
   'plan',
-  'revenue',
-  'budget',
   'name',
   'email',
   'website',
@@ -128,27 +126,6 @@ const FIELD_DEFS: Record<Field, FieldDef> = {
       { value: 'estrategia-marketing', label: 'Estrategias de marketing' },
     ],
   },
-  // Free text until 2026-09-14; a select now, at the client's request. The
-  // brackets are THEIRS, edited in Sanity (Ajustes del sitio), because they did
-  // not know them when this was built — so, unlike the services above, the
-  // options are content rather than code. The label is the value: nothing
-  // downstream parses it, it travels as text into an email a person reads.
-  // `server/validate.ts` checks it against the same generated list.
-  revenue: {
-    kind: 'select',
-    label: 'Rango de facturación de tu empresa',
-    placeholder: 'Selecciona un rango',
-    options: REVENUE_RANGES.map((range) => ({ value: range, label: range })),
-  },
-  // Free text until 2026-09-18; a select now, at the client's request, on the
-  // same terms as the billing range above: the brackets are content edited in
-  // Sanity, the label is the value, and the server checks the closed set.
-  budget: {
-    kind: 'select',
-    label: 'Presupuesto mensual',
-    placeholder: 'Selecciona un rango',
-    options: BUDGET_RANGES.map((range) => ({ value: range, label: range })),
-  },
   name: {
     kind: 'input',
     label: 'Nombre completo',
@@ -186,22 +163,6 @@ const FIELD_DEFS: Record<Field, FieldDef> = {
 
 /** One rule for the «(opcional)» a reader sees and the aria-required one hears. */
 const isOptional = (def: FieldDef) => def.kind === 'input' && def.optional === true
-
-/**
- * The definition a field renders with. The two range selects take their
- * options from `content` rather than from FIELD_DEFS, because the Studio's
- * preview passes a DRAFT's ranges and the live form the generated ones.
- */
-function fieldDef(
-  field: Field,
-  content: { revenueRanges: readonly string[]; budgetRanges: readonly string[] },
-): FieldDef {
-  const def = FIELD_DEFS[field]
-  const ranges =
-    field === 'revenue' ? content.revenueRanges : field === 'budget' ? content.budgetRanges : null
-  if (ranges === null || def.kind !== 'select') return def
-  return { ...def, options: ranges.map((range) => ({ value: range, label: range })) }
-}
 
 /** Decorative: the field's state is already in aria-invalid and the error text. */
 function FieldCheck() {
@@ -289,8 +250,6 @@ function AuditField({
 
 const EMPTY_VALUES: Values = {
   plan: '',
-  revenue: '',
-  budget: '',
   name: '',
   email: '',
   website: '',
@@ -337,8 +296,6 @@ function websiteProblem(raw: string): string | undefined {
 function validate(values: Values): Errors {
   const errors: Errors = {}
   if (!values.plan) errors.plan = 'Selecciona un servicio.'
-  if (!values.revenue) errors.revenue = 'Selecciona tu rango de facturación.'
-  if (!values.budget) errors.budget = 'Selecciona tu presupuesto mensual.'
   if (!values.name.trim()) errors.name = 'Introduce tu nombre.'
   if (!values.email.trim()) errors.email = 'Introduce tu email.'
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email.trim()))
@@ -394,8 +351,6 @@ interface Props {
   /** Editorial rendering: no scene writes, focus changes or requests. */
   preview?: {
     state: 'form' | 'success'
-    revenueRanges: readonly string[]
-    budgetRanges: readonly string[]
     successTitle: string
     successBody: string
   }
@@ -468,8 +423,6 @@ export function AuditSection({
   const phase: AuditPhase = preview ? 'open' : livePhase
   const submission: Submission = preview ? (preview.state === 'success' ? 'success' : 'idle') : liveSubmission
   const content = preview ?? {
-    revenueRanges: REVENUE_RANGES,
-    budgetRanges: BUDGET_RANGES,
     successTitle: FORM_MESSAGES.auditTitle, successBody: FORM_MESSAGES.auditBody,
   }
 
@@ -998,7 +951,7 @@ export function AuditSection({
                       key={field}
                       idPrefix={idPrefix}
                       field={field}
-                      def={fieldDef(field, content)}
+                      def={FIELD_DEFS[field]}
                       controlProps={fieldProps(field)}
                       onChange={(value) => setValue(field, value)}
                       error={errorLine(field)}

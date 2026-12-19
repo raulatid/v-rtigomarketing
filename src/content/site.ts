@@ -72,20 +72,6 @@ export const FORM_MESSAGES = {
 } as const
 
 /**
- * The audit form's billing ranges, in the order the client listed them in
- * Sanity. Read by the dropdown AND by `server/validate.ts`, which refuses any
- * value not in this list — both ship from the same build, so they agree.
- */
-export const REVENUE_RANGES: readonly string[] = settings.revenueRanges
-
-/**
- * The audit form's monthly-budget brackets (2026-09-18), the same arrangement
- * as the billing ranges: the client's list from Sanity, read by the dropdown
- * and by `server/validate.ts` as a closed set.
- */
-export const BUDGET_RANGES: readonly string[] = settings.budgetRanges
-
-/**
  * The home page's h1 and the line under it. `index.html` carries the same two
  * strings, written by the build (`siteHead` in vite.config.ts), and
  * `HomeHeadline` replaces that copy when React mounts.

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuditSection } from './AuditSection'
 import type { AuditRequest } from '../app/auditSubmission'
 import { SubmissionError } from '../app/submissionError'
-import { BUDGET_RANGES, FORM_MESSAGES, REVENUE_RANGES } from '../content/site'
+import { FORM_MESSAGES } from '../content/site'
 
 // The submission flow's state model: idle → submitting → success | error.
 // What these pin down, in order of importance:
@@ -24,8 +24,6 @@ const VALID: Record<string, string> = {
   name: 'Nombre Prueba',
   email: 'prueba@example.com',
   website: 'https://example.com',
-  revenue: REVENUE_RANGES[0],
-  budget: BUDGET_RANGES[0],
 }
 
 let container: HTMLDivElement
@@ -186,8 +184,6 @@ function openAndFill() {
   })
   act(() => {
     pick(document.querySelector<HTMLSelectElement>('#audit-plan')!, 'auditoria-seo-completa')
-    pick(document.querySelector<HTMLSelectElement>('#audit-revenue')!, VALID.revenue)
-    pick(document.querySelector<HTMLSelectElement>('#audit-budget')!, VALID.budget)
     type(document.querySelector<HTMLInputElement>('#audit-name')!, VALID.name)
     type(document.querySelector<HTMLInputElement>('#audit-email')!, VALID.email)
     type(document.querySelector<HTMLInputElement>('#audit-website')!, VALID.website)
@@ -202,31 +198,17 @@ function submitForm() {
   })
 }
 
-describe('the billing range', () => {
-  it('is a dropdown of exactly the ranges from Sanity, in order', () => {
+describe('what the audit form asks for', () => {
+  it('asks for a service and contact details, and nothing about money', () => {
     mount(() => Promise.resolve())
-    const select = document.querySelector<HTMLSelectElement>('#audit-revenue')!
-    expect(select.tagName).toBe('SELECT')
-    // The first option is the disabled placeholder, the empty value the
-    // form's validation rejects.
-    const [placeholder, ...ranges] = Array.from(select.options)
-    expect(placeholder.value).toBe('')
-    expect(placeholder.disabled).toBe(true)
-    expect(ranges.map((o) => o.value)).toEqual([...REVENUE_RANGES])
-    expect(ranges.map((o) => o.textContent)).toEqual([...REVENUE_RANGES])
-  })
-})
-
-describe('the monthly budget', () => {
-  it('is a dropdown of exactly the brackets from Sanity, in order', () => {
-    mount(() => Promise.resolve())
-    const select = document.querySelector<HTMLSelectElement>('#audit-budget')!
-    expect(select.tagName).toBe('SELECT')
-    const [placeholder, ...ranges] = Array.from(select.options)
-    expect(placeholder.value).toBe('')
-    expect(placeholder.disabled).toBe(true)
-    expect(ranges.map((o) => o.value)).toEqual([...BUDGET_RANGES])
-    expect(ranges.map((o) => o.textContent)).toEqual([...BUDGET_RANGES])
+    const controls = document.querySelectorAll('.audit-field input, .audit-field select')
+    expect(Array.from(controls, (control) => control.id)).toEqual([
+      'audit-plan',
+      'audit-name',
+      'audit-email',
+      'audit-website',
+      'audit-phone',
+    ])
   })
 })
 
@@ -340,7 +322,7 @@ describe('when an audit field says it is wrong', () => {
     mount(() => Promise.resolve())
     openPanel()
     submitForm()
-    for (const field of ['plan', 'revenue', 'budget', 'name', 'email', 'website']) {
+    for (const field of ['plan', 'name', 'email', 'website']) {
       expect(auditControl(field).getAttribute('aria-invalid')).toBe('true')
     }
     expect(auditControl('phone').getAttribute('aria-invalid')).toBeNull()
@@ -499,7 +481,7 @@ describe('what the audit form tells a screen reader', () => {
   it('says which fields are required: all but the one marked optional', () => {
     mount(() => Promise.resolve())
     openPanel()
-    for (const field of ['plan', 'revenue', 'budget', 'name', 'email', 'website']) {
+    for (const field of ['plan', 'name', 'email', 'website']) {
       expect(auditControl(field).getAttribute('aria-required')).toBe('true')
     }
     expect(auditControl('phone').hasAttribute('aria-required')).toBe(false)

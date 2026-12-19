@@ -235,15 +235,6 @@ export const EDITORIAL_BOUNDS = {
     subheadline: 140,
     successTitle: 60,
     successBody: 240,
-    /** One option in the audit form's billing dropdown. The same number
-        `server/validate.ts` caps the submitted value at. */
-    revenueRange: 60,
-    /** Options in that dropdown. More than this is a list nobody reads. */
-    revenueRanges: 8,
-    /** One option in the audit form's monthly-budget dropdown. Same number
-        `server/validate.ts` caps the submitted value at, as for the range. */
-    budgetRange: 60,
-    budgetRanges: 8,
     /** The favicon's shortest side, in pixels. The largest size it is drawn at
         is a 512 px install icon, and it is only ever scaled down from there. */
     faviconMinSide: 512,

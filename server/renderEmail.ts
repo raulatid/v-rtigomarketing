@@ -117,8 +117,6 @@ export function renderAuditEmail(submission: AuditSubmission): RenderedEmail {
     // go through escapeHtml in htmlBody, so `<script>` and `<img onerror=…>`
     // arrive as visible characters in a table cell — the row is the only place
     // they are ever rendered, and it is never an href.
-    { label: 'Facturación', value: submission.revenue },
-    { label: 'Presupuesto mensual', value: submission.budget },
     { label: 'Nombre', value: submission.name },
     { label: 'Email', value: submission.email },
     { label: 'Web', value: submission.website },

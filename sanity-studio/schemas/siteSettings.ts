@@ -54,8 +54,6 @@ const META_DESCRIPTION_MAX = 160
  * `headline`, `subheadline`: the home page's h1 and the line under it, over
  * the Earth scene, and in the HTML of `/` for search engines.
  * The four success strings: in place of each form after a real send.
- * `revenueRanges`: the options of the Auditoría panel's billing dropdown.
- * `budgetRanges`: the options of that panel's monthly-budget dropdown.
  * «SEO»: the `<head>` of `/` and `/blog`, and the favicon on every
  * page. Read by a separate collection, `siteSeo.collection.ts`, because only
  * the build needs them.
@@ -69,7 +67,6 @@ export const siteSettings = defineType({
     { name: 'contacto', title: 'Contacto', default: true },
     { name: 'portada', title: 'Portada' },
     { name: 'formularios', title: 'Mensajes de enviado' },
-    { name: 'auditoria', title: 'Formulario de auditoría' },
     { name: 'pie', title: 'Pie de página' },
     { name: 'seo', title: 'SEO' },
   ],
@@ -96,12 +93,6 @@ export const siteSettings = defineType({
         'La web tiene dos formularios. «Auditoría» es el panel lateral que se abre con el botón ' +
         'Auditoría de la cabecera; «Contacto» es la ventana del botón Contacto. Cuando alguien ' +
         'envía uno, el formulario desaparece y en su lugar se lee este titular y este texto.',
-    },
-    {
-      name: 'auditoria',
-      title: 'Formulario de auditoría',
-      description:
-        'Las opciones del panel «Auditoría», el que se abre con el botón Auditoría de la cabecera.',
     },
     { name: 'pie', title: 'Pie de página' },
     {
@@ -428,80 +419,6 @@ export const siteSettings = defineType({
       ],
     }),
 
-    // ── Los rangos de facturación ──
-    //
-    // Cada línea es una opción del desplegable, en este orden. Lo que escribas
-    // es exactamente lo que ve el visitante y lo que llega en el correo: no hay
-    // un "valor interno" aparte. Obligatorio: sin rangos no habría nada que
-    // elegir y el formulario no se podría enviar.
-    defineField({
-      name: 'revenueRanges',
-      title: 'Rangos de facturación',
-      description:
-        'Las opciones del desplegable «Rango de facturación de tu empresa» del panel Auditoría, ' +
-        'en este mismo orden (arrastra para reordenar). Lo que escribas es lo que ve el visitante ' +
-        'y lo que te llega en el correo.',
-      type: 'array',
-      fieldset: 'auditoria',
-      group: 'auditoria',
-      of: [
-        defineArrayMember({
-          type: 'string',
-          title: 'Rango',
-          components: { input: charCount(BOUNDS.revenueRange) },
-          validation: (rule) => [
-            rule.required().error('Escribe el rango o quita la línea.'),
-            rule.max(BOUNDS.revenueRange).error(
-              `Demasiado largo: como máximo ${BOUNDS.revenueRange} caracteres.`,
-            ),
-            rule.custom(plainText),
-            rule.custom(markupAdvice).warning(),
-          ],
-        }),
-      ],
-      validation: (rule) => [
-        rule.required().min(1).error('Añade al menos un rango.'),
-        rule.max(BOUNDS.revenueRanges).error(`Como máximo ${BOUNDS.revenueRanges} rangos.`),
-        rule.unique().error('Hay dos rangos iguales: el visitante no podría distinguirlos.'),
-      ],
-    }),
-
-    // ── Los rangos de presupuesto mensual ──
-    //
-    // El mismo arreglo que los rangos de facturación: cada línea es una opción
-    // del desplegable «Presupuesto mensual», y lo que escribes es lo que se ve
-    // y lo que llega en el correo.
-    defineField({
-      name: 'budgetRanges',
-      title: 'Rangos de presupuesto mensual',
-      description:
-        'Las opciones del desplegable «Presupuesto mensual» del panel Auditoría, en este mismo ' +
-        'orden (arrastra para reordenar). Lo que escribas es lo que ve el visitante y lo que te ' +
-        'llega en el correo.',
-      type: 'array',
-      fieldset: 'auditoria',
-      group: 'auditoria',
-      of: [
-        defineArrayMember({
-          type: 'string',
-          title: 'Rango',
-          components: { input: charCount(BOUNDS.budgetRange) },
-          validation: (rule) => [
-            rule.required().error('Escribe el rango o quita la línea.'),
-            rule.max(BOUNDS.budgetRange).error(
-              `Demasiado largo: como máximo ${BOUNDS.budgetRange} caracteres.`,
-            ),
-            rule.custom(plainText),
-            rule.custom(markupAdvice).warning(),
-          ],
-        }),
-      ],
-      validation: (rule) => [
-        rule.required().min(1).error('Añade al menos un rango.'),
-        rule.max(BOUNDS.budgetRanges).error(`Como máximo ${BOUNDS.budgetRanges} rangos.`),
-        rule.unique().error('Hay dos rangos iguales: el visitante no podría distinguirlos.'),
-      ],
-    }),
     defineField({
       name: 'copyright',
       title: 'Línea de copyright',
@@ -566,6 +483,24 @@ export const siteSettings = defineType({
       title: 'Imagen de la pantalla',
       type: 'image',
       fieldset: 'edificio',
+      hidden: true,
+      readOnly: true,
+    }),
+    // Retired on 2026-12-19 on the same terms: the Auditoría form no longer asks
+    // for turnover or monthly budget, so nothing reads these lists.
+    defineField({
+      name: 'revenueRanges',
+      title: 'Rangos de facturación',
+      type: 'array',
+      of: [defineArrayMember({ type: 'string' })],
+      hidden: true,
+      readOnly: true,
+    }),
+    defineField({
+      name: 'budgetRanges',
+      title: 'Rangos de presupuesto mensual',
+      type: 'array',
+      of: [defineArrayMember({ type: 'string' })],
       hidden: true,
       readOnly: true,
     }),

@@ -162,8 +162,6 @@ One document, at the fixed id `siteSettings`.
 | `auditSuccessTitle` / `contactSuccessTitle` | string | optional, ≤ `EDITORIAL_BOUNDS.siteSettings.successTitle`; the confirmation a form shows after sending. Blank falls back to `SUCCESS_FALLBACKS` (`siteSettings.collection.ts`) | fail only when present and wrong |
 | `auditSuccessBody` / `contactSuccessBody` | text | optional, ≤ `EDITORIAL_BOUNDS.siteSettings.successBody`; same fallback | fail only when present and wrong |
 | `cookieCopy` | object | optional; the cookie consent banner's copy. Absent → `DEFAULT_COOKIE_COPY`; present, every field in `COOKIE_COPY_FIELDS` (`src/content/cookieCopy.ts`) is non-empty and within its bound | fail only when present and wrong |
-| `revenueRanges[]` | string[] | 1–8 entries, each non-empty and ≤ 60, no duplicates; absent, null or empty falls back to four placeholder ranges | fail only when present and wrong |
-| `budgetRanges[]` | string[] | same rule as `revenueRanges[]`, with its own four placeholders | fail only when present and wrong |
 
 **Building banner retired (2026-09-15, audit AR-12).** The tower's screen is its own document now — see [`towerScreen`](#towerscreen--singleton) below; until 2026-09-22 it drew bundled content. `bannerEnabled` and `bannerImage` remain hidden and read-only in Studio solely to preserve stored values. They are no longer projected, mirrored, mapped, validated or emitted by the content build; new fixtures and seeds omit them. Existing CMS documents and assets are not migrated or deleted. See [stage 2](../plans/028-architecture-audit-stage-2.md).
 
@@ -173,9 +171,7 @@ One document, at the fixed id `siteSettings`.
 
 **`label` is written without punctuation** — `Madrid`, never `Madrid:`. The colon is added by the stylesheet (`.contact-phone-label:not(:empty)::after`), so it is identical on every entry and cannot be forgotten on one or doubled on another. It is emitted as an **omitted key** rather than an empty string when unset, the same shape as an image `caption`, so a consumer tests `label !== undefined` and never `label !== ''`.
 
-**`revenueRanges` is the Auditoría form's billing dropdown, and each string is also the submitted value (2026-09-14).** There is no separate id: nothing parses the value, and the notification email shows it as picked. `server/validate.ts` refuses anything not in the list, reading it from the same build, so changing a range is a Studio edit plus a rebuild — and a tab left open across that rebuild gets a field error, the same trade the service select makes. The fallback exists because the client did not know their ranges when the field shipped; the same four placeholders are seeded into the dataset so the Studio shows them as something to replace.
-
-**`budgetRanges` is the same arrangement for «Presupuesto mensual» (2026-09-18),** which was free text until the client asked for a dropdown like the billing one. Same bounds, same closed-set check on the server, same fallback-and-seed pair.
+**Audit ranges retired (2026-12-19).** The Auditoría form no longer asks for turnover or monthly budget. `revenueRanges` and `budgetRanges` remain hidden and read-only in Studio solely to preserve stored values, on the same terms as the banner fields above: not projected, mapped, validated or emitted.
 
 **Exactly one document, asserted by the build.** The Studio hides the "create another" button, but a restored backup or the HTTP API can produce a second one the Studio never shows. `src/content/site.ts` reads the first, so two documents would mean half the site quietly using one and nothing using the other. Zero documents also fails: an empty response is an outage, not a decision to delete the agency's phone number.
 

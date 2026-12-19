@@ -16,7 +16,6 @@
  * the website rules below are the answer to API-2.
  */
 
-import { BUDGET_RANGES, REVENUE_RANGES } from '../src/content/site.js'
 
 /**
  * Field length caps, in characters after trimming.
@@ -28,12 +27,6 @@ import { BUDGET_RANGES, REVENUE_RANGES } from '../src/content/site.js'
  */
 export const CAPS = {
   name: 80,
-  // The billing range and the monthly budget are picked from the client's
-  // lists, and the Studio bounds each entry at this same number
-  // (`EDITORIAL_BOUNDS.siteSettings.revenueRange` / `budgetRange`) so every
-  // range offered fits.
-  revenue: 60,
-  budget: 60,
   email: 254,
   website: 200,
   phone: 32,
@@ -67,16 +60,6 @@ export type Plan = (typeof PLANS)[number]
 
 export interface AuditSubmission {
   plan: Plan
-  /**
-   * Turnover band: one of the client's ranges from Sanity (`REVENUE_RANGES`),
-   * verbatim. Nothing parses it; a person reads it in an email.
-   */
-  revenue: string
-  /**
-   * Monthly budget: one of the client's brackets from Sanity (`BUDGET_RANGES`),
-   * verbatim, on the same terms as `revenue`. Free text until 2026-09-18.
-   */
-  budget: string
   name: string
   email: string
   /** Absolute, http(s), and checked — never fetched. */
@@ -370,24 +353,6 @@ function readWebsite(raw: unknown, fields: Record<string, string>): string {
   return url.href
 }
 
-/**
- * One of a client-edited list of ranges, or a field error. Returns the LIST's
- * spelling of the match, and `''` when there is none (with `fields[key]` set).
- */
-function readRange(
-  spec: { key: string; raw: unknown; cap: number; ranges: readonly string[] },
-  message: string,
-  fields: Record<string, string>,
-): string {
-  const wire = readText(
-    { key: spec.key, raw: spec.raw, cap: spec.cap, missing: message, tooLong: message },
-    fields,
-  )
-  const match = spec.ranges.find((range) => clean(range, { multiline: false }) === wire) ?? ''
-  if (fields[spec.key] === undefined && match === '') fields[spec.key] = message
-  return match
-}
-
 export function parseAuditBody(raw: unknown): ParseResult<AuditSubmission> {
   const body = asObject(raw)
   if (body === null) return { ok: false, fields: { form: 'No hemos podido leer el formulario.' } }
@@ -399,24 +364,6 @@ export function parseAuditBody(raw: unknown): ParseResult<AuditSubmission> {
   if (!(PLANS as readonly string[]).includes(plan)) {
     fields.plan = 'Selecciona un servicio.'
   }
-
-  // One of the client's ranges and nothing else — the same closed-set rule as
-  // PLANS, with the set coming from Sanity through the generated content
-  // instead of from this file. `readText` runs first so a hostile value is
-  // cleaned and capped before it is compared; the list is cleaned the same way
-  // so a stray double space in the CMS cannot make its own option unsendable,
-  // and what goes on is the list's spelling, not the wire's.
-  const revenue = readRange(
-    { key: 'revenue', raw: body.revenue, cap: CAPS.revenue, ranges: REVENUE_RANGES },
-    'Selecciona tu rango de facturación.',
-    fields,
-  )
-  // The same rule, since 2026-09-18; free text before that.
-  const budget = readRange(
-    { key: 'budget', raw: body.budget, cap: CAPS.budget, ranges: BUDGET_RANGES },
-    'Selecciona tu presupuesto mensual.',
-    fields,
-  )
 
   const name = readName(body.name, fields)
   const email = readEmail(body.email, fields)
@@ -437,7 +384,7 @@ export function parseAuditBody(raw: unknown): ParseResult<AuditSubmission> {
 
   return {
     ok: true,
-    value: { plan: plan as Plan, revenue, budget, name, email, website, phone },
+    value: { plan: plan as Plan, name, email, website, phone },
     meta: readMeta(body),
   }
 }

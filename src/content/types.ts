@@ -146,20 +146,6 @@ export interface SiteSettings {
   auditSuccessBody: string
   contactSuccessTitle: string
   contactSuccessBody: string
-  /**
-   * The options of the audit form's "Rango de facturación" dropdown, in order.
-   * Each string is both what the visitor reads and what is submitted — nothing
-   * parses it, and the notification email shows it as picked. Never empty: the
-   * mapper substitutes placeholder ranges when the CMS has none.
-   */
-  revenueRanges: string[]
-  /**
-   * The options of the audit form's "Presupuesto mensual" dropdown, in order.
-   * The same arrangement as `revenueRanges`: the string is both the option and
-   * the submitted value, and the mapper substitutes placeholders when the CMS
-   * has none.
-   */
-  budgetRanges: string[]
 }
 
 /**
