@@ -1,7 +1,7 @@
 /** Draws the banner's paper and its sweet away from the page's thread, on the canvas it is handed. */
 import { crease } from './creases'
 import { DAY, DUSK, newPainter, type Painter, type Picture, type Prints } from './painter'
-import { burst, LASTS, READ, RESTING, shot, type Act, type Corner, type Shot } from './play'
+import { burst, FLAT, LASTS, LEGIBLE, READ, RESTING, ROLLED, shot, type Act, type Corner, type Shot } from './play'
 import { newSheet, type Sheet, type Size } from './sheet'
 
 export type Order =
@@ -12,15 +12,15 @@ export type Order =
 /** `ready`, there is something on the canvas; `read`, the words may be on the page; `gone`, only the keepsake is left. */
 export type Word = 'ready' | 'read' | 'gone' | 'failed'
 
-/** Pixels to a CSS pixel: lying still, and moving, down to where the device keeps up. */
-const STILL = 2, MOVING = [1.5, 1.15, 0.85]
-/** What a frame may take on average, in milliseconds, out of the 16 there are. */
-const BUDGET = 13
+/** Pixels to a CSS pixel: when there is something to read on it, and while it flies or rolls, where nobody can tell. */
+const SHARP = 2, MOVING = [1.5, 1.25]
+/** What a frame may take on average, in milliseconds, out of the 16 there are; and a sharp one, that comes when all but over. */
+const BUDGET = 13, SHARP_BUDGET = 30
 const say = (word: Word): void => (self as unknown as Worker).postMessage(word)
 
 let canvas: OffscreenCanvas | null = null, pen: OffscreenCanvasRenderingContext2D | null = null
-let size: Size, corner: Corner, sheet: Sheet, still: Painter, moving: Painter | undefined, paint: (ratio: number) => Painter, step = 0
-let act: Act | null = null, time = 0, before = 0, told = false, looping = false, pieces: ReturnType<typeof burst> = []
+let size: Size, corner: Corner, sheet: Sheet, sharp: Painter, moving: Painter | undefined, paint: (ratio: number) => Painter, step = 0
+let act: Act | null = null, time = 0, before = 0, told = false, looping = false, late = false, pieces: ReturnType<typeof burst> = []
 const costs: number[] = []
 
 const show = (painter: Painter, { sheet: pose, sweet, crumbs, look }: Shot): void => {
@@ -35,7 +35,7 @@ const show = (painter: Painter, { sheet: pose, sweet, crumbs, look }: Shot): voi
   else if (x1 > x0 && y1 > y0) pen.putImageData(picture, 0, 0, x0, y0, x1 - x0, y1 - y0)
 }
 /** Lying open; with its `words` printed until the page's own have come in. */
-const rest = (words: number): void => { sheet.bend(RESTING.sheet!); show(still, { ...RESTING, look: { words, still: true } }) }
+const rest = (words: number): void => { sheet.bend(RESTING.sheet!); show(sharp, { ...RESTING, look: { words, still: true } }) }
 const HANDOVER_MS = 480
 
 const next = self.requestAnimationFrame ? (f: (t: number) => void): unknown => self.requestAnimationFrame(f) : (f: (t: number) => void): unknown => setTimeout(() => f(performance.now()), 16)
@@ -46,9 +46,14 @@ const loop = (now: number): void => {
   time += Math.min(0.05, before ? (now - before) / 1000 : 0)
   before = now
   if (time >= LASTS[act]) return finish()
-  const start = performance.now(), picture = shot(act, size, time, corner, pieces)
-  show(picture.look.still ? still : moving!, picture)
-  if (!picture.look.still && costs.push(performance.now() - start) === 8) {
+  // Words are never drawn coarse, however slow this is: it goes without the last of the shaking instead.
+  const read = act === 'arrive' ? time >= LEGIBLE : act !== 'touch' && time < ROLLED
+  if (act === 'arrive' && late && time >= FLAT) return finish()
+  const start = performance.now(), picture = shot(act, size, time, corner, pieces), fine = read || picture.look.still
+  show(fine ? sharp : moving!, picture)
+  const cost = performance.now() - start
+  if (read) late ||= cost > SHARP_BUDGET
+  else if (!fine && costs.push(cost) === 8) {
     if (costs.reduce((a, b) => a + b) > BUDGET * 8 && step < MOVING.length - 1) moving = paint(MOVING[++step])
     costs.length = 0
   }
@@ -95,8 +100,8 @@ async function open(order: Extract<Order, { type: 'open' }>): Promise<void> {
   }
   const creases = crease(size, 2), tone = order.day ? DAY : DUSK
   paint = (ratio) => newPainter(size, order.width, order.height, ratio, tone, creases, prints, shapes)
-  still = paint(STILL); moving = paint(MOVING[step])
-  act = null; told = !order.canvas; costs.length = 0
+  sharp = paint(SHARP); moving = paint(MOVING[step])
+  act = null; told = !order.canvas; late = false; costs.length = 0
   if (order.arrive) start('arrive')
   else finish()
   say('ready')

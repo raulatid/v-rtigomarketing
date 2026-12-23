@@ -14,7 +14,9 @@ export const READ = 2.05
 const TURNS = 7.4, LEAN = -0.2
 export const KEPT = { yaw: 0.72, turn: -0.35 } as const
 
-const FALL = 0.4, UNTIE = 0.86, UNROLL = 1.18
+const FALL = 0.4, UNTIE = 0.86, UNROLL = 1.18, SPREAD = 0.72
+/** Also seconds: from the first on there are words to be read on the paper, and from the second it lies flat and only shakes. After an answer they are gone from `ROLLED`. */
+export const LEGIBLE = UNROLL + 0.06, FLAT = UNROLL + SPREAD, ROLLED = 0.3
 const still: SweetPose = { x: 0, y: 0, z: 0, turn: 0, tilt: 0, size: 1, bitten: 0 }
 const ease = (t: number): number => smooth(0, 1, t)
 const clamp = (t: number): number => Math.max(0, Math.min(1, t))
@@ -38,7 +40,7 @@ function arrive(t: number): Shot {
     pose.neck = 1 - smooth(0.42, 1, u)
     pose.yaw += (0 - LEAN) * smooth(0.35, 1, u)
   }
-  const r = clamp((t - UNROLL) / 0.72)
+  const r = clamp((t - UNROLL) / SPREAD)
   if (r > 0) {
     // Gathers speed, and the last lap goes over by its own weight.
     pose.wound = 1 - (r < 0.12 ? r * r * 1.6 : smooth(-0.16, 1, r) * 0.985 + 0.015 * r)

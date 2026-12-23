@@ -2,6 +2,14 @@
    Imported by LegalPanel.tsx (the surface itself is modal.css). Loaded wherever
    the panel mounts — the blog document included — never through styles.css. */
 
+/* Words to be read, and nothing behind them: through the glass of the other panels, what was under this one
+   (the notice itself, a page of the blog, the lit windows) showed as blurs between the lines. */
+.modal-panel.legal-panel {
+  background: linear-gradient(180deg, #181c24, #10131a 22%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .legal-panel__body {
   display: flex;
   flex-direction: column;
