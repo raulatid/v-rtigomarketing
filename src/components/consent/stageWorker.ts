@@ -19,7 +19,7 @@ const BUDGET = 13
 const say = (word: Word): void => (self as unknown as Worker).postMessage(word)
 
 let canvas: OffscreenCanvas | null = null, pen: OffscreenCanvasRenderingContext2D | null = null
-let size: Size, corner: Corner, sheet: Sheet, still: Painter, moving: Painter, paint: (ratio: number) => Painter, step = 0
+let size: Size, corner: Corner, sheet: Sheet, still: Painter, moving: Painter | undefined, paint: (ratio: number) => Painter, step = 0
 let act: Act | null = null, time = 0, before = 0, told = false, looping = false, pieces: ReturnType<typeof burst> = []
 const costs: number[] = []
 
@@ -47,7 +47,7 @@ const loop = (now: number): void => {
   before = now
   if (time >= LASTS[act]) return finish()
   const start = performance.now(), picture = shot(act, size, time, corner, pieces)
-  show(picture.look.still ? still : moving, picture)
+  show(picture.look.still ? still : moving!, picture)
   if (!picture.look.still && costs.push(performance.now() - start) === 8) {
     if (costs.reduce((a, b) => a + b) > BUDGET * 8 && step < MOVING.length - 1) moving = paint(MOVING[++step])
     costs.length = 0
@@ -106,6 +106,10 @@ const start = (what: Act): void => { act = what; time = 0; before = 0; if (what 
 self.onmessage = ({ data }: MessageEvent<Order>) => {
   if (data.type === 'open') open(data).catch((error: unknown) => { console.warn('[consent] the paper is not drawn', error); say('failed') })
   // A tap on the sweet waits its turn; an answer does not.
-  else if (data.type === 'act') { if (data.act !== 'touch' || !act) start(data.act) }
+  else if (data.type === 'act') {
+    // Answered before there was any paper: there is nothing to throw away.
+    if (!moving) { if (data.act !== 'touch') say('gone') }
+    else if (data.act !== 'touch' || !act) start(data.act)
+  }
   else if (act) finish()
 }

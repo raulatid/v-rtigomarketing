@@ -51,7 +51,7 @@
   cursor: pointer;
   transition: background-color 160ms ease;
 }
-.home-act__ask:hover { background: #3a7dff; }
+@media (hover: hover) { .home-act__ask:hover { background: #3a7dff; } }
 .home-act__ask:active { background: #1656d6; }
 .home-act button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 
@@ -61,8 +61,10 @@
   z-index: 33;
   bottom: calc(34px + env(safe-area-inset-bottom));
   left: 50%;
+  /* All of it on one line, between the arrows of the smallest phone. */
+  width: max-content;
   min-height: 48px;
-  padding: 0 24px;
+  padding: 0 clamp(14px, 4vw, 24px);
   border: 0;
   border-radius: 10px;
   background: rgba(12, 14, 22, 0.78);
@@ -74,7 +76,7 @@
   translate: -50% 0;
   transition: opacity 220ms ease, background-color 160ms ease;
 }
-.home-act__back:hover { background: #1c67ff; }
+@media (hover: hover) { .home-act__back:hover { background: #1c67ff; } }
 .home-act__back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 .home-act__back[data-away='true'] { opacity: 0; visibility: hidden; }
 

@@ -3,7 +3,7 @@
  * the tour, a slow flight round the cathedral, and the ride, on a scooter.
  */
 import * as THREE from 'three'
-import { createArrivals } from './arrivals'
+import { createArrivals, createVanguard } from './arrivals'
 import { buildChristmas } from './christmas'
 import type { CityData } from './cityWorker'
 import type { Extra, ExtraHost } from './extra'
@@ -284,7 +284,7 @@ export async function createCity(options: CityOptions) {
 
   // The flight is on its own until somebody takes hold of the city; from then on it is theirs.
   const orbit = new Orbit()
-  let held = false, landing = 1
+  let held = false, landing = 1, climb = TAKE_OFF
   const hold = (): Orbit => {
     if (!held) {
       const { x, y, z } = camera.position
@@ -322,9 +322,10 @@ export async function createCity(options: CityOptions) {
     camera.lookAt(atX, atY, atZ)
     if (landing >= 1) return
     // Back up from the street, to the air over it.
-    landing = Math.min(1, landing + elapsed / (options.still ? 0.01 : TAKE_OFF))
+    landing = Math.min(1, landing + elapsed / (options.still ? 0.01 : climb))
     const t = landing * landing * (3 - 2 * landing)
-    camera.position.lerpVectors(fromPosition, riderAt.copy(camera.position), t)
+    // A long way back goes over the roofs, not through them.
+    camera.position.lerpVectors(fromPosition, riderAt.copy(camera.position), t).y += Math.sin(Math.PI * t) * Math.max(0, climb - TAKE_OFF) * 45
     camera.quaternion.slerpQuaternions(fromTurn, toTurn.copy(camera.quaternion), t)
   }
 
@@ -333,9 +334,17 @@ export async function createCity(options: CityOptions) {
     onVisit: (state) => options.onVisit?.(state),
     onChoose: (id, index) => options.onChoose?.(id, index),
     onOut(x, z) {
-      // Up into the air over the building, looking the way it was being looked at.
-      const way = Math.atan2(camera.position.z - z, camera.position.x - x)
-      orbit.take({ x: x + Math.cos(way) * 250, y: 165, z: z + Math.sin(way) * 250, atX: x, atY: 0, atZ: z })
+      if (camera.aspect < 1) {
+        // An upright screen shows little to the sides: back to the opening picture, the one with the three names in it.
+        const { position } = camera, from = position.clone()
+        fly(ENTRY)
+        orbit.take({ x: position.x, y: position.y, z: position.z, atX: 0, atY: lookingAt(), atZ: 0 })
+        position.copy(from)
+      } else {
+        // Up into the air over the building, looking the way it was being looked at.
+        const way = Math.atan2(camera.position.z - z, camera.position.x - x)
+        orbit.take({ x: x + Math.cos(way) * 250, y: 165, z: z + Math.sin(way) * 250, atX: x, atY: 0, atZ: z })
+      }
       rise()
       resize()
     },
@@ -344,6 +353,8 @@ export async function createCity(options: CityOptions) {
   const rise = (): void => {
     held = true
     landing = 0
+    const { x, y, z } = orbit.pose(lookingAt())
+    climb = Math.max(TAKE_OFF, Math.min(3.8, 1.4 + camera.position.distanceTo(riderAt.set(x, y, z)) / 500))
     fromPosition.copy(camera.position)
     fromTurn.copy(camera.quaternion)
   }
@@ -455,12 +466,14 @@ export async function createCity(options: CityOptions) {
   // if its code is here: the curtain does not wait for that.
   let written = false
   const writing = announce().then(() => { written = true })
+  const vanguard = createVanguard(renderer, camera, scene)
   while (!written) {
     const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]
     options.onProgress(0.7 + 0.29 * (programs.filter((one) => one.isReady()).length / Math.max(1, programs.length)))
-    await (arrived && await arrivals.ahead() ? breathe() : new Promise((done) => setTimeout(done, 25)))
+    await (vanguard() || (arrived && await arrivals.ahead()) ? breathe() : new Promise((done) => setTimeout(done, 25)))
   }
   await writing
+  while (vanguard()) await breathe()
   options.onProgress(1)
 
   /**

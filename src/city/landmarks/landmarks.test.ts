@@ -30,7 +30,7 @@ describe('the landmarks', () => {
   it('draws every plan the data brings', () => {
     for (const [name, [plan]] of Object.entries(index.plans)) {
       // Some share the mesh of what they are always seen with, so what counts is the stone over the plan itself.
-      const mesh = (group.getObjectByName(name) ?? group.getObjectByName('ribera')) as THREE.Mesh, at = mesh.geometry.getAttribute('position')
+      const mesh = (group.getObjectByName(name) ?? group.getObjectByName(name === 'delegacion' ? 'sanjuan' : 'malecon')) as THREE.Mesh, at = mesh.geometry.getAttribute('position')
       const over = new THREE.Box2().setFromPoints(plan!.map(([x, z]) => new THREE.Vector2(x, z))).expandByScalar(1), p = new THREE.Vector2()
       let count = 0
       for (let i = 0; i < at.count; i += 1) if (over.containsPoint(p.set(at.getX(i), at.getZ(i)))) count += 1

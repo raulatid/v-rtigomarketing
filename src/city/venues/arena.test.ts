@@ -1,6 +1,9 @@
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { CaseChart } from '../../content/types'
 import { MONUMENT_FRAGMENT } from '../glsl'
+import type { Stone } from '../landmarks/mason'
+import { stand, type Stones } from '../landmarks/raise'
 import { CHART, sculpt } from './arenaChart'
 import { houseFragment } from './arenaLight'
 import { atShare, readFigure, tintOf } from './arenaStage'
@@ -10,6 +13,20 @@ describe('the bullring by night', () => {
     // Written over the city's: if that one changes its last line, the house would stay lit and nobody would be told.
     expect(houseFragment()).toContain('float lit = house(fromMiddle);')
     expect(houseFragment().length).toBeGreaterThan(MONUMENT_FRAGMENT.length + 800)
+  })
+
+  it('keeps on what the visit dresses it in, though the city changes its landmarks as one comes near', () => {
+    const none = { index: new Uint32Array(), upTo: [0, 0, 0, 0] }, dress = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: { uHeight: { value: 900 } } })
+    const stones = { monument: dress(), monumentFar: dress(), lace: dress(), laceFar: dress(), beside: { ready: true } } as unknown as Stones
+    const stone = { position: new Float32Array(9), face: new Float32Array(12), paint: new Uint8Array(12), wash: new Uint8Array(12), ...none } as unknown as Stone
+    const mesh = stand(stone, stones, [none, none] as unknown as Parameters<typeof stand>[2]), camera = new THREE.PerspectiveCamera(), drawn = (): THREE.Material => { mesh.onBeforeRender(...([null, null, camera] as unknown as Parameters<typeof mesh.onBeforeRender>)); return mesh.material as THREE.Material }
+    expect(drawn()).toBe(stones.monument)
+    camera.position.set(0, 0, 900)
+    camera.updateMatrixWorld()
+    expect(drawn()).toBe(stones.monumentFar)
+    const house = dress()
+    mesh.material = house
+    expect(drawn()).toBe(house)
   })
 
   it('counts up to exactly what was written', () => {

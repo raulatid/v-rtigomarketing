@@ -3,8 +3,10 @@ import type { City } from '../city/createCity'
 import type { VenueId } from '../city/venues/venue'
 
 const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [0.16, 0], ArrowRight: [-0.16, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }
-/** Under this many pixels a press is a tap. */
-const TAP = 6
+/** How far from where it came down, in pixels, a press may stray and still be a tap. A finger rolls as it lifts: it was taken for a drag, and nothing opened. */
+const TAP = 5, FINGER_TAP = 16
+/** A quick stroke of the finger, in milliseconds and pixels: to the next thing, or the one before. */
+const FLICK = { within: 650, over: 44 }
 
 /**
  * Murcia from above, in the hand: a drag turns it, the wheel or two fingers
@@ -17,7 +19,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
     if (!city || !surface || !active) return
     const { air, visits } = city
     const fingers = new Map<number, { x: number; y: number }>()
-    let moved = 0, sliding = false, turned = 0
+    let dragging = false, sliding = false, turned = 0, began = { x: 0, y: 0, at: 0 }
     /** Where on the picture, -1 to 1 both ways. */
     const at = (event: PointerEvent): [number, number] => {
       const { left, top, width, height } = surface.getBoundingClientRect()
@@ -33,7 +35,9 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
     }
     const onDown = (event: PointerEvent): void => {
       surface.setPointerCapture(event.pointerId)
-      if (fingers.size === 0) moved = 0
+      // With a second finger it is not a tap any more, whatever they do.
+      dragging = fingers.size > 0
+      if (!dragging) began = { x: event.clientX, y: event.clientY, at: event.timeStamp }
       sliding = event.button === 2 || event.shiftKey
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     }
@@ -41,10 +45,15 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       const finger = fingers.get(event.pointerId)
       if (!finger) { if (event.pointerType === 'mouse') point(event); return }
       const dx = event.clientX - finger.x, dy = event.clientY - finger.y, across = Math.max(360, Math.min(innerWidth, 1100))
-      moved += Math.abs(dx) + Math.abs(dy)
+      if (!dragging) {
+        // Nothing moves until it is a drag, and then from where the finger is: the picture does not jump.
+        dragging = Math.hypot(event.clientX - began.x, event.clientY - began.y) > (event.pointerType === 'mouse' ? TAP : FINGER_TAP)
+        Object.assign(finger, { x: event.clientX, y: event.clientY })
+        return
+      }
       if (visits.id) {
         Object.assign(finger, { x: event.clientX, y: event.clientY })
-        if (moved > TAP && fingers.size === 1) visits.turn(dx / innerHeight, dy / innerHeight)
+        if (fingers.size === 1) visits.turn(dx / innerHeight, dy / innerHeight)
         return
       }
       if (fingers.size === 2) {
@@ -56,7 +65,6 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
         return
       }
       Object.assign(finger, { x: event.clientX, y: event.clientY })
-      if (moved <= TAP) return
       if (sliding) air.pan(dx / innerHeight, dy / innerHeight)
       else air.turn((dx / across) * Math.PI, (dy / innerHeight) * 1.7)
     }
@@ -64,7 +72,13 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       const alone = fingers.size === 1
       if (!fingers.delete(event.pointerId)) return
       visits.release()
-      if (!alone || moved > TAP || event.type !== 'pointerup' || event.button !== 0) return
+      if (!alone || event.type !== 'pointerup' || event.button !== 0) return
+      if (dragging) {
+        // Up and down too, as anybody goes through a page on a telephone. The blog goes with the finger already, and to the sides each building has its own way.
+        const down = event.clientY - began.y, across = event.clientX - began.x
+        if (event.pointerType === 'touch' && visits.id && visits.id !== 'blog' && event.timeStamp - began.at < FLICK.within && Math.abs(down) > FLICK.over && Math.abs(down) > Math.abs(across) * 1.4) visits.go(-Math.sign(down))
+        return
+      }
       const [right, up] = at(event)
       if (visits.id) { visits.press(right, up); return }
       const building = air.over(right, up)

@@ -4,9 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { startGoogleAnalytics } from '../app/googleAnalytics'
 import { startVercelInsights } from '../app/vercelInsights'
 import { MurciaHome } from './MurciaHome'
+import { followVersions } from './newVersion'
 import '../styles.css'
 
 prefersReducedMotion()
+followVersions()
 startVercelInsights()
 startGoogleAnalytics()
 

@@ -13,6 +13,7 @@ import { chartMaterial } from './arenaChart'
 import { BACK, createLight, houseMaterial, LAMP, LAMPS, RISE, sandMaterial, SLAB, SLOTS } from './arenaLight'
 import { createStage, paintPlate, PLATE, type Pose, printMaterial, tintOf } from './arenaStage'
 import { Board, siteType } from './board'
+import { thrown } from './stroke'
 import { GATES, type OpenVenue, type Venue } from './venue'
 
 /** Most slabs up at once. With more clients, one sinks behind while the next comes up. */
@@ -82,7 +83,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
   // --- The ring ------------------------------------------------------------------------------------------------------------
   const closed = n <= MOST, gap = (Math.PI * 2) / (closed ? Math.max(n, n === 1 ? 3 : 2) : MOST)
   /** Where the ring is, in clients: 2 when the third is in front. */
-  let at = 0, speed = 0, goal = 0, held = false, flung = 0
+  let at = 0, speed = 0, goal = 0, held = false, flung = 0, grabbed = 0
   let now = 0, index = 0, pointed = -1, front = -1, leaving = -1, left = false, born = false, dark = 1
   const wrap = (d: number): number => { const m = ((d % n) + n) % n; return m > n / 2 ? m - n : m }
   const around = (i: number): number => ((i % n) + n) % n
@@ -322,8 +323,9 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
     go,
     turn(right) {
       if (n < 2 || leaving >= 0) return
-      const by = (-right * 1.25) / gap
-      if (!held) { held = true; flung = 0 }
+      // On an upright picture a slab is most of it, and goes as far as the finger does.
+      const by = (-right * 1.25) / gap / Math.min(1, camera.aspect)
+      if (!held) { held = true; flung = 0; grabbed = Math.round(goal) }
       at += by
       flung = flung * 0.6 + by * 0.4 * 60
       speed = 0
@@ -333,10 +335,8 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
     release() {
       if (!held) return
       held = false
-      // As far as the throw would carry it, and to the nearest from there.
-      const throw_ = Math.max(-3, Math.min(3, flung * 0.22))
       speed = Math.max(-9, Math.min(9, flung))
-      aim(Math.round(at + throw_))
+      aim(thrown(grabbed, at, flung, camera.aspect < 1))
       flung = 0
     },
     press(right, up) {

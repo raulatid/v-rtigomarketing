@@ -251,7 +251,12 @@ export class Mason {
   /** The usual crown: bed, dentils' shadow, corona and top. */
   cornice(u0: number, u1: number, y: number, h: number, out: number, p: Paint, base = 0, dentils = false): void {
     this.mould(u0, u1, y, [[0, 0], [out * 0.22, h * 0.12], [out * 0.3, h * 0.4], [out * 0.85, h * 0.48], [out * 0.85, h * 0.74], [out, h * 0.9], [out, h], [0, h * 1.06]], p, base, 3)
-    if (dentils) for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) this.box(u, u + 0.2, y + h * 0.2, y + h * 0.46, base, base + out * 0.6, p)
+    if (!dentils) return
+    // As a whole for who stands near: a hand wide each, and with the front of most left out before their sides.
+    const { least } = this
+    this.least = 2
+    for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) this.box(u, u + 0.2, y + h * 0.2, y + h * 0.46, base, base + out * 0.6, p)
+    this.least = least
   }
 
   private head(o: Opening, steps: number): Point[] {
@@ -270,7 +275,7 @@ export class Mason {
     const shadow = 1.3, { ledge } = this, lit = (y: number): number => y0 < 0.5 ? 1 : ledge + (1 - ledge) * Math.min(1, (y - y0) / shadow)
     const plain = (a: number, b: number, low: number, high: number): void => {
       if (b - a < 0.001 || high - low < 0.001) return
-      const cut = y0 + shadow, levels = low < cut && high > cut && y0 >= 0.5 ? [low, cut, high] : [low, high]
+      const cut = y0 + shadow, levels = low < cut && high > cut && y0 >= 0.5 && ledge < 1 ? [low, cut, high] : [low, high]
       for (let i = 0; i + 1 < levels.length; i += 1) {
         const l = levels[i]!, h = levels[i + 1]!
         this.quad([a, l, d], [b, l, d], [b, h, d], [a, h, d], p, tone, [lit(l), lit(l), lit(h), lit(h)])

@@ -7,7 +7,7 @@
 import { ENTRY, poseAt, type Pose } from './flight'
 import { DARK, SHAPES, type Shape } from './plates'
 import { FIGURE, FLAKE, FULL, INK, LIGHT, PICTURE, SNOW, SOFTEN, STROKE } from './shaders'
-import { FIELDS, landings, riverKeys, type Reading } from './swarm'
+import { FIELDS, landings, moonIn, riverKeys, type Reading } from './swarm'
 import { agesOf, ORDERS, SETTLED, type Timeline, waveAt } from './timeline'
 
 /** The digits and the sign, drawn by the page with its own typeface, side by side in cells of the same size. */
@@ -19,6 +19,8 @@ export interface Figure {
 
 /** How many lights: the town has to look full of them, and a phone has to draw them in a breath. */
 const LIGHTS = { small: 12_000, large: 24_000 } as const
+/** How bright the river burns: a wide screen has it longer, and further apart. */
+const GLOW: Record<Shape, number> = { wide: 1.9, tall: 1.1 }
 /** Metres: as far as anything is told apart by what is in front of it. */
 const FAR = 9000
 /** Seconds of the end at which the number starts to go, and how long it takes. */
@@ -119,7 +121,7 @@ export function openShow(canvas: OffscreenCanvas | HTMLCanvasElement, shape: Sha
   g.uniformMatrix3fv(scene.at('uTo'), false, rows(plateAt))
   g.uniform3f(scene.at('uPlate'), ...plateAt.eye)
   light.use()
-  g.uniform4fv(light.at('uRiver'), riverKeys(shape))
+  g.uniform1f(light.at('uGlow'), GLOW[shape])
 
   const small2d = (image: ImageBitmap, rowsOf: number): Uint8ClampedArray => {
     const pen = new OffscreenCanvas(wide, rowsOf).getContext('2d', { willReadFrequently: true })!
@@ -128,6 +130,7 @@ export function openShow(canvas: OffscreenCanvas | HTMLCanvasElement, shape: Sha
     return pen.getImageData(0, 0, wide, rowsOf).data
   }
   const reading: Omit<Reading, 'lit'> = { dark: small2d(dusk, high), map: small2d(map, high * 2), width: wide, height: high }
+  g.uniform4fv(light.at('uRiver'), riverKeys(shape, moonIn(reading)))
   dusk.close()
   map.close()
 

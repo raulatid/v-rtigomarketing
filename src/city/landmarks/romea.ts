@@ -162,9 +162,17 @@ const LETTERS: Record<string, readonly (readonly Point[])[]> = {
   O: [Array.from({ length: 13 }, (_, i): Point => [0.5 + 0.5 * Math.cos((i / 6) * Math.PI), 0.5 + 0.5 * Math.sin((i / 6) * Math.PI)])],
   D: [[[0, 0], [0, 1]], [[0, 1], [0.5, 1], [0.88, 0.8], [1, 0.5], [0.88, 0.2], [0.5, 0], [0, 0]]],
   M: [[[0, 0], [0, 1]], [[0, 1], [0.5, 0.3]], [[0.5, 0.3], [1, 1]], [[1, 1], [1, 0]]],
+  P: [[[0, 0], [0, 1]], [[0, 1], [0.65, 1], [0.95, 0.86], [0.95, 0.62], [0.65, 0.48], [0, 0.48]]],
+  L: [[[0, 1], [0, 0]], [[0, 0], [0.9, 0]]],
+  Z: [[[0, 1], [1, 1]], [[1, 1], [0, 0]], [[0, 0], [1, 0]]],
+  S: [[[0.95, 0.86], [0.7, 1], [0.3, 1], [0.05, 0.84], [0.05, 0.66], [0.3, 0.53], [0.7, 0.47], [0.95, 0.34], [0.95, 0.16], [0.7, 0], [0.3, 0], [0.05, 0.14]]],
+  1: [[[0.2, 0.8], [0.5, 1]], [[0.5, 1], [0.5, 0]]],
+  7: [[[0, 1], [1, 1]], [[1, 1], [0.4, 0]]],
+  8: [[[0.5, 0.53], [0.12, 0.7], [0.12, 0.88], [0.5, 1], [0.88, 0.88], [0.88, 0.7], [0.5, 0.53], [0.05, 0.36], [0.05, 0.14], [0.5, 0], [0.95, 0.14], [0.95, 0.36], [0.5, 0.53]]],
 }
-function lettering(m: Mason, text: string, c: number, y: number, h: number, d: number, p: Paint): void {
-  const wide = h * 0.66, step = h * 0.96, t = h * 0.075, start = c - ((text.length - 1) * step + wide) / 2
+/** Letters of iron on a wall, `squeeze` times as wide as they usually are. */
+export function lettering(m: Mason, text: string, c: number, y: number, h: number, d: number, p: Paint, squeeze = 1): void {
+  const wide = h * 0.66 * squeeze, step = h * 0.96 * squeeze, t = h * 0.075, start = c - ((text.length - 1) * step + wide) / 2
   m.least = 1
   Array.from(text).forEach((one, i) => {
     for (const line of LETTERS[one] ?? []) for (let k = 0; k + 1 < line.length; k += 1) {

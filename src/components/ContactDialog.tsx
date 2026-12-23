@@ -176,8 +176,10 @@ export function ContactDialog({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [open, close, preview])
 
+  // Without scrolling: the sheet is still coming from below, and a screen shorter
+  // than it (a phone on its side) followed the title down and opened it by the middle.
   useEffect(() => {
-    if (!preview && open) titleRef.current?.focus()
+    if (!preview && open) titleRef.current?.focus({ preventScroll: true })
   }, [open, preview])
 
   // The success replaces the form, and the focus with it: it goes to the

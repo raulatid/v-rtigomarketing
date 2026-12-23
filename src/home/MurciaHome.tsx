@@ -25,6 +25,7 @@ import { CREDITS } from './credits'
 import { SCOOTER } from './homeScene'
 import { offered } from './offered'
 import { ServiceAct } from './ServiceAct'
+import { Kept } from './Kept'
 import { ArrowIcon, BottleIcon, CloseIcon, LeaveIcon, MarineraIcon, PinIcon, ScooterIcon } from './icons'
 import { openCurtain } from './loading/curtain'
 import { saidSoFar } from './loading/plates'
@@ -66,6 +67,8 @@ export function MurciaHome() {
   const [contactOpen, setContactOpen] = useState(false)
   const [contactRequest, setContactRequest] = useState(0)
   const [covered, setCovered] = useState(false)
+  /** Goes up when the letter does not come, so that the next press asks for it again. */
+  const [letter, setLetter] = useState(0)
   const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null)
   const [actions, setActions] = useState<HTMLElement | null>(null)
   const [door, setDoor] = useState<HTMLElement | null>(null)
@@ -215,6 +218,7 @@ export function MurciaHome() {
     goInto(id)
   }, [city, failed, goInto])
 
+  const leaveBlog = (): void => { if (!nav.exitToSceneByHistory()) window.location.assign('/') }
   const ask = useCallback(() => { setOpen(null); setContactRequest((n) => n + 1) }, [])
   const onContactOpen = useCallback((value: boolean) => { setContactOpen(value); if (value) setOpen(null) }, [])
   const shortcut = (which: Exclude<Open, null>) => (): void => setOpen(which)
@@ -313,7 +317,9 @@ export function MurciaHome() {
         </main>
 
         {phone && actions && createPortal(sections, actions)}
-        <ContactSection ready triggerHost={phone ? door : actions} suppressed={false} onOpenChange={onContactOpen} onCoverChange={setCovered} onOpenLegal={setLegalDoc} openRequest={contactRequest} />
+        <Kept key={`letter ${letter}`} onMissing={() => { setContactOpen(false); setLetter((n) => n + 1) }}>
+          <ContactSection ready triggerHost={phone ? door : actions} suppressed={false} onOpenChange={onContactOpen} onCoverChange={setCovered} onOpenLegal={setLegalDoc} openRequest={contactRequest} />
+        </Kept>
         <CopyrightMark tone="dark" />
         <button type="button" className="home-credits" data-away={busy || riding} aria-label="Créditos del mapa" onClick={shortcut('credits')}><PinIcon /></button>
 
@@ -354,21 +360,25 @@ export function MurciaHome() {
             </ul>
           </Sheet>
         )}
-        <LegalPanel doc={legalDoc} onClose={() => setLegalDoc(null)} />
+        <Kept key={`legal ${legalDoc !== null}`} onMissing={() => setLegalDoc(null)}>
+          <LegalPanel doc={legalDoc} onClose={() => setLegalDoc(null)} />
+        </Kept>
       </div>
 
-      <LazyBlog
-        route={nav.route}
-        host={{
-          exitToScene: () => { if (!nav.exitToSceneByHistory()) window.location.assign('/') },
-          openPost: nav.openPost,
-          returnToIndex: nav.returnToIndex,
-          replaceTopic: nav.replaceTopic,
-          rememberScroll: nav.rememberScroll,
-          storedScrollTop: nav.storedScrollTop,
-          onMounted: () => {},
-        }}
-      />
+      <Kept key={`blog ${blogOpen}`} onMissing={leaveBlog}>
+        <LazyBlog
+          route={nav.route}
+          host={{
+            exitToScene: leaveBlog,
+            openPost: nav.openPost,
+            returnToIndex: nav.returnToIndex,
+            replaceTopic: nav.replaceTopic,
+            rememberScroll: nav.rememberScroll,
+            storedScrollTop: nav.storedScrollTop,
+            onMounted: () => {},
+          }}
+        />
+      </Kept>
     </div>
   )
 }

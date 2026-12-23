@@ -238,6 +238,12 @@
   .site-menu-surface[data-menu-open] .consent-stage { visibility: hidden; }
 }
 
+/* Inside a building of the home the notice would lie on the arrows, the way out and the ask. Where there is no room for
+   both it steps aside and is back on the way out: nothing is measured until it is answered. */
+@media (max-width: 1240px), (max-aspect-ratio: 11/10) {
+  .site-menu-surface:has(.home-visit) .consent:has(> .consent-banner) { visibility: hidden; opacity: 0; transition: opacity 200ms ease, visibility 0s 200ms; }
+}
+
 /* ---- Phone --------------------------------------------------------------------- */
 @media (max-width: 640px) {
   .consent { --lace: 24px; --sweet: 98px; }

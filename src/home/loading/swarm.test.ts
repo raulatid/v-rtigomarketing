@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { ENTRY, poseAt } from './flight'
 import { SHAPES, type Shape } from './plates'
-import { BENDS, FIELDS, landings, type Reading, riverKeys } from './swarm'
+import { BENDS, FIELDS, landings, moonIn, type Reading, riverKeys, type Spot } from './swarm'
 
 const shapes = Object.keys(SHAPES) as Shape[]
 
-/** A dark town with one lit block, down on the left, and the sky over it. */
+/** Where she is now, where she has been, and out of an upright screen. */
+const MOONS: readonly Spot[] = [[0.6, 0.12], [0.72, 0.16], [0.9, 0.16]]
+/** A dark town with one lit block, down on the left, and the sky over it with a moon. */
 const town = (): Reading => {
   const width = 24, height = 10, lit = new Uint8ClampedArray(width * height * 4), dark = new Uint8ClampedArray(lit.length), map = new Uint8ClampedArray(lit.length * 2)
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
     const i = y * width + x, sky = y < 3
+    dark.set(sky && y > 0 && x > 17 && x < 20 ? [150, 180, 220, 255] : sky ? [40, 60, 90, 255] : [0, 0, 0, 255], i * 4)
     if (sky || (x < 6 && y > 6)) lit.set([255, 190, 110, 255], i * 4)
     map[i * 4] = 100
     map[(width * height + i) * 4] = sky ? 255 : 90
@@ -18,8 +21,13 @@ const town = (): Reading => {
 }
 
 describe('the river of light', () => {
-  for (const shape of shapes) it(`leaves the moon, only ever turns one way and ends in the tower: ${shape}`, () => {
-    const keys = riverKeys(shape), at = (i: number): number[] => [...keys.subarray(i * 4, i * 4 + 4)]
+  it('finds the moon by itself', () => {
+    const [across, down] = moonIn(town())
+    expect(across).toBeCloseTo(19 / 24)
+    expect(down).toBeCloseTo(0.2)
+  })
+  for (const shape of shapes) for (const moon of MOONS) it(`leaves the moon, only ever turns one way and ends in the tower: ${shape}, ${moon.join(' ')}`, () => {
+    const keys = riverKeys(shape, moon), at = (i: number): number[] => [...keys.subarray(i * 4, i * 4 + 4)]
     expect(keys).toHaveLength(BENDS * 4)
     for (let i = 1; i < BENDS; i += 1) {
       expect(at(i)[0]!).toBeLessThan(at(i - 1)[0]!)
@@ -28,10 +36,12 @@ describe('the river of light', () => {
     }
     expect(Math.exp(at(BENDS - 1)[0]!)).toBeLessThan(8)
 
-    const { lookAt, fov, moon } = SHAPES[shape], { eye, up, back } = poseAt(ENTRY, lookAt), [log, angle, high] = at(0) as [number, number, number], far = Math.exp(log)
+    const { lookAt, fov, aspect } = SHAPES[shape], { eye, right, up, back } = poseAt(ENTRY, lookAt), [log, angle, high] = at(0) as [number, number, number], far = Math.exp(log)
     const from = [Math.cos(angle) * far - eye[0], high - eye[1], Math.sin(angle) * far - eye[2]] as const
     const dot = (v: readonly number[]): number => from[0] * v[0]! + from[1] * v[1]! + from[2] * v[2]!
-    expect(0.5 - (dot(up) / -dot(back) / Math.tan((fov * Math.PI) / 360)) * 0.5).toBeCloseTo(moon, 1)
+    const seen = (v: readonly number[]): number => dot(v) / -dot(back) / Math.tan((fov * Math.PI) / 360) / 2
+    expect(0.5 + seen(right) / aspect).toBeCloseTo(moon[0], 4)
+    expect(0.5 - seen(up)).toBeCloseTo(moon[1], 4)
   })
 })
 

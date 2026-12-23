@@ -19,7 +19,7 @@ import { agustinas, museoSalzillo, sanAndres, sanAntolin } from './parishes3'
 import { bancoDeEspana, campuzano, delegacion, vinader } from './civic2'
 import { arqueologico, derecho, mubam, palacioSanEsteban } from './civic3'
 import { auditorium, departmentStore } from './modern'
-import { riverside } from './riverside'
+import { riverside, upstream } from './riverside'
 import { romea } from './romea'
 import { casaCerda } from './santoDomingoCerda'
 import { houses } from './santoDomingoHouses'
@@ -27,6 +27,7 @@ import { almodovar } from './santoDomingoPalace'
 import { plaza } from './santoDomingoPlaza'
 import { flowerFountain, fountains, immaculate } from './squares'
 import { santaClara } from './santaClara'
+import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
 import { zaraiche } from './zaraiche'
@@ -46,7 +47,6 @@ const BUILDERS: Record<string, (m: Mason, plan: readonly Point[], courts: readon
   banco: bancoDeEspana,
   campuzano,
   vinader,
-  delegacion,
   mubam,
   arqueologico,
   palaciosanesteban: palacioSanEsteban,
@@ -72,17 +72,26 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   }
   for (const [name, plans] of Object.entries(index.plans)) {
     if (name === 'consejo') continue // by the gates of the dyke, and with them
+    if (name === 'delegacion') continue // with San Juan
     if (name === 'cerda') carve(name, casaCerda)
-    // The square in front goes with the town hall, and the roundabout with the Almudí: they are seen together, and it is one mesh less.
-    else carve(name, (m) => { BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? []); if (name === 'ayuntamiento') glorieta(m); if (name === 'almudi') plano(m) })
+    // The square in front goes with the town hall, the roundabout with the Almudí and the Delegación with San Juan: they are seen together, and it is one mesh less each.
+    else carve(name, (m) => {
+      BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? [])
+      if (name === 'ayuntamiento') glorieta(m)
+      if (name === 'almudi') plano(m)
+      const beside = name === 'sanjuan' && index.plans.delegacion?.[0]
+      if (beside) delegacion(m, beside)
+    })
   }
   carve('puente', oldBridge)
   // Apart from the bridge: each by itself falls out of the opening view, and the two together do not.
   carve('amarilla', yellowHouse)
+  carve('tornel', tornel)
   carve('condomina', condomina)
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
-  carve('ribera', (m) => { riverside(m, index); dyke(m); const plan = index.plans.consejo?.[0]; if (plan) consejo(m, plan) })
+  carve('ribera', riverside)
+  carve('malecon', (m) => { upstream(m); dyke(m); const plan = index.plans.consejo?.[0]; if (plan) consejo(m, plan) })
   carve('fuentes', (m) => fountains(m, index.fountains))
   carve('flores', flowerFountain)
   carve('inmaculada', immaculate)

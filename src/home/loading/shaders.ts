@@ -121,7 +121,7 @@ uniform mat3 uBack; // from the world to the eye
 uniform vec3 uEye;
 uniform vec2 uTan, uCover, uPixels;
 uniform vec4 uRiver[${KEYS}];
-uniform float uClock, uShutter, uGrain, uWave, uTown, uThin, uFar;
+uniform float uClock, uShutter, uGrain, uWave, uTown, uThin, uFar, uGlow;
 out vec3 vTone;
 out vec2 vAt; // on the stroke, in pixels
 flat out vec3 vShape; // half its length, how thick, how far out of focus
@@ -185,6 +185,7 @@ void main() {
   // --- How it looks from here --------------------------------------------------------------------
   float light = entered ? smoothstep(0.0, 0.06, f0) * (1.0 - smoothstep(0.97, 1.0, f0)) : 0.0;
   if (called) light = mix(light, 1.0, smoothstep(0.0, 0.3, share));
+  light *= mix(uGlow, 1.0, smoothstep(0.1, 0.8, share));
   float rest = called ? max(age - falls, 0.0) : 0.0;
   // Landed, it flares a little and gives its place over to the light of the picture.
   light *= (1.0 + 0.9 * exp(-rest * 7.0) * step(1.0, share)) * (1.0 - smoothstep(0.25, 1.25, rest));
@@ -198,12 +199,15 @@ void main() {
   float heft = 0.13 + 0.42 * seed.w * seed.w * seed.w * seed.w + (called ? 0.26 * share : 0.0);
   float wanted = heft * perMetre, thick = max(wanted, 0.62 * uGrain);
   // Only what passes near the lens is out of focus, and it is a disc, as through a real one. What lands is as sharp as the town.
-  float blur = min(max(225.0 / max(depth, 1.0) - 1.0, 0.0) * 4.2, 9.0) * uGrain * (0.55 + 0.9 * seed.z) * (1.0 - smoothstep(0.3, 0.85, share));
+  float blur = min(max(225.0 / max(depth, 1.0) - 1.0, 0.0) * 4.2, 0.0075 * uPixels.y / uGrain) * uGrain * (0.55 + 0.9 * seed.z) * (1.0 - smoothstep(0.3, 0.85, share));
   // Of those, only some: they are the lens, not the light.
-  if (blur > 1.6 * uGrain) light *= step(0.62, seed.x + 0.4 * smoothstep(5.0, 9.0, blur / uGrain));
+  if (blur > 1.6 * uGrain) light *= step(0.62, seed.x + 0.4 * smoothstep(4.0, 8.0, blur / uGrain));
   float whole = thick + blur;
   light *= min(1.0, wanted / thick * 1.4 + 0.4) * pow(thick / whole, 0.72) * (0.42 + 1.1 * seed.y * seed.y * seed.y);
   vec2 now = dots[0] * uPixels * 0.5, was = dots[1] * uPixels * 0.5, step_ = now - was;
+  // The same light all along the river: far away, where it comes straight at the eye, it would gather in a knot.
+  float pace = length(step_) / (max(flow(uClock) - flow(uClock - uShutter), 1e-5) * uPixels.y);
+  if (!called) light *= mix(mix(0.22, 1.0, smoothstep(0.1, 0.75, pace)), 1.0, smoothstep(0.24, 0.36, f0));
   // What is out of focus stays a disc.
   float dim = smoothstep(0.7, 2.2, blur / uGrain), half_ = min(length(step_) * 0.5, 70.0 * uGrain) * (1.0 - dim);
   vec2 dir = half_ > 0.01 ? normalize(step_) : vec2(1.0, 0.0);

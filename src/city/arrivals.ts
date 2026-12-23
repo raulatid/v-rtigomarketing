@@ -16,6 +16,41 @@ interface Stage {
   joined(extra: Extra): void
 }
 
+/** Draws something on a corner that the next picture paints over, wherever it is and whether it is seen or not: only to have it on the card. */
+export function send(renderer: THREE.WebGLRenderer, camera: THREE.Camera, object: THREE.Object3D): void {
+  const culled: THREE.Object3D[] = [], { visible } = object
+  object.visible = true
+  object.traverse((one) => { if (one.frustumCulled) { one.frustumCulled = false; culled.push(one) } })
+  renderer.setScissor(0, 0, 8, 8)
+  renderer.setScissorTest(true)
+  renderer.render(object, camera)
+  renderer.setScissorTest(false)
+  for (const one of culled) one.frustumCulled = true
+  object.visible = visible
+}
+
+/**
+ * What the first picture is made of, sent one by one as their shaders are written. The card finishes each shader the first
+ * time it draws with it, and in Safari that is as long again as writing them: all at once it was two seconds with
+ * nothing moving.
+ */
+export function createVanguard(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene) {
+  const left: THREE.Mesh[] = []
+  scene.traverse((one) => { if ((one as THREE.Mesh).material) left.push(one as THREE.Mesh) })
+  const written = ({ material }: THREE.Mesh): boolean => [material].flat().every((one) =>
+    (renderer.properties.get(one) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady())
+  /** Sends the next one that can go. False if there is none. */
+  return (): boolean => {
+    const i = left.findIndex(written)
+    if (i < 0) return false
+    const [mesh] = left.splice(i, 1) as [THREE.Mesh], { children } = mesh
+    // Those that hang from it have shaders of their own.
+    mesh.children = []
+    try { send(renderer, camera, mesh) } finally { mesh.children = children }
+    return true
+  }
+}
+
 export function createArrivals({ renderer, scene, camera, pause, joined }: Stage, builders: readonly (() => Extra | Promise<Extra>)[]) {
   const waiting: Extra[] = [], fresh: THREE.Object3D[] = []
   let next = 0, all: Promise<void> | null = null
@@ -48,16 +83,7 @@ export function createArrivals({ renderer, scene, camera, pause, joined }: Stage
      */
     warm(): void {
       const object = fresh.shift()
-      if (!object) return
-      const culled: THREE.Object3D[] = [], { visible } = object
-      object.visible = true
-      object.traverse((one) => { if (one.frustumCulled) { one.frustumCulled = false; culled.push(one) } })
-      renderer.setScissor(0, 0, 8, 8)
-      renderer.setScissorTest(true)
-      renderer.render(object, camera)
-      renderer.setScissorTest(false)
-      for (const one of culled) one.frustumCulled = true
-      object.visible = visible
+      if (object) send(renderer, camera, object)
     },
   }
 }

@@ -23,7 +23,7 @@ const lamp = (r: number, g: number, b: number, from: number): Flood => ({ colour
 const STONE = paint(0xd8d0c0, 'plaster'), SEAT = paint(0x96383a, 'plaster'), STEP = paint(0xe6e0d4, 'plaster'), LIME = paint(0xe9e3d6, 'plaster')
 const BOARDS = paint(0x742023, 'wood'), WHITE = paint(0xeeeae0, 'plaster'), YELLOW = paint(0xd9a521, 'plaster'), OCHRE = paint(0xb9935c, 'plaster')
 const COLUMN = paint(0xc79a48, 'wood'), CAPITAL = paint(0xe9e2d0), OLIVE = paint(0x5c6438, 'wood'), PLANKS = paint(0x8a6238, 'wood'), BACK = paint(0x7d5a44, 'plaster')
-const DARK = paint(0x1c1512, 'plaster'), IRON = paint(0x8a6a3a, 'rail'), PALE_IRON = paint(0xd9c9b4, 'rail'), TILE = paint(0x8a5638, 'tile'), BULB = paint(0xffc27a, 'glow')
+const DARK = paint(0x1c1512, 'plaster'), IRON = paint(0x8a6a3a, 'rail'), PALE_IRON = paint(0xd9c9b4, 'rail'), BULB = paint(0xffc27a, 'glow')
 const SAND = paint(0xc79a5c, 'plaster'), LINE = paint(0xf4eee0, 'plaster'), SNOW = paint(0xe8edf5, 'plaster'), VELVET = paint(0x86202a, 'plaster'), GOLD = paint(0xd9ae45, 'plaster')
 
 /** How far from the middle the snow starts, all round; the show's own sand draws it the same. */
@@ -60,16 +60,16 @@ function side(m: Mason, i: number, angle: number): void {
   const door = i === DOOR_SIDE, pens = i === DOOR_SIDE + SIDES / 2, shelter = i % 16 === 11
   const shady = Math.cos(angle - 2.8) > 0, aisle = i % 4 === 2, mouth = i % 8 === 4
 
-  // --- Sand. Its normals lie almost flat along the rake's rings: snow does not settle, and the grain runs round -----
+  // --- Sand: of the highest tone, by which the shader knows it. Its normals lie almost flat along the rake's rings: snow does not settle, and the grain runs round -----
   m.flood = lamp(5.8, 4.5, 2.9, 0)
   const S = RING.sand, rakedAt = (a: number): Local => [0.955 * Math.cos(a), 0.297, 0.955 * Math.sin(a)]
   // From the outer edge inwards: begun at the centre, where a side has no width, the mason would take it for a trifle and drop it from afar.
   const raked: readonly [Local, Local, Local, Local] = [rakedAt(-HALF), rakedAt(HALF), rakedAt(HALF), rakedAt(-HALF)]
-  for (const [from, to, p] of [[0, 6, SAND], [6, 15.9, SAND], [15.9, 16.12, LINE], [16.12, 18.9, SAND], [18.9, 19.12, LINE]] as const) m.quad(at(to, S, R), at(to, S, L), at(from, S, L), at(from, S, R), p, 0.5, 1, [raked[2], raked[3], raked[0], raked[1]])
+  for (const [from, to, p] of [[0, 6, SAND], [6, 15.9, SAND], [15.9, 16.12, LINE], [16.12, 18.9, SAND], [18.9, 19.12, LINE]] as const) m.quad(at(to, S, R), at(to, S, L), at(from, S, L), at(from, S, R), p, 1, 1, [raked[2], raked[3], raked[0], raked[1]])
   // The snow comes in from the boards in patches: the normal turns from the rake's to the sky's.
   const s0 = snowFrom(angle - HALF), s1 = snowFrom(angle + HALF), up: Local = [0, 0.93, 0.37]
-  m.quad(at(19.12, S, L), at(19.12, S, R), at(s1, S, R), at(s0, S, L), SAND, 0.5, 1, raked)
-  m.quad(at(s0, S, L), at(s1, S, R), at(24.2, S, R), at(24.2, S, L), SAND, 0.5, 1, [raked[0], raked[1], up, up])
+  m.quad(at(19.12, S, L), at(19.12, S, R), at(s1, S, R), at(s0, S, L), SAND, 1, 1, raked)
+  m.quad(at(s0, S, L), at(s1, S, R), at(24.2, S, R), at(24.2, S, L), SAND, 1, 1, [raked[0], raked[1], up, up])
   // What the wind has swept against the boards.
   const drift = (a: number): number => 24.7 + 0.42 * Math.sin(a * 7) + 0.3 * Math.sin(a * 17 + 1), a0 = angle - HALF, a1 = angle + HALF
   const [d0, d1] = [drift(a0), drift(a1)]
@@ -181,9 +181,6 @@ function side(m: Mason, i: number, angle: number): void {
   m.flood = lamp(0.62, 0.52, 0.32, 13.4)
   m.box(-w, w, 14.08, 14.24, f - 0.05, f + 0.16, COLUMN)
   strip(g, 14.2, g - 0.25, RING.roof, OLIVE)
-  strip(g - 0.25, RING.roof, g + 5.4, 14.7, TILE)
-  // On under the street's own roof, which does not reach here behind the main door.
-  strip(g + 5.4, 14.7, g + 9.6, 13.85, TILE)
   if (Math.abs(i - DOOR_SIDE) < 2) box(m, w, f, i === DOOR_SIDE)
   // The clock, a little to its right.
   if (i === DOOR_SIDE + 6) { m.box(-0.62, 0.62, UPPER + 0.98, UPPER + 2.2, f + 0.1, f + 0.22, BOARDS); m.disc(0, UPPER + 1.59, 0.52, f + 0.23, paint(0xfff0cc, 'glow')); m.box(-0.025, 0.025, UPPER + 1.59, UPPER + 1.98, f + 0.24, f + 0.25, DARK); m.box(0, 0.26, UPPER + 1.57, UPPER + 1.61, f + 0.24, f + 0.25, DARK) }

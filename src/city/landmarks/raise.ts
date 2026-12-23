@@ -65,6 +65,8 @@ function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.Shader
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     // The river's own eye takes them as they are.
     if (!camera.layers.isEnabled(0)) return
+    // Nor is it for the city to undress one that a visit has dressed (`venues/arena.ts`).
+    if (mesh.material !== near && mesh.material !== far) return
     mesh.material = !beside.ready || (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 > AFAR * height.value * camera.projectionMatrix.elements[5]! ? far : near
   }
   return mesh

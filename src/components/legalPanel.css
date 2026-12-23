@@ -15,6 +15,11 @@
   margin: 0;
 }
 
+/* Ten screens of a phone: the way out stays in sight. A float, so that the title makes room for it;
+   what sticks is held under the padding of its panel, and the offset gives that back. */
+.legal-panel > .modal-close { position: sticky; top: calc(10px - 2rem); z-index: 1; float: right; margin: -22px -22px -20px 0; background: rgba(16, 19, 26, 0.94); }
+.legal-panel > .modal-close:hover { background: rgb(32, 36, 45); }
+
 /* The body is CMS-owned structured content, so every block kind the serializer
    in LegalPanel can emit needs a rule here — an unstyled h3 inherits the
    browser's 1.17em bold and breaks the panel's rhythm. */

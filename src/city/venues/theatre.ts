@@ -429,7 +429,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       // On a telephone a quick stroke across is the way to the next act: the head hardly turns.
       const { across, down, from } = stroke
       stroke.from = 0
-      if (small && !stroke.round && from && performance.now() - from < 420 && Math.abs(across) > 0.06 && Math.abs(across) > Math.abs(down) * 1.6) venue.go(index - Math.sign(across))
+      if (small && !stroke.round && from && performance.now() - from < 650 && Math.abs(across) > 0.055 && Math.abs(across) > Math.abs(down) * 1.6) venue.go(index - Math.sign(across))
     },
     press(right, up) {
       if (leaving >= 0) return

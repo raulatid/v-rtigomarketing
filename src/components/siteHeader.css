@@ -456,6 +456,14 @@
   padding-top: calc(var(--header-line-top) + env(safe-area-inset-top));
   padding-bottom: var(--header-line-top);
 }
+/* The search beside them is the phone's: with it gone, so is its gap, and Contacto ends where the page does. */
+@media (min-width: 768px) {
+  .site-header[data-layout='blog'] .site-header__tail { gap: 0; }
+}
+/* A tablet, or a phone on its side: the sections come past the middle of the bar, so the mark stands beside the way back. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .site-header[data-layout='blog'] .site-header__row { grid-template-columns: auto auto minmax(0, 1fr); column-gap: 24px; }
+}
 
 /* ---- The two triggers ------------------------------------------------------
    Palette: white primary, blue on the Auditoría box and nowhere else in this
@@ -647,6 +655,8 @@
   text-shadow: 0 1px 10px rgba(7, 11, 22, 0.45);
   animation: audit-trigger-in 480ms ease 60ms backwards;
 }
+/* A thumb's width even for the shortest word: a phone on its side has this header too. */
+.site-nav a::before { content: ''; position: absolute; inset: 0 -8px; }
 /* Drawn from the left under the hand; it stays under the section one is in. */
 .site-nav a::after {
   content: '';

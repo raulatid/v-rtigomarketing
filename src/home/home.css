@@ -45,7 +45,11 @@
 
 .home-mark {
   display: block;
-  height: 40px;
+  /* 40 px of drawing and 44 for a thumb. */
+  box-sizing: border-box;
+  height: 44px;
+  margin: -2px;
+  padding: 2px;
   color: #fff;
 }
 .home-mark svg { display: block; width: auto; height: 100%; }
@@ -209,11 +213,15 @@
   transition: background-color 160ms ease, color 160ms ease, scale 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .home-visit[data-away='true'] button { pointer-events: none; }
-.home-visit button:hover { background: #fff; color: #0b0e16; }
+/* A finger leaves its hover behind on what it pressed. */
+@media (hover: hover) {
+  .home-visit button:hover { background: #fff; color: #0b0e16; }
+  .home-visit__turn:hover { scale: 1.08; }
+}
+.home-visit button:active { background: #fff; color: #0b0e16; }
 .home-visit button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 .home-visit__turn { top: 50%; width: 72px; height: 72px; translate: 0 -50%; }
 .home-visit__turn .home-icon { padding: 20px; }
-.home-visit__turn:hover { scale: 1.08; }
 .home-visit__turn[data-way='on'] { right: max(28px, env(safe-area-inset-right)); }
 .home-visit__turn[data-way='back'] { left: max(28px, env(safe-area-inset-left)); }
 .home-visit__turn[data-way='back'] .home-icon { rotate: 180deg; }
@@ -257,11 +265,17 @@
 }
 @keyframes home-slide { from { transform: translateX(60px); opacity: 0; } }
 .home-sheet__head {
+  /* It stays, and with it the way out: against the edge, over the padding of its sheet. */
+  position: sticky;
+  top: calc(-1 * clamp(20px, 5vh, 56px));
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 26px;
+  margin: -12px 0 14px;
+  padding: 12px 0;
+  background: #0a0d15;
 }
 .home-sheet h2 { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 500; line-height: 1.05; outline: none; }
 .home-sheet__close { flex: none; width: 44px; height: 44px; border: 0; background: none; color: #fff; cursor: pointer; }

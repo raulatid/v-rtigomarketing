@@ -16,7 +16,7 @@ export const SECTIONS: readonly { id: SectionId; label: string; href: string; /*
 
 /** The section an address asks the home for. */
 export const sectionAsked = (hash: string): SectionId | null =>
-  SECTIONS.find(({ href }) => hash.length > 1 && href.endsWith(hash))?.id ?? null
+  SECTIONS.find(({ id, href }) => hash.length > 1 && (href.endsWith(hash) || hash === `#${id}`))?.id ?? null
 
 interface Props {
   current?: SectionId | null

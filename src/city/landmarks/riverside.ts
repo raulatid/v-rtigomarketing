@@ -3,7 +3,7 @@
  * bridge, the giant sardine and every crossing from the motorway to La Fica.
  * Bridges have few walls, so most of this is said in the city's own metres.
  */
-import { type CityIndex, WATER_LEVEL } from '../format'
+import { WATER_LEVEL } from '../format'
 import { type Flood, type Mason, type Paint, paint, type Point } from './mason'
 
 type Spot = readonly [number, number, number]
@@ -546,43 +546,49 @@ function sardine(m: Mason): void {
   for (let k = 0; k < 6; k += 1) cable(m, [-171.4 + k * 0.6, y - 0.1, 201.35 + k * 0.1], [-169.4 + k * 0.45, y + 0.95 + k * 0.42, 201.65 + k * 0.08], 0.1, bronze)
 }
 
-/** Rowing boats tied under the south wall, and the one with an awning that takes people for a turn. */
-function boats(m: Mason): void {
+/** A boat on the water: gives back its own metres, from the middle of it. */
+function boat(m: Mason, x: number, z: number, yaw: number, l: number, w: number, h: number): Place {
   const hull = paint(0xdfe3e4, 'plaster'), wood = paint(0x7a5a3a, 'wood')
-  const boat = (x: number, z: number, yaw: number, l: number, w: number, h: number): Place => {
-    const c = Math.cos(yaw), s = Math.sin(yaw), at: Place = (u, y, d) => [x + c * u - s * d, WATER_LEVEL + y, z + s * u + c * d]
-    const half = (t: number): number => (w / 2) * Math.min(1, 1.5 * Math.sqrt(1 - t) + 0.02) * (t < 0.1 ? 0.8 : 1)
-    for (let i = 0; i < 8; i += 1) {
-      const t0 = i / 8, t1 = (i + 1) / 8, u0 = (t0 - 0.5) * l, u1 = (t1 - 0.5) * l
-      for (const side of [-1, 1]) {
-        lay(m, away([at(u0, -0.15, side * half(t0) * 0.7), at(u1, -0.15, side * half(t1) * 0.7), at(u1, h + 0.12 * t1, side * half(t1)), at(u0, h + 0.12 * t0, side * half(t0))], at(0, 0.3, 0)), hull)
-      }
-      lay(m, away([at(u0, h * 0.45, half(t0)), at(u1, h * 0.45, half(t1)), at(u1, h * 0.45, -half(t1)), at(u0, h * 0.45, -half(t0))], at(0, -1, 0)), wood, 0.7)
-    }
-    lay(m, [at(-l / 2, -0.15, -half(0)), at(-l / 2, -0.15, half(0)), at(-l / 2, h, half(0)), at(-l / 2, h, -half(0))], hull)
-    return at
-  }
+  const c = Math.cos(yaw), s = Math.sin(yaw), at: Place = (u, y, d) => [x + c * u - s * d, WATER_LEVEL + y, z + s * u + c * d]
+  const half = (t: number): number => (w / 2) * Math.min(1, 1.5 * Math.sqrt(1 - t) + 0.02) * (t < 0.1 ? 0.8 : 1)
   m.flood = { colour: [0.2, 0.18, 0.15], from: [WATER_LEVEL], reach: 3 }
-  for (let i = 0; i < 11; i += 1) boat(-337 + i * 2.75, 217.2 - i * 0.49, -0.9 + m.random() * 0.25, 3.3, 1.35, 0.5)
-  const at = boat(-104, 242.6, 2.05, 12, 3.3, 0.85)
+  for (let i = 0; i < 8; i += 1) {
+    const t0 = i / 8, t1 = (i + 1) / 8, u0 = (t0 - 0.5) * l, u1 = (t1 - 0.5) * l
+    for (const side of [-1, 1]) {
+      lay(m, away([at(u0, -0.15, side * half(t0) * 0.7), at(u1, -0.15, side * half(t1) * 0.7), at(u1, h + 0.12 * t1, side * half(t1)), at(u0, h + 0.12 * t0, side * half(t0))], at(0, 0.3, 0)), hull)
+    }
+    lay(m, away([at(u0, h * 0.45, half(t0)), at(u1, h * 0.45, half(t1)), at(u1, h * 0.45, -half(t1)), at(u0, h * 0.45, -half(t0))], at(0, -1, 0)), wood, 0.7)
+  }
+  lay(m, [at(-l / 2, -0.15, -half(0)), at(-l / 2, -0.15, half(0)), at(-l / 2, h, half(0)), at(-l / 2, h, -half(0))], hull)
+  return at
+}
+/** The one with an awning that takes people for a turn. */
+function ferry(m: Mason): void {
+  const at = boat(m, -104, 242.6, 2.05, 12, 3.3, 0.85)
   for (const s of [-1, 1]) for (const u of [-5, -2, 1, 3.4]) bar(m, at(u, 0.8, s * 1.4), at(u, 2.7, s * 1.4), 0.06, 0.06, STEEL)
   bar(m, at(-5.4, 2.78, 0), at(3.8, 2.78, 0), 3.3, 0.14, STEEL)
   for (const u of [-3.5, 0, 2.6]) bead(m, at(u, 2.6, 0), 0.09, WARM)
 }
 
-export function riverside(m: Mason, _index: CityIndex): void {
+/** From the old bridge down: what the opening view looks at. */
+export function riverside(m: Mason): void {
   caballero(m)
-  malecon(m)
-  ruin(m)
   mills(m)
   sardine(m)
-  boats(m)
+  ferry(m)
+}
+/** From the old bridge up, which that view has behind it: a mesh apart, so that it is not drawn there. */
+export function upstream(m: Mason): void {
+  malecon(m)
+  ruin(m)
 }
 /** The crossings farther off, each a mesh of its own so that the ones behind the eye are not drawn. */
 export const CROSSINGS: readonly ((m: Mason) => void)[] = [nuevo, hospital, vistabella, fica, west]
 
 // --- The walls that hold the river --------------------------------------------------------------
 
+/** The middle of the row of boats tied under the south wall. */
+const MOORING: Point = [-323.25, 214.75]
 /** One stretch of bank: where its walls go, spots for what grows at the water's edge, and the foot and head of each pillar of the wall. */
 export interface Shore { draw(m: Mason): void; reeds: readonly Spot[]; pillars: readonly (readonly [Spot, Spot])[] }
 
@@ -630,7 +636,8 @@ export function shores(ring: readonly Point[], isDeck: (x: number, z: number) =>
     const put = (d: number, y: number): Spot => [p[0] + n[0] * d * reach, y, p[1] + n[1] * d * reach]
     return { p, walk, level, put, lean: walk > 0.3 ? 0.75 : 0.95 }
   })
-  const out: Shore[] = []
+  const off = ({ p }: Row): number => Math.hypot(p[0] - MOORING[0], p[1] - MOORING[1]), quay = rows.reduce((best, row, i) => (off(row) < off(rows[best]!) ? i : best), 0)
+  const moored = off(rows[quay]!) < 9, out: Shore[] = []
   for (let from = 0; from < count; from += 40) {
     const to = Math.min(count, from + 40), reeds: Spot[] = []
     for (let i = from; i < to; i += 1) {
@@ -639,7 +646,10 @@ export function shores(ring: readonly Point[], isDeck: (x: number, z: number) =>
       for (let k = 0; k < 3; k += 1) if (Math.sin(i * 12.9 + k * 78.2) > -0.25) reeds.push(put(0.75 + walk + 0.7, level + 0.35))
     }
     const pillars = rows.slice(from, to).map(({ level, walk, lean, put }) => { const y = level + (walk > 0.3 ? 0.85 : 0.1); return [put(lean + 0.1, y), put(0.22, -0.15)] as const })
-    out.push({ reeds, pillars, draw: (m) => { for (let i = from; i < to; i += 1) piece(m, rows[i]!, rows[(i + 1) % count]!, i, isDeck) } })
+    out.push({ reeds, pillars, draw: (m) => {
+      for (let i = from; i < to; i += 1) piece(m, rows[i]!, rows[(i + 1) % count]!, i, isDeck)
+      if (moored && quay >= from && quay < to) for (let i = -5; i <= 5; i += 1) boat(m, MOORING[0] + i * 2.75, MOORING[1] - i * 0.49, -0.9 + m.random() * 0.25, 3.3, 1.35, 0.5)
+    } })
   }
   return out
 }

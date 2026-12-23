@@ -4,7 +4,8 @@ import { HALL_CLOCK } from './dials'
 import { GLASS, IRON, type Flood, type Mason, paint, type Paint, type Point, sides, tidy } from './mason'
 import { palaceRoof, townHallRoof } from './roofs'
 import { weathered } from './weather'
-import { bowl } from '../venues/arenaBowl'
+
+export { bullring } from './bullring'
 
 const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
 const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
@@ -220,7 +221,7 @@ export function moneo(m: Mason, plan: readonly Point[]): void {
   for (const d of [-5.5, 0.5]) m.box(9, 16, top - 0.9, top - 0.1, d, d + 1.6, paint(0x3a4148, 'glass'))
 }
 
-// --- Hotel Victoria and the bullring: façades of one single rhythm --------------------------------------
+// --- Hotel Victoria: façades of one single rhythm -----------------------------------------------------------
 export function victoria(m: Mason, plan: readonly Point[]): void {
   const brick = paint(0xb0603a, 'brick'), pale = paint(0xe3ddd0, 'plaster')
   const skin: Skin = {
@@ -238,19 +239,4 @@ export function victoria(m: Mason, plan: readonly Point[]): void {
     m.quad([-0.8, 17.7, 0.8], [length + 0.8, 17.7, 0.8], [length, 20.6, -5], [0, 20.6, -5], TILE)
   }
   m.slab(plan, 20.3, TILE)
-}
-export function bullring(m: Mason, plan: readonly Point[]): void {
-  const brick = paint(0xa9683f, 'brick'), stone = paint(0xc9ae84)
-  const skin: Skin = {
-    wall: brick, trim: stone, joinery: DARK_WOOD, bay: 4.4, frame: 0.3, bands: true,
-    storeys: [{ y: 0, h: 5.2, sill: 0, head: 4, w: 2.2, arch: 1.1 }, { y: 5.2, h: 4.6, sill: 0.7, head: 3.5, w: 1.7, arch: 0.85 }, { y: 9.8, h: 3.6, sill: 0.7, head: 2.6, w: 1.4, arch: 0.7 }],
-    cornice: { h: 0.6, out: 0.5, dentils: true }, flood: flood(WARM, 0.65, [0], 9),
-  }
-  const top = heightOf(skin)
-  for (const [a, b] of sides(plan)) {
-    const length = facade(m, a, b, skin)
-    // The roof as the street has it; the galleries under it, the stands and the sand are the ring's own.
-    m.quad([-0.2, top + 0.5, 0.4], [length + 0.2, top + 0.5, 0.4], [length, top + 1.6, -7], [0, top + 1.6, -7], TILE)
-  }
-  bowl(m)
 }

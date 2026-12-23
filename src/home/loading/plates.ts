@@ -4,9 +4,9 @@
  * `scripts/murcia-city/plates.js`. Read here, by the worker and by `vite.config.ts`, which writes them into the head.
  */
 export const SHAPES = {
-  /** `horizon` and `moon`: how far down the plate they are. */
-  wide: { media: '(orientation: landscape)', tail: '', aspect: 2304 / 960, fov: 46, lookAt: 40, horizon: 0.21, moon: 0.118 },
-  tall: { media: '(orientation: portrait)', tail: '-narrow', aspect: 1180 / 1576, fov: 62, lookAt: 28, horizon: 0.3, moon: 0.16 },
+  /** `horizon`: how far down the plate it is. */
+  wide: { media: '(orientation: landscape)', tail: '', aspect: 2304 / 960, fov: 46, lookAt: 40, horizon: 0.21 },
+  tall: { media: '(orientation: portrait)', tail: '-narrow', aspect: 1180 / 1576, fov: 62, lookAt: 28, horizon: 0.3 },
 } as const
 export type Shape = keyof typeof SHAPES
 
@@ -43,7 +43,7 @@ const WAIT = "@font-face{font-family:'Vertigo Display';font-weight:200 700;font-
   + '.home-wait[data-drawn] p{visibility:hidden}'
   + '.home-wait b{font-weight:inherit;counter-reset:said var(--home-said)}.home-wait b:empty::before{content:counter(said)}'
   + '.home-wait span{display:block;margin-top:6px;font-size:1.0625rem;font-weight:500;line-height:1.3}'
-  + '@media (orientation:landscape){.home-wait{padding-top:max(58px,10.4vh)}.home-wait p{font-size:clamp(54px,12.4vh,132px)}}'
+  + '@media (orientation:landscape){.home-wait{padding-top:max(58px,10.4vh)}.home-wait p{font-size:clamp(48px,11vh,120px)}}'
 
 /** What the number says already, when the script gets here. */
 export function saidSoFar(): number {

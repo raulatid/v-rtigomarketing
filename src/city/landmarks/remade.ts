@@ -27,6 +27,8 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-308.5, -998.5, 0], [-255, -969, 0], [-264, -962, 0],
   // The Puente Viejo itself, that the cadastre counts as a building of one floor (`oldBridge.ts`)
   [-264, 184, 0],
+  // The block between Martínez Tornel and the town hall, but for what its new roof covers (`tornel.ts`)
+  [-242.5, 78.5, 0], [-259.1, 76.6, 0], [-233.3, 72.3, 0], [-234.2, 76.9, 0], [-237.4, 87.5, 0], [-205.2, 80.4, 0], [-228.1, 95.1, 0], [-237.2, 71.5, 0], [-229, 92.3, 0], [-210.6, 82.5, 0], [-228.6, 82.2, 0], [-203.5, 91.6, 0],
   // The yellow house where it lands (`yellowHouse.ts`)
   [-240, 222, 0],
   // Santa Clara la Real, whole (`santaClara.ts`)

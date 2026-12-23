@@ -1711,6 +1711,17 @@ vec3 foyer(vec2 at, vec3 d) {
   return c;
 }
 #endif
+/** Corrugated fibre cement down the fall of a roof: each sheet has aged on its own, and dirt gathers where they lap. */
+vec3 corrugated(vec3 paint, float px, inout vec3 N, out float ridge) {
+  vec2 fall = normalize(N.xz + 1e-4), aside = vec2(-fall.y, fall.x), at = vec2(dot(vP.xz, aside) / 1.06, dot(vP.xz, fall) / 2.35);
+  float turn = at.x * 6.0 * 6.283185, wave = cos(turn), bloom = fbm(vP.xz * 2.3), ribs = 1.0 - smoothstep(0.035, 0.085, px), seen = 1.0 - smoothstep(0.12, 0.35, px);
+  float lap = 1.0 - smoothstep(0.0, 0.05 + px * 0.3, fract(at.y)), joint = 1.0 - smoothstep(0.0, 0.05 + px * 0.5, fract(at.x));
+  vec3 c = paint * (0.84 + 0.30 * hash2(floor(at)) + 0.34 * (bloom - 0.5)) * (1.0 - seen * max(0.42 * lap, 0.30 * joint)) * (1.0 + 0.20 * wave * ribs);
+  c = mix(c, vec3(0.27, 0.22, 0.12) * (0.6 + 0.8 * bloom), 0.45 * smoothstep(0.60, 0.74, fbm(vP.xz * 0.55 + 9.0)));
+  N = normalize(N - vec3(aside.x, 0.0, aside.y) * 0.32 * sin(turn) * ribs);
+  ridge = 0.42 + 0.55 * wave * ribs - 0.30 * lap;
+  return c;
+}
 void main() {
   vec3 N = normalize(vN), V = normalize(vP - cameraPosition);
   int kind = int(vKind + 0.5);
@@ -1721,6 +1732,7 @@ void main() {
   vec2 uv = mix(vP.xz, vec2(s, y), upright);
   float px = max(length(dFdx(vP)), length(dFdy(vP)));
   float near = 1.0 - smoothstep(0.02, 0.09, px);
+  bool raked = kind == 1 && vPaint.a > 0.997; // the sand of the bullring, whose normals lie down for the snow not to settle on it
   vec3 albedo = vPaint.rgb, glow = vec3(0.0);
   vec2 bump = vec2(0.0);
   float id, gloss = 0.0, soft = 0.3, cover = 1.0; // how much it shines, and how blurred
@@ -1804,17 +1816,18 @@ void main() {
     gloss = 1.1; soft = 0.30; shine = vec3(0.90, 0.94, 1.0);
   } else if (kind == 13) {
     // Zinc with its bloom, and brass that is bright where hands go by.
-    bool brass = vPaint.r > vPaint.b * 1.6;
+    bool sheet = vPaint.a > 0.9, brass = !sheet && vPaint.r > vPaint.b * 1.6;
     float bloom = fbm(uv * 2.3 + vP.z * 0.7), fine = 1.0 - smoothstep(0.008, 0.035, px);
-    albedo *= brass ? 0.22 + 0.26 * bloom : 0.62 + 0.62 * bloom + 0.12 * fine * (sharp(uv * 40.0) - 0.5);
-    if (!brass && N.y < -0.5) {
+    if (sheet) albedo = corrugated(albedo, px, N, ridge);
+    else albedo *= brass ? 0.22 + 0.26 * bloom : 0.62 + 0.62 * bloom + 0.12 * fine * (sharp(uv * 40.0) - 0.5);
+    if (!brass && !sheet && N.y < -0.5) {
       // From below, the sheet is corrugated.
       float wave = sin(s * 82.673), flat_ = 1.0 - smoothstep(0.012, 0.035, px);
       albedo *= 0.92 + 0.42 * wave * flat_;
       N = normalize(N + vec3(0.55 * cos(s * 82.673) * flat_, 0.0, 0.0));
     }
     shine = brass ? vec3(1.0, 0.66, 0.26) : vec3(0.72, 0.78, 0.86);
-    gloss = brass ? 8.0 : 2.0; soft = brass ? 0.16 : 0.45;
+    gloss = sheet ? 0.0 : brass ? 8.0 : 2.0; soft = brass ? 0.16 : 0.45;
   } else if (kind == 14) {
     // Joinery under its coats of paint: the brush along it, rubbed at the foot, chipped here and there.
     float fine = 1.0 - smoothstep(0.004, 0.016, px), chip = smoothstep(0.88, 0.92, sharp(uv * 63.0) * 0.55 + 0.45 * noise(uv * 4.0)) * fine;
@@ -1888,7 +1901,8 @@ void main() {
   } else if (kind == 4) {
   } else if (kind == 13) {
     // From here on, only what is still told from across the river.
-    albedo *= vPaint.r > vPaint.b * 1.6 ? 0.35 : 0.93;
+    if (vPaint.a > 0.9) albedo = corrugated(albedo, px, N, ridge);
+    else albedo *= vPaint.r > vPaint.b * 1.6 ? 0.35 : 0.93;
   } else if (kind == 14) {
     albedo *= 0.95;
   } else if (kind == 15) {
@@ -1910,6 +1924,9 @@ void main() {
       over = tile.rgb * 2.0 * vec3(1.45, 1.5, 1.5);
       if (vPaint.b > vPaint.r) over = vec3(0.45 + 0.55 * dot(over, vec3(0.33)));
       ridge = tile.a;
+    } else if (raked) {
+      vec2 g = vP.xz * 0.6 + 40.0;
+      over = vec3(0.98, 0.94, 0.88) * (0.78 + 0.40 * fbm(g)) * (0.88 + 0.24 * fbm(vP.xz * 3.1)) * (1.0 - 0.30 * smoothstep(0.50, 0.74, fbm(vP.xz * 0.27 + 3.0)));
     } else if (upright < 0.5) {
       // A roof to walk on, or the top of a cornice.
       over = vec3(0.60 + 0.80 * texture(uSurface, vec3(mat2(0.921, 0.39, -0.39, 0.921) * vP.xz / 12.8, 17.0)).r);
@@ -1967,7 +1984,7 @@ void main() {
     // Thinner the steeper; and on a roof, over whatever the photograph sees on it.
     vec3 photo = texture2D(uAerial, (vP.xz - uMapMin) / 3072.0).rgb;
     float lum = mix(0.25, dot(photo * photo, vec3(0.3, 0.6, 0.1)), smoothstep(6.0, 9.0, y));
-    vec4 snow = lain(vP.xz * 0.72, -0.05 + 1.3 * max(0.93 - N.y, 0.0) + 0.9 * (fbm(vP.xz * 0.045) - 0.5) - 0.5 * (lum - 0.25) + (kind == 8 ? 0.36 * (ridge - 0.42) : 0.0) - (kind == 16 ? -0.10 : vPaint.g > 1.15 * max(vPaint.r, vPaint.b) && y < 3.0 ? 0.32 : 0.0), px); // a football pitch is as white as a garden
+    vec4 snow = lain(vP.xz * 0.72, -0.05 + 1.3 * max(0.93 - N.y, 0.0) + 0.9 * (fbm(vP.xz * 0.045) - 0.5) - 0.5 * (lum - 0.25) + (kind == 8 || kind == 13 ? 0.36 * (ridge - 0.42) : 0.0) + (kind == 13 && vPaint.a > 0.9 ? 0.17 : 0.0) - (kind == 16 ? -0.10 : vPaint.g > 1.15 * max(vPaint.r, vPaint.b) && y < 3.0 ? 0.32 : 0.0), px); // a football pitch is as white as a garden
     albedo = mix(albedo, vec3(0.74, 0.80, 0.90) * snow.z * (0.84 + 0.90 * lum), mix(mix(0.05, 0.26, smoothstep(0.07, 0.25, px)), 1.0, snow.x) * uSnow * smoothstep(0.34, 0.50, N.y) * smoothstep(0.26, 0.38, vWash.a)); // under a roof it does not snow
   }
   // A lamp grazes the wall from the side and from above.

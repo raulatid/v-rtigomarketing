@@ -21,6 +21,7 @@
 - **`Mason` ordena los triángulos en cuatro finuras** (`upTo`) y `trimTo()` dibuja hasta donde llega un píxel.
 - **Los datos viajan por columnas** (`scripts/murcia-city/columns.py` y `src/city/columns.ts`): los mismos bytes, puestos juntos los que se parecen y restados del anterior. De 4,1 MB a 2,3 sin perder nada.
 - **Lo que pesa lleva su sello** (`?v=` con los bytes del fichero, en `format.ts`) y se guarda para siempre en el navegador. `pack.test.ts` comprueba que el sello es el del fichero que hay.
+- **Si se publica una versión con la web abierta, los trozos de la anterior desaparecen** y lo siguiente que se abra da 404. `src/home/newVersion.ts` recarga la página una sola vez por versión y vuelve al mismo edificio o artículo; si hay algo escrito en la carta, no recarga. `Kept.tsx` rodea lo que llega tarde (blog, carta y textos legales) para que, si falta, siga la ciudad y no quede la pantalla en negro. Solo está en la portada de Murcia.
 
 ### El móvil
 
@@ -63,3 +64,11 @@ El cliente lo probó en su móvil: «tarda muchísimo en cargar» y «va muy muy
 ## Afecta a
 
 `src/city/createCity.ts`, `arrivals.ts`, `afterwards.ts`, `landmarksWorker.ts`, `landmarks/{cut,raise,mason}.ts`, `columns.ts`, `quality.ts`, `format.ts`, `src/home/gauge.ts`, `scripts/murcia-city/{columns,textures}.py`, `scripts/inlineShaders.ts`, `vite.config.ts` (precargas y límites), `vercel.json`.
+
+## La primera imagen también cuesta (23-12-2026)
+
+En Safari un programa «compilado» no lo está del todo: la tarjeta lo termina la primera vez que dibuja con él, y tarda
+tanto como compilarlo. Con todo listo, la primera imagen se quedaba entre 1,5 y 2,5 s parada en una primera visita.
+Ahora cada malla se dibuja en una esquina de 8 × 8 píxeles en cuanto su programa está escrito (`createVanguard`, en
+`arrivals.ts`), mientras se escriben los demás: la primera imagen baja a unos 115 ms y el total, medido en el motor de
+Safari con programas nunca vistos, de 7,8-10,7 s a unos 3 s en este Mac.

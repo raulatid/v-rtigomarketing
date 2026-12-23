@@ -30,7 +30,7 @@ export const PLANS: { wide: Plan; tall: Plan } = { wide: { upright: false, x: 2.
 
 export interface StageUniforms { uEye: { value: THREE.Vector3 }; uHouse: { value: number }; uStage: { value: THREE.Vector3 }; uTime: { value: number }; uRelief: { value: THREE.Texture }; uNoise: { value: THREE.Texture } }
 interface Options { items: readonly Act[]; type: Type; renderer: THREE.WebGLRenderer; uniforms: StageUniforms; small: boolean; still: boolean; plan: Plan; city: City }
-interface Player { index: number; prop: Prop | null; figures: Figure[]; /** 0 out of sight, 1 in its place. */ place: number; since: number; ready: boolean }
+interface Player { index: number; prop: Prop | null; /** How far back its object stands. */ deep: number; figures: Figure[]; /** 0 out of sight, 1 in its place. */ place: number; since: number; ready: boolean }
 
 export function buildStage({ items, type, renderer, uniforms, small, still, plan, city }: Options) {
   const group = new THREE.Group(), count = items.length, kit = createKit(renderer, uniforms.uNoise, type, city), { air, own, keep } = kit
@@ -114,7 +114,7 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
   // --- The acts: all of them built before the curtain, a piece at a time ------------------------------------
   const players = new Map<number, Player>()
   async function build(index: number, breathe: () => Promise<void>): Promise<void> {
-    const act = items[index]!, player: Player = { index, prop: null, figures: [], place: 0, since: 0, ready: false }
+    const act = items[index]!, player: Player = { index, prop: null, deep: 0, figures: [], place: 0, since: 0, ready: false }
     players.set(index, player)
     // Without its picture the act would be nothing: the sober one takes its place.
     const prop = await SETS[act.set](kit, act, plan, breathe).catch((error: unknown) => { console.error('[romea] the set did not come', error); return plain(kit, act, plan, breathe) })
@@ -124,6 +124,7 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
     prop.group.visible = false
     add(prop.group)
     player.prop = prop
+    player.deep = prop.group.position.z
     for (const win of act.wins) {
       const figure = buildFigure(kit, win, FIGURE)
       await figure.carve(breathe)
@@ -221,10 +222,13 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
         if (one.place > 0) {
           if (mine && one.place === 1 && rise.value > 0.55) one.since += still ? 99 : elapsed
           else if (!mine) one.since = 0
+          // The widest of them turns a corner past where the curtain falls: as that comes down, they stand back from it.
+          prop.group.position.z = one.deep - 0.55 * (1 - ease((rise.value - 0.15) / 0.25))
           prop.enter(one.place)
           prop.step({ seconds: clock, elapsed, since: one.since, hand: { x: Math.max(-1.6, Math.min(1.6, (hand.x - plan.x) / 2.4)), y: Math.max(-1, Math.min(1, (hand.y - 3) / 3)), on: mine ? hand.on : 0 } })
         }
         if (one.ready) one.figures.forEach((figure, i) => {
+          figure.group.position.y = step.position.y + STEP // what they stand on takes them down with it
           const others = one.figures.some((other) => other !== figure && other.up > 0.15)
           figure.step(elapsed, staged && i === win % one.figures.length && !(others && figure.up === 0), still)
         })

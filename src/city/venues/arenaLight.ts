@@ -63,10 +63,11 @@ uniform vec4 uLampTo[LAMPS];
 uniform vec4 uSlab[SLOTS];
 uniform vec4 uSlabUp[SLOTS];
 uniform vec3 uBounce;
-float house(vec2 c) {
-  float turn = abs(fract((atan(c.y, c.x) - ${f(DOOR)}) / 6.283185 + 0.5) - 0.5) * 2.0;
+float house(float angle) {
+  float turn = abs(fract((angle - ${f(DOOR)}) / 6.283185 + 0.5) - 0.5) * 2.0;
   return mix(1.0, uHouse.x, smoothstep(0.0, 0.07, uHouse.y * 1.08 - turn));
 }
+float house(vec2 c) { return house(atan(c.y, c.x)); }
 /** How much of the cone of a lamp a point is in. */
 float inside(int i, vec3 toLamp) { return smoothstep(0.9938, 0.9962, dot(-toLamp, uLampTo[i].xyz)); }
 `
@@ -95,19 +96,56 @@ export const houseFragment = (): string => MONUMENT_FRAGMENT
   // The roof stays under the sky.
   if (out_ < 48.0 && (vP.y < 14.3 || N.y < 0.3)) {
     float lit = house(fromMiddle);
+    // Its lamps go down, never out: an empty bullring in the dark is a hole.
+    lit = max(lit, 0.74);
     // One seat after another, and one board after another: too fine to be built.
-    float along = atan(fromMiddle.y, fromMiddle.x) * out_, red = step(albedo.g * 2.2, albedo.r) * (1.0 - smoothstep(0.03, 0.09, px));
-    float wide = out_ < 27.0 ? 0.24 : 0.5;
-    float gap = smoothstep(0.40, 0.46, abs(fract(along / wide) - 0.5)) * red * (out_ > 27.0 && vP.y < 7.7 || out_ < 27.0 ? 1.0 : 0.0);
-    albedo *= 1.0 - 0.6 * gap;
+    float along = atan(fromMiddle.y, fromMiddle.x) * out_, seen = 1.0 - smoothstep(0.03, 0.09, px), red = step(albedo.g * 2.2, albedo.r);
+    bool stands = out_ > 28.2 && out_ < 42.2 && vP.y < 7.7, boards_ = out_ < 27.0 && vP.y > 0.3;
+    vec3 bare = albedo;
+    if (boards_ && red > 0.5 && px < 0.14) {
+      // Oxide red over older coats, bleached by the sun: horns, boots and shoulders have taken it off down to the pine.
+      float plank = along / 0.24, own = hash1(floor(plank) + 3.0), up = vP.y - ${f(RING.sand)};
+      albedo *= (0.78 + 0.42 * own + 0.30 * (fbm(vec2(along * 0.6, up * 0.5)) - 0.5)) * (1.0 - 0.62 * seen * smoothstep(0.42, 0.47, abs(fract(plank) - 0.5)));
+      float wore = fbm(vec2(along * 0.8, up * 1.3) + 5.0) * 0.42 + sharp(vec2(along * 19.0, up * 2.6 + own * 40.0)) * 0.30 + sharp(vec2(along * 64.0, up * 13.0)) * 0.28 + 0.10 * (own - 0.5), low = 0.10 * exp(-up * 2.6) + 0.07 * exp(-abs(up - 1.36) * 14.0), fine = 1.0 - smoothstep(0.02, 0.07, px);
+      float gone = smoothstep(0.69, 0.72, wore + low), rind = smoothstep(0.62, 0.66, wore + low) - gone;
+      albedo = mix(albedo, vec3(0.42, 0.15, 0.10), 0.55 * rind * fine);
+      albedo = mix(albedo, vec3(0.38, 0.265, 0.155) * (0.72 + 0.5 * sharp(vec2(along * 46.0, up * 2.5))), 0.85 * gone * fine);
+      // Sand thrown up against their foot.
+      albedo = mix(albedo, vec3(0.44, 0.29, 0.14), 0.75 * smoothstep(0.42, 0.0, up - 0.22 * noise(vec2(along * 3.0, 1.0))));
+    } else if (stands && red > 0.5) {
+      float seat = along / 0.5, own = hash1(floor(seat) + 7.0 * floor(out_ / 0.965));
+      albedo *= (0.80 + 0.36 * own) * (1.0 - 0.6 * seen * smoothstep(0.40, 0.46, abs(fract(seat) - 0.5)));
+    } else if (stands && albedo.r > 0.30) {
+      // Whitewash over stone, coat upon coat: grey where they sit, black in the joints, and the number of each place on its riser.
+      float place_ = along / 0.5, block_ = (along / 0.5 + mod(floor(out_ / 0.965), 3.0)) / 3.0, fine = 1.0 - smoothstep(0.012, 0.045, px);
+      float dirt = fbm(vec2(along, out_) * 0.55 + vP.y) * 0.6 + noise(vec2(along * 2.3, vP.y * 5.0 + out_ * 2.0)) * 0.4;
+      albedo *= 1.0 - 0.28 * smoothstep(0.42, 0.80, dirt) - 0.45 * fine * smoothstep(0.488, 0.496, abs(fract(block_) - 0.5));
+      if (N.y < 0.3) {
+        float up = fract((vP.y - 2.0) / 0.4);
+        albedo *= mix(0.72, 1.0, smoothstep(0.0, 0.22, up)) * (1.0 + 0.10 * smoothstep(0.90, 0.98, up));
+        if (fine > 0.0) {
+          vec2 on = vec2((fract(place_) - 0.5) * 0.5, (up - 0.5) * 0.4) / vec2(0.022, 0.026);
+          float which = mod(floor(place_), 90.0) + 10.0, right = step(0.0, on.x), digit = right > 0.5 ? mod(which, 10.0) : floor(which / 10.0);
+          vec2 dot_ = floor(vec2(on.x + (right > 0.5 ? -0.6 : 3.6), on.y + 2.5));
+          // Three dots by five to a figure.
+          int bits = int[10](31599, 9362, 29671, 29391, 23497, 31183, 31215, 29257, 31727, 31695)[int(digit)];
+          if (dot_.x >= 0.0 && dot_.x < 3.0 && dot_.y >= 0.0 && dot_.y < 5.0) albedo = mix(albedo, vec3(0.10, 0.035, 0.03), 0.55 * fine * float((bits >> int(dot_.y * 3.0 + 2.0 - dot_.x)) & 1));
+        }
+      }
+    }
+    // The boards of the fascia under the eaves.
+    if (out_ < 42.2 && vP.y > 13.4 && N.y < 0.3 && albedo.g > albedo.r) albedo *= (0.86 + 0.28 * hash1(floor(along / 0.31))) * (1.0 - 0.5 * seen * smoothstep(0.38, 0.46, abs(fract(along / 0.31) - 0.5)));
+    // None of it all at once: it comes as the eye comes down.
+    albedo = mix(bare, albedo, smoothstep(0.0, 0.5, uHouse.y));
     light = (light - wash * (1.0 - lit)) * mix(0.36, 1.0, lit);
     vec3 back = normalize(vec3(-fromMiddle.x, 2.0 - vP.y, -fromMiddle.y));
-    light += uBounce * (0.25 + 0.75 * max(dot(N, back), 0.0)) / (1.0 + pow(max(out_ - 25.0, 0.0) * 0.10, 2.0)) * vWash.a;
+    light += uBounce * (0.25 + 0.75 * max(dot(N, back), 0.0)) / (1.0 + 0.01 * max(out_ - 25.0, 0.0) * max(out_ - 25.0, 0.0)) * vWash.a;
     glow *= mix(0.55, 1.0, lit);
   }
   ${LAST}`)
+/** Its railings are drawn apart, as everywhere (`raise.ts`), and nobody comes so close to the rest as to need the long half. */
 export const houseMaterial = (light: Light): THREE.ShaderMaterial =>
-  new THREE.ShaderMaterial({ uniforms: light, vertexShader: MONUMENT_VERTEX, fragmentShader: houseFragment(), side: THREE.DoubleSide })
+  new THREE.ShaderMaterial({ uniforms: light, vertexShader: MONUMENT_VERTEX, fragmentShader: houseFragment(), side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } })
 
 // --- Sand --------------------------------------------------------------------------------------------------------
 const PLACED = /* glsl */ `
@@ -127,6 +165,7 @@ uniform vec2 uFront;
 uniform float uTurn;
 uniform float uJoint;
 varying vec3 vP;
+uniform float uNow;
 /** Raked in rings, then walked on. */
 float relief(vec2 g, float r, float bend) {
   float walked = fbm(g * 1.9);
@@ -142,20 +181,39 @@ void main() {
   const float E = 0.05;
   float bend = fbm(g * 0.8) * 9.0, h = relief(g, r, bend), rough = 1.0 - smoothstep(0.03, 0.2, px);
   vec2 slope = vec2(relief(g + vec2(E, 0.0), r + E * cos(place), bend) - h, relief(g + vec2(0.0, E), r + E * sin(place), bend) - h) / E * rough;
+  // Boots and hoofs: the ones the snow of the streets has, pressed into sand. Fewer by the boards than where everything happens.
+  float close = 1.0 - smoothstep(0.025, 0.10, px), dent = 0.0;
+  vec2 wide = texture2D(uNoise, (g * 0.27 + 3.0) / 32.0).rg;
+  float used = close * smoothstep(0.30, 0.62, wide.g);
+  if (used > 0.0) {
+    vec2 q = g / 9.0;
+    float level = max(log2(px * 28.4), 0.0), walked = textureLod(uSurface, vec3(q, 17.0), level).a;
+    dent = max(0.5 - walked, 0.0) * 2.0 * used;
+    slope += vec2(1.0, 0.6) * (textureLod(uSurface, vec3(q + vec2(0.0019, 0.0011), 17.0), level).a - walked) * 0.9 * used;
+  }
   float s = sin(a - place), k = cos(a - place);
   vec3 N = normalize(vec3(-(slope.x * k - slope.y * s), 1.0, -(slope.x * s + slope.y * k)));
-  float grain = mix(0.5, sharp(g * 70.0), 1.0 - smoothstep(0.008, 0.03, px));
-  vec3 albedo = mix(vec3(0.50, 0.315, 0.145), vec3(0.66, 0.45, 0.235), fbm(g * 0.6)) * (0.78 + 0.44 * grain) * (0.8 + h * 5.0);
-  float line = max(1.0 - smoothstep(0.07, 0.12 + px * 0.4, abs(r - 16.0 + 0.05 * (noise(g * 3.0) - 0.5))), 1.0 - smoothstep(0.07, 0.12 + px * 0.4, abs(r - 19.0 + 0.05 * (noise(g * 3.0) - 0.5))));
-  albedo = mix(albedo, vec3(0.80, 0.77, 0.70), line * (0.45 + 0.5 * noise(g * 5.0)));
+  float grain = px < 0.03 ? mix(0.5, sharp(g * 70.0), 1.0 - smoothstep(0.008, 0.03, px)) : 0.5;
+  vec3 albedo = mix(vec3(0.47, 0.285, 0.125), vec3(0.68, 0.465, 0.245), fbm(g * 0.6)) * (0.78 + 0.44 * grain) * (0.8 + h * 5.0);
+  // What the harrow drags round the ring, coarse grit, and the patches that are still damp from the hose.
+  float drag = noise(vec2(r * 3.7, place * 5.0929582)), damp = smoothstep(0.50, 0.74, wide.r + 0.16 * (drag - 0.5));
+  albedo *= (0.84 + 0.34 * drag) * (1.0 + 0.40 * (noise(g * 9.0) - 0.5) * (1.0 - smoothstep(0.05, 0.16, px)));
+  albedo *= mix(vec3(1.0), vec3(0.78, 0.70, 0.62), damp) * (1.0 - 0.38 * dent);
+  float bent = 0.05 * (noise(g * 3.0) - 0.5), line = 1.0 - smoothstep(0.07, 0.12 + px * 0.4, min(abs(r - 16.0 + bent), abs(r - 19.0 + bent)));
+  if (line > 0.0) albedo = mix(albedo, vec3(0.80, 0.77, 0.70), line * (0.45 + 0.5 * noise(g * 5.0)));
   // Snow where the bowl has it, by the same sums: nobody must see one sand give way to the other.
   float from = 20.9 + 0.8 * sin(3.0 * a + 0.7) + 0.5 * sin(7.0 * a) + 0.4 * sin(11.0 * a + 2.0), t = clamp((r - from) / (24.2 - from), 0.0, 1.0);
   vec3 turned = vec3(0.955 * (1.0 - t), mix(0.297, 0.93, t), 0.37 * t);
   float snow = smoothstep(0.5, 0.8, turned.y / length(turned) + 0.25 * (fbm(vP.xz * 0.6) - 0.5)) * uSnow * mix(0.35, 0.96, smoothstep(0.34, 0.70, fbm(vP.xz * 0.23) + 0.35 * noise(vP.xz * 1.9) + 0.1));
-  albedo = mix(albedo, vec3(0.70, 0.75, 0.84) * (0.86 + 0.2 * grain), snow);
+  albedo *= 1.0 - 0.20 * smoothstep(-1.1, 0.0, r - from) * (1.0 - snow); // soaked where it melts
+  // Heaped by the wind and trodden by whoever crosses the ring: under the lamps it has to look like snow, not like a pavement.
+  vec4 lie = snow > 0.01 ? lain(vP.xz * 0.72, 0.30, px) : vec4(1.0);
+  snow *= mix(0.42, 1.0, smoothstep(-0.14, 0.05, lie.w));
+  albedo = mix(albedo, vec3(0.72, 0.77, 0.85) * lie.z * (0.92 + 0.16 * grain) * (1.0 - 0.30 * dent), snow);
   // The two joints of the disc.
   float joint = min(abs(r - ${f(DISC[0])}), abs(r - ${f(DISC[1])}));
-  float lit = house(c);
+  // On the way down it never goes out: what is left of the house lies on it, amber, until the lamps have all struck.
+  float dark = 1.0 - house(a), lit = max(1.0 - dark, mix(0.44, 0.13, smoothstep(1.3, 3.6, uNow)) * (0.75 + 0.5 * smoothstep(26.0, 4.0, r)));
   albedo *= 1.0 - 0.42 * uJoint * (1.0 - lit) * (1.0 - smoothstep(0.012, 0.03 + px, joint));
 
   // By the light of the house it is as golden as the bowl's.

@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { fronts } from '../landmarks/twinTowers'
 import { Board, picture, siteType } from './board'
+import { aside } from './stroke'
 import { createBody } from './towersBody'
 import { glassMaterial, type Look, newLook, Strip } from './towersGlass'
 import { coverSrc, paintPage, ROW } from './towersPage'
@@ -68,6 +69,7 @@ export const openTowers: OpenVenue<Post> = async (host) => {
   // --- The ride --------------------------------------------------------------------------------
   let mode: Mode = 'arriving', clock = 0, hurry = false, seen = 0, waited = 0, left = false
   let s = 0, speed = 0, goal = 0, shown = 0, dragging = false, from = 0, lean = 0, swing = 0, tug = 0
+  const stroke = { across: 0, down: 0, from: 0 }
   /** For whoever wants no motion: what to do once the picture is covered. */
   let cut: { then: () => void; t: number; paper: boolean } | null = null
   const now = pose(), want = pose(), start = pose(), jump = pose(), dive = pose(), keep = pose(), gate = pose()
@@ -371,6 +373,9 @@ export const openTowers: OpenVenue<Post> = async (host) => {
     turn(right, down) {
       if (mode === 'arriving') hurry = true
       if (mode !== 'riding' || !count) return
+      if (!stroke.from) Object.assign(stroke, { across: 0, down: 0, from: performance.now() })
+      stroke.across += right
+      stroke.down += down
       if (still) { tug -= down; return }
       if (!dragging) splice(() => { dragging = true; from = s })
       hand.tower = -1
@@ -383,6 +388,15 @@ export const openTowers: OpenVenue<Post> = async (host) => {
       show(goal)
     },
     release() {
+      // Across, the way the arrows point: one article, and round from the last to the first like them.
+      const way = stroke.from ? aside(stroke.across, stroke.down, performance.now() - stroke.from) : 0
+      stroke.from = 0
+      if (way) {
+        tug = 0
+        if (dragging) splice(() => { dragging = false })
+        seek((Math.round(s) + way + count) % count)
+        return
+      }
       if (Math.abs(tug) > 0.06) seek(goal + Math.sign(tug))
       tug = 0
       if (!dragging) return
