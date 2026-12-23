@@ -17,6 +17,7 @@ Quien recibía la portada la veía a tirones. Medido con el motor de Safari y so
 - **Los píxeles empiezan en un punto medio y se corrigen** (`src/city/quality.ts`): antes de subir el telón solo si la medida es clara, por encima de 14 ms o por debajo de 8, porque la tarjeta aún está ocupada; después, contando imágenes tardías. Mientras algo se está montando no se cuentan. Si con los mínimos no basta, `spared` quita nieve, coches y reflejos.
 - **Los sombreadores se escriben de dos en dos** (`src/city/shaders.ts`) desde que la ciudad está abierta. Con alguien ya en la puerta de un edificio, todos los que hagan falta: ahí no hay movimiento que cortar.
 - **El Romea se monta antes de que nadie lo pida** (`city.expect()`), solo en los ratos en que nadie toca la ciudad. Pulsar «Servicios» es entonces nada más que el vuelo. Queda oculto hasta el primer paso dentro y se usa una vez: tras salir, la siguiente visita lo vuelve a montar.
+- **Nada entra en la ciudad mientras una mano la gira** (`calm()`): las piezas que llegan tras abrir esperan a que suelte, y como mucho segundo y medio cada una. Los rótulos de los tres edificios no esperan. Los sombreadores largos de cerca (`sharpen()`), que son la parada más larga, van uno a uno y solo con la ciudad quieta.
 - **Un ensayo que falla no cuesta una imagen** (`arrivals.ts`): se avisa en la consola y se sigue con el resto.
 
 ## Cómo se comprueba

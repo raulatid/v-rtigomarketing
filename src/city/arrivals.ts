@@ -13,6 +13,8 @@ interface Stage {
   camera: THREE.Camera
   /** Until the next picture, or a moment if nobody is drawing. */
   pause(): Promise<void>
+  /** Until the hand lets go of the city, or it has been waited for long enough. */
+  calm?(): Promise<void>
   /** It is in the city: from now on it is told of every picture. */
   joined(extra: Extra): void
 }
@@ -71,7 +73,7 @@ export function createVanguard(renderer: THREE.WebGLRenderer, camera: THREE.Came
   }
 }
 
-export function createArrivals({ renderer, scene, camera, pause, joined }: Stage, builders: readonly (() => Extra | Promise<Extra>)[]) {
+export function createArrivals({ renderer, scene, camera, pause, calm = pause, joined }: Stage, builders: readonly (() => Extra | Promise<Extra>)[]) {
   const waiting: Extra[] = [], line: THREE.Mesh[] = [], known = new WeakSet<object>()
   let next = 0, all: Promise<void> | null = null
   /** Builds the next one. False when there are none left. */
@@ -105,11 +107,15 @@ export function createArrivals({ renderer, scene, camera, pause, joined }: Stage
     }
   }
   const bring = async (): Promise<void> => {
+    let first = true
     while (waiting.length || await ahead()) {
       const extra = waiting.shift()
-      await pause()
+      // The first are the names of the places: those are missed.
+      await (first ? pause() : calm())
+      first = false
       if (!extra) continue
       await writeShaders({ renderer, camera, rest: pause }, extra.object, scene)
+      await calm()
       await sendAll(extra.object)
       scene.add(extra.object)
       joined(extra)

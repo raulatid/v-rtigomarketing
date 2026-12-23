@@ -70,6 +70,8 @@ const EYE = 1.76
 const TAKE_OFF = 2.4
 /** Milliseconds without a hand on the city before working on what nobody has asked for yet. */
 const QUIET = 700
+/** And before something joins it; and how long the hand is waited for. */
+const LET_GO = 160, ENOUGH = 1500
 
 /** The second of the flight the home opens on: the tower with the river below and the Fuertes towers behind it. */
 export const ENTRY = 14.9
@@ -200,7 +202,12 @@ export async function createCity(options: CityOptions) {
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.festive, options.still)
   let life: ReturnType<typeof import('./life').buildLife> | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
-  const arrivals = createArrivals({ renderer, scene, camera, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
+  /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. */
+  const calm = async (): Promise<void> => {
+    const since = performance.now()
+    do await (running ? nextPicture() : breathe()); while (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH)
+  }
+  const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
     () => ({ object: beacons.group }),
     () => ({ object: (sierra = horizon.sierra()) }),
     ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks'] as const).map((build) => async () => (await afterwards)[build](host)),
