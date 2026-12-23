@@ -12,7 +12,8 @@ Mientras se construye la ciudad se ve Murcia sin luz bajo la nieve, con el Crist
 - **El avance es el real, suavizado** (`rise.ts`): nunca retrocede, no va más rápido que un encendido que se pueda ver y, si la carga se atasca, sigue acercándose cada vez más despacio. Mientras tanto nieva, las ventanas titilan y el puntero va encendiendo luces a su paso.
 - **No alarga la espera.** Con la ciudad lista quedan 0,8 s de remate (`AT_MOST`, 0,86 s como mucho) y la ciudad entra encima en 0,34 s.
 - **El primer pintado no espera al código**: `vite.config.ts` escribe en la cabecera la precarga de `dusk` y las reglas que lo pintan (`plates.ts`), y el telón arranca exactamente donde está esa imagen.
-- **Sin texto.** Hay un `progressbar` con nombre para quien no la ve, y no se lee en bucle.
+- **El tanto por ciento, a la vista.** Una guirnalda de bombillas de colores se enciende de una en una (`garland.ts`), con la cifra debajo y «Cargando Murcia». La cifra es la misma que mueve la luz de las calles, así que no puede decir otra cosa. Está en el HTML desde el primer pintado (`WAIT_MARKUP`), se dibuja en el mismo worker y el puntero es el de espera hasta que la ciudad se deja tocar.
+- **Para quien no la ve** es un `progressbar` con nombre, que avanza de diez en diez para no leerse en bucle.
 
 ### Cuando algo falta
 
@@ -39,11 +40,13 @@ Dos cosas están escritas en dos sitios a la vez y tienen que coincidir: la noch
 
 ## Por qué
 
-Es lo primero que ve cada visitante, y Raúl la pidió espectacular. El encendido de Navidad es algo que Murcia reconoce, y cuenta el avance sin ponerle número.
+Es lo primero que ve cada visitante, y Raúl la pidió espectacular. El encendido de Navidad es algo que Murcia reconoce.
+
+La primera versión iba sin cifra. Raúl la vio y pidió el porcentaje: sin él, quien llega cree que la ciudad ya está y se pone a arrastrar una imagen que no responde (23 de diciembre de 2026).
 
 ## Qué se descartó
 
-- Barra, porcentaje, rueda o logo latiendo: es lo que tiene todo el mundo.
+- Barra, rueda o logo latiendo: es lo que tiene todo el mundo. La cifra se lleva en la guirnalda, que es de la escena.
 - Un círculo de luz que crece desde el centro: parece una máscara, no una ciudad.
 - Restar una imagen de la otra para sacar la luz. Con las dos comprimidas, los bordes salían pintados de colores; por eso la luz propia se lee desenfocada.
 - Animarlo con CSS o en el hilo de la página: se congela justo entre el 80 % y el 100 %.
@@ -52,7 +55,8 @@ Es lo primero que ve cada visitante, y Raúl la pidió espectacular. El encendid
 ## Se ha roto si…
 
 - Se nota un salto, de sitio o de color, al entrar la ciudad: hay que rehacer las imágenes.
-- La nieve se para mientras carga.
+- La nieve se para mientras carga, o la cifra se queda quieta mucho rato.
+- La cifra y las bombillas dicen cosas distintas, o tapan la torre de la Catedral en un teléfono.
 - La luz retrocede, o la ciudad está lista y se la hace esperar más de un segundo.
 - Sin JavaScript de por medio, la portada empieza en negro en vez de en la ciudad a oscuras.
 - Fuera de Navidad (`src/city/season.ts`, hasta el 6 de enero de 2027) la ciudad va sin nieve y estas imágenes la tienen: antes de ese día hay que sacar otras abriendo la página con `?plain`, y publicarlas.
