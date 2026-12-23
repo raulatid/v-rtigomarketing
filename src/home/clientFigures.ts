@@ -12,3 +12,8 @@ const GIVEN: Readonly<Record<string, readonly CaseStudyMetric[]>> = {
 
 export const withFigures = (cases: readonly CaseStudy[]): CaseStudy[] =>
   cases.map((one) => (one.metrics.length || !GIVEN[one.name] ? one : { ...one, metrics: [...GIVEN[one.name]!] }))
+
+/** The ones that go first, as the agency asked (23-12-2026); behind them, the rest as the CMS sends them. */
+const FIRST = ['PcComponentes', 'Gesa Mediación']
+const place = ({ name }: CaseStudy): number => (FIRST.indexOf(name) + 1 || FIRST.length + 1)
+export const inOrder = (cases: readonly CaseStudy[]): CaseStudy[] => [...cases].sort((a, b) => place(a) - place(b))

@@ -20,7 +20,7 @@ import type { HeaderMenuState } from '../corner-logo/headerMenuTiming'
 import { prefersReducedMotion } from '../platform/motionPreference'
 import type { Act } from '../city/venues/theatreCue'
 import { staged } from './acts'
-import { withFigures } from './clientFigures'
+import { inOrder, withFigures } from './clientFigures'
 import { CREDITS } from './credits'
 import { SCOOTER } from './homeScene'
 import { offered } from './offered'
@@ -115,7 +115,7 @@ export function MurciaHome() {
           import('../content/generated/caseStudies'), import('../content/generated/services'), import('../content/generated/blogPosts'),
         ])
         if (gone) return
-        const clients = withFigures(cases.CASE_STUDIES)
+        const clients = inOrder(withFigures(cases.CASE_STUDIES))
         const shown = { services: staged(offered(services.SERVICES), clients), cases: clients, blog: blog.BLOG_POSTS }
         setContent(shown)
         city = await engine.createCity({
