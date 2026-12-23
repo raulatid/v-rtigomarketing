@@ -404,8 +404,9 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       if (stage.group.visible) stage.reflect(camera, inside)
     }
     for (const mesh of veils) mesh.visible = dark.value > 0.002
-    // Under the arch there is nothing else to see, and the sheet is behind.
-    if (closed) closed.visible = eye.z > PORCH.out + 0.25
+    // Under the arch there is nothing else to see, and the sheet is behind. Gone before its panes can cross the eye:
+    // from there the arch is already wider than any screen.
+    if (closed) closed.visible = eye.z > PORCH.out + 0.7
   }
 
   const venue: Venue = {

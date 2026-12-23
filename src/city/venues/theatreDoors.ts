@@ -259,6 +259,17 @@ export function through(m: Mason, u: number): void {
   })
 }
 
+/** The end of a bay in five sheets, just behind its doors: from far, and until their detail comes, it is all there is of them, and without it the square is seen through the theatre. */
+function shut(m: Mason, u: number): void {
+  const { w, step, top, door, doorHigh } = PORCH, { weather } = m, d = DOORS - 0.06
+  if (weather) m.weather = { ...weather, cell: 1.1 }
+  m.panel(u - w / 2, u + w / 2, step, top, d, PLASTER)
+  m.panel(u - door, u + door, step, doorHigh, d + 0.02, WOOD)
+  for (const s of [-1, 1]) m.panel(u + s * (door / 2) - 0.36, u + s * (door / 2) + 0.36, 1.08, doorHigh - 0.16, d + 0.03, GLAZED)
+  m.panel(u - door * 0.72, u + door * 0.72, doorHigh + 0.16, doorHigh + 0.72, d + 0.03, GLAZED)
+  m.weather = weather
+}
+
 /** The three bays, as the city shows them, and what stands before them. */
 export function porch(m: Mason, c: number): void {
   const { bays, w, out, top, arch, door, gate } = PORCH, spring = top - arch
@@ -268,6 +279,7 @@ export function porch(m: Mason, c: number): void {
       const u = c + o
       m.least = 0
       tunnel(m, u, [o < 0 ? c - 6 : u - 1.95, o > 0 ? c + 6 : u + 1.95])
+      shut(m, u)
       m.least = 1
       doorway(m, u, DOORS)
       fanlight(m, u, DOORS + 0.05)
