@@ -16,7 +16,9 @@
 .home-act[data-away='true'] { opacity: 0; visibility: hidden; transition: opacity 170ms ease, visibility 0s 170ms; }
 .home-act > * { position: absolute; }
 .home-act > :not(.home-act__proof) { left: calc(50% - 66.6 * var(--u)); }
-.home-act :is(h2, p, blockquote, button, img) { pointer-events: auto; }
+/* Only what is pressed takes the hand: a drag begun over the words turns the head like any other. */
+.home-act { -webkit-user-select: none; user-select: none; }
+.home-act button { pointer-events: auto; }
 
 .home-act__say { top: calc(50% - 37.2 * var(--u)); width: calc(64 * var(--u)); }
 .home-act h2 {

@@ -26,8 +26,8 @@ export function ServiceAct({ act, busy, onAsk, onTurn }: Props) {
   const [held, setHeld] = useState(false)
   const { wins } = said, index = win % Math.max(1, wins.length), now = wins[index]
   const hold = { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false), onFocus: () => setHeld(true), onBlur: () => setHeld(false) }
-  // The words lie over the canvas that listens to the hand: what they get of it, they pass on.
-  const [turned] = useState({ at: 0, x: 0, y: 0 })
+  // The buttons lie over the canvas that listens to the wheel: what they get of it, they pass on.
+  const [turned] = useState({ at: 0 })
   const onWheel = (event: WheelEvent): void => {
     if (Math.abs(event.deltaY) < 4 || event.timeStamp - turned.at < 420) return
     turned.at = event.timeStamp
@@ -43,8 +43,6 @@ export function ServiceAct({ act, busy, onAsk, onTurn }: Props) {
       data-away={!on || busy || aside || said !== act}
       aria-label={said.title}
       onWheel={onWheel}
-      onTouchStart={({ touches: { 0: finger } }) => { if (finger) { turned.x = finger.clientX; turned.y = finger.clientY } }}
-      onTouchEnd={({ changedTouches: { 0: finger } }) => { if (finger && Math.abs(finger.clientX - turned.x) > 56 && Math.abs(finger.clientX - turned.x) > Math.abs(finger.clientY - turned.y) * 1.6) onTurn(Math.sign(turned.x - finger.clientX)) }}
     >
       <div className="home-act__say">
         <div className="home-act__words" aria-live="polite">
