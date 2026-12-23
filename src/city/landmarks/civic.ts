@@ -20,7 +20,7 @@ const isSide = ([a, b]: readonly [Point, Point], from: Point, to: Point): boolea
 // --- Casa Consistorial, on the Glorieta ----------------------------------------------------
 export function townHall(m: Mason, plan: readonly Point[]): void {
   // Salmon and cream, with joinery so green that it is black: Street View of 2019 and 2026.
-  const red = paint(0xc8745e, 'plaster'), cream = paint(0xe2d8b6, 'plaster'), stone = paint(0xdccfa6, 'plaster'), dark = paint(0x1c2723, 'iron'), plinth = paint(0x8b8a88, 'plaster')
+  const red = paint(0xd48c72, 'plaster'), cream = paint(0xe2d8b6, 'plaster'), stone = paint(0xdccfa6, 'plaster'), dark = paint(0x1c2723, 'iron'), plinth = paint(0x8b8a88, 'plaster')
   const skin: Skin = {
     wall: red, trim: cream, joinery: dark, bay: 4.09, frame: 0.36, bands: true,
     storeys: [
@@ -114,7 +114,7 @@ export function townHall(m: Mason, plan: readonly Point[]): void {
 
 // --- Palacio Episcopal ---------------------------------------------------------------------------
 export function bishopsPalace(m: Mason, plan: readonly Point[]): void {
-  const almagra = paint(0x9c4a38, 'plaster'), stone = paint(0xc3a27a), cream = paint(0xdcc9a6, 'plaster'), green = paint(0x3d7f74, 'wood'), brick = paint(0xb98a63, 'brick')
+  const almagra = paint(0x9c4a38, 'plaster'), stone = paint(0xc3a27a), cream = paint(0xdcc9a6, 'plaster'), green = paint(0x3d7f74, 'wood'), brick = paint(0xcda482, 'plaster')
   const base = {
     trim: stone, joinery: green, frame: 0.34, quoins: true, cornice: { h: 0.95, out: 0.95, dentils: true }, base: { h: 1.0, paint: paint(0x9b8a72) },
   }
@@ -127,7 +127,7 @@ export function bishopsPalace(m: Mason, plan: readonly Point[]): void {
     ],
   }
   const plain: Skin = {
-    ...base, wall: brick, bay: 5.2, flood: flood(WARM, 0.7, [0], 9),
+    ...base, wall: brick, bands: true, trim: paint(0xcdb596, 'plaster'), bay: 5.2, flood: flood([1, 0.82, 0.6], 0.62, [0], 9),
     storeys: [
       { y: 0, h: 5.6, sill: 1.6, head: 4.4, w: 1.3 }, { y: 5.6, h: 5.4, sill: 0.12, head: 3.1, w: 1.35, balcony: 0.55, hood: 'gable' },
       { y: 11, h: 4.2, sill: 0.12, head: 2.6, w: 1.25, balcony: 0.4 },
@@ -220,27 +220,7 @@ export function moneo(m: Mason, plan: readonly Point[]): void {
   for (const d of [-5.5, 0.5]) m.box(9, 16, top - 0.9, top - 0.1, d, d + 1.6, paint(0x3a4148, 'glass'))
 }
 
-// --- Palacio Almodóvar, Hotel Victoria and the bullring: façades of one single rhythm ------------------
-export function almodovar(m: Mason, plan: readonly Point[]): void {
-  const brick = paint(0xb7927a, 'brick'), stone = paint(0xcbbba4)
-  const skin: Skin = {
-    wall: brick, trim: stone, joinery: DARK_WOOD, bay: 3.6, frame: 0.28, bands: true,
-    storeys: [
-      { y: 0, h: 5.6, sill: 2.4, head: 4.8, w: 1.25, wall: stone }, { y: 5.6, h: 4.8, sill: 0.12, head: 3, w: 1.3, balcony: 0.6, hood: 'flat' },
-      { y: 10.4, h: 3.9, sill: 0.12, head: 2.6, w: 1.2, balcony: 0.5, hood: 'flat' },
-    ],
-    cornice: { h: 0.7, out: 0.75, dentils: true }, base: { h: 0.9, paint: paint(0x9d9588) }, flood: flood(WARM, 0.6, [0], 9),
-  }
-  for (const side of sides(tidy(plan))) {
-    const length = facade(m, side[0], side[1], skin)
-    if (length < 25) continue
-    const c = length / 2
-    m.box(c - 2.4, c + 2.4, 0, 5.6, 0, 0.4, stone)
-    m.wall(c - 1.8, c + 1.8, 0, 5.3, 0.45, stone, [{ u: c, y0: 0, y1: 4.6, w: 2.4, arch: 1.2, depth: 0.3, back: DARK_WOOD, joinery: null }])
-    for (const s of [-1, 1]) m.statue(c + s * 1.75, 6, 0.55, 2.7, stone)
-  }
-  m.slab(plan, heightOf(skin) + 0.4, TILE)
-}
+// --- Hotel Victoria and the bullring: façades of one single rhythm --------------------------------------
 export function victoria(m: Mason, plan: readonly Point[]): void {
   const brick = paint(0xb0603a, 'brick'), pale = paint(0xe3ddd0, 'plaster')
   const skin: Skin = {
@@ -273,36 +253,4 @@ export function bullring(m: Mason, plan: readonly Point[]): void {
     m.quad([-0.2, top + 0.5, 0.4], [length + 0.2, top + 0.5, 0.4], [length, top + 1.6, -7], [0, top + 1.6, -7], TILE)
   }
   bowl(m)
-}
-
-// --- Casa Cerdá, at the head of Alfonso X ---------------------------------------------------------------
-export function casaCerda(m: Mason, plan: readonly Point[]): void {
-  const white = paint(0xf0ece2, 'plaster'), red = paint(0x96412f, 'brick')
-  const skin: Skin = {
-    wall: red, trim: white, joinery: WHITE_WOOD, bay: 3.1, frame: 0.3, bands: true,
-    storeys: [
-      { y: 0, h: 4.8, sill: 0.1, head: 3.9, w: 2.1, wall: white }, { y: 4.8, h: 3.7, sill: 0.1, head: 2.7, w: 1.4, balcony: 0.7, wall: white },
-      { y: 8.5, h: 3.6, sill: 0.1, head: 2.7, w: 1.4, balcony: 0.6 }, { y: 12.1, h: 3.6, sill: 0.1, head: 2.7, w: 1.4, balcony: 0.7, arch: 0.4 },
-      { y: 15.7, h: 3.6, sill: 0.1, head: 2.7, w: 1.4, balcony: 0.6 }, { y: 19.3, h: 3.6, sill: 0.1, head: 2.7, w: 1.4, balcony: 0.6, arch: 0.7 },
-    ],
-    cornice: { h: 0.8, out: 0.9, dentils: true }, flood: flood(WHITE, 0.8, [0, 12.1], 9),
-  }
-  const top = heightOf(skin), ring = tidy(plan)
-  for (const [a, b] of sides(ring)) {
-    const length = facade(m, a, b, skin)
-    if (length < 5) continue
-    const n = Math.max(1, Math.round(length / skin.bay))
-    for (let i = 0; i <= n; i += 1) { const u = (i * length) / n; m.pilaster(u, 0.5, 4.8, 12, 0, 0.35, white); m.column(u, 0.42, 12.4, 22.4, 0.24, white, 8, 0) }
-    m.balustrade(0.3, length - 0.3, top + 0.75, 1.2, 0.2, white, 3.1, 0.7)
-  }
-  m.slab(ring, top + 0.5, ROOF)
-  // The corner lantern towards the avenue: open columns, a ribbed dome and its spire.
-  const corner = ring.reduce((best, p) => (p[0] * -1 + p[1] > best[0] * -1 + best[1] ? p : best))
-  const cx = ring.reduce((n, p) => n + p[0], 0) / ring.length, cz = ring.reduce((n, p) => n + p[1], 0) / ring.length
-  const at: Point = [corner[0] + (cx - corner[0]) * 0.28, corner[1] + (cz - corner[1]) * 0.28]
-  m.at(at, [at[0] + 1, at[1]])
-  m.flood = flood(WHITE, 1.0, [0, top + 1], 7)
-  m.turned(0, 0, top + 0.6, [[3, 0], [3, 1.6], [3.25, 1.7], [3.25, 2.1], [0, 2.1]], white, 16)
-  for (let k = 0; k < 8; k += 1) { const a = (k / 8) * Math.PI * 2; m.column(Math.cos(a) * 2.45, Math.sin(a) * 2.45, top + 2.7, top + 6.7, 0.24, white, 8, 0) }
-  m.turned(0, 0, top + 6.7, [[2.9, 0], [3.2, 0.25], [3.2, 0.7], [2.7, 0.8], [2.65, 1.5], [2.3, 2.7], [1.5, 3.8], [0.7, 4.4], [0.62, 5.4], [0.8, 5.5], [0.4, 6.2], [0.08, 6.6], [0.05, 9], [0, 9]], paint(0xcfd2d0, 'plaster'), 16, 0.06)
 }

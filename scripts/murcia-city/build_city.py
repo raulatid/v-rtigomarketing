@@ -8,13 +8,13 @@ Out: murcia.bin + murcia.json (layout and names)
 
 Frame: metres, x east, z south, origin at the foot of the cathedral's tower.
 """
-import json, math, struct, sys, collections, os, pickle, time
+import colorsys, json, math, struct, sys, collections, os, pickle, time
 from multiprocessing import get_context
 import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
 from shapely.ops import unary_union, polygonize, linemerge
 from shapely import STRtree
-from PIL import Image
+from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import canopy, facades, plane
 
@@ -116,7 +116,20 @@ for (bid, f), gs in groups.items():
     for q in polys(u):
         q = q.simplify(0.12)
         if q.area > 4 and q.is_valid: B.append((shapely.geometry.polygon.orient(q, 1.0), f, bid))
-say('cuerpos', len(B))
+# Roofs the cadastre has where there is none, seen on the satellite in December 2026, and how much of each goes: the fan of the open-air theatre of
+# Murcia Parque; what the slab of the Reina Sofía covers of the pavement; two plots, one of scrub and one where people park; and a strip on the
+# edge of the dig of San Esteban.
+ROOFLESS = [(Point(-632, 344), Polygon([(-645, 334), (-627, 322), (-611, 323), (-607, 343), (-618, 369), (-646, 355)])),
+            (Point(692, 201), Polygon([(590, 233), (609, 231), (623, 228), (643, 223), (664, 218), (682, 215), (704, 215), (718, 212), (760, 205), (760, 290), (590, 290)])),
+            (Point(972, -369), None), (Point(-275, 580), None), (Point(-397, -443), None)]
+def uncover(body):
+    g, f, bid = body
+    for spot, cut in ROOFLESS:
+        if g.contains(spot): return [(shapely.geometry.polygon.orient(q, 1.0), f, bid) for q in polys(g.difference(cut).buffer(-.6).buffer(.6, join_style='mitre')) if q.area > 40] if cut else []
+    return [body]
+scrub = [g for g, _, _ in B if g.contains(ROOFLESS[2][0])]; before = len(B)
+B = [b for body in B for b in uncover(body)]
+say('cuerpos', len(B), 'antes de destapar', before)
 geoms = np.array([b[0] for b in B]); floors = np.array([b[1] for b in B])
 tree = STRtree(geoms)
 mass = unary_union([g.buffer(0.06, join_style='mitre') for g in geoms]).buffer(-0.06, join_style='mitre')
@@ -204,6 +217,10 @@ say('muros', len(walls))
 # --- Ground ------------------------------------------------------------------
 WIDTH = dict(motorway=8, motorway_link=5, trunk=8, primary=7.5, primary_link=4.5, secondary=7, secondary_link=4.5, tertiary=7, residential=5.2, living_street=4.2, unclassified=5.5, service=3.4)
 road, walkway, cycle, decks, names, arches = [], [], [], [], [], []
+def stretch(g, by=9.0):
+    """The map ends its bridges at the water; the wall they rest on is behind (see `banks`)."""
+    p = np.array(g, float); a, b = p[0] - p[1], p[-1] - p[-2]
+    return LineString([p[0] + a / np.hypot(*a) * by, *p[1:-1], p[-1] + b / np.hypot(*b) * by])
 streets = []; oneway = {}  # by the line's id: 1 along it, -1 against it, 0 both ways; and its lanes, 0 if not known
 for e in osm:
     t = T(e); hw = t.get('highway')
@@ -220,13 +237,13 @@ for e in osm:
         except ValueError: pass
         s = ln.buffer(w / 2, cap_style='round', join_style='round', quad_segs=4)
         road.append(s)
-        if t.get('bridge') and t['bridge'] != 'no': decks.append(ln.buffer(w / 2 + 2.2, cap_style='flat'))
+        if t.get('bridge') and t['bridge'] != 'no': decks.append(stretch(g).buffer(w / 2 + 2.2, cap_style='flat'))
         streets.append((t.get('name', ''), g, w, hw))
     elif hw == 'cycleway': cycle.append(ln.buffer(1.1, cap_style='flat', quad_segs=2))
     elif hw in ('pedestrian', 'footway', 'path', 'steps'):
         if closed: walkway.append(shapely.make_valid(Polygon(g)))
         else: walkway.append(ln.buffer(2.6 if hw == 'pedestrian' else 1.3, quad_segs=2))
-        if t.get('bridge') and t['bridge'] != 'no': decks.append(ln.buffer(2.2, cap_style='flat'))
+        if t.get('bridge') and t['bridge'] != 'no': decks.append(stretch(g).buffer(2.2, cap_style='flat'))
         if hw == 'pedestrian' or t.get('name'): streets.append((t.get('name', ''), g, 5 if hw == 'pedestrian' else 2.5, hw))
 water, green, pitch = [], [], []
 for e in osm:
@@ -238,7 +255,27 @@ for e in osm:
     if t.get('leisure') in ('park', 'garden') or t.get('landuse') in ('grass', 'orchard', 'greenfield', 'village_green', 'meadow') or t.get('natural') in ('scrub', 'wood', 'grassland'):
         g = area(e)
         if g is not None: green.append(g)
+green.extend(scrub)
 river = unary_union([g for g in water if g.area > 3000]).intersection(AREA) if water else MultiPolygon()
+# The map draws the edge of the water. The wall is behind it, with a dirt walk and a bank of bushes in between: metres, off the
+# aerial photograph, by x. West of the old bridge, and in front of the mills, the wall does drop straight into the water.
+BANK = dict(north=[(-372, 0), (-345, 5), (-262, 5), (-250, 7.5), (1335, 7.5), (1370, 0)], south=[(-88, 0), (-60, 5.5), (1335, 5.5), (1370, 0)])
+def banks(water_):
+    ring, wide, n = water_.exterior, [], int(water_.exterior.length / .8)
+    shapely.prepare(water_)
+    for i in range(n):
+        a = ring.interpolate(i / n, normalized=True); wet = lambda d: water_.contains(Point(a.x, a.y + d))
+        # A bank has the river in front of it: in a corner between two houses, or on the edge of the map, there is none to speak of.
+        side = 'north' if wet(1) and wet(14) and not wet(-2) else 'south' if wet(-1) and wet(-14) and not wet(2) else None
+        if side and (d := float(np.interp(a.x, *zip(*BANK[side])))) > .9: wide.append(a.buffer(d, quad_segs=6))
+    # Houses stop the bank, not the water: the mills stand across it.
+    bank = unary_union(wide).buffer(.8).buffer(-.8).simplify(.25).difference(mass.buffer(1.2))
+    whole = max(polys(unary_union([water_, bank]).buffer(-.5, join_style='mitre').buffer(.5, join_style='mitre')), key=lambda q: q.area)
+    if whole.area < water_.area: sys.exit(f'the bank has cut the river: {whole.area:.0f} m2 of {water_.area:.0f}')
+    return Polygon(whole.simplify(.1).exterior)
+pieces_ = sorted(polys(river), key=lambda q: -q.area); say('río, agua', int(pieces_[0].area))
+river = MultiPolygon([shapely.geometry.polygon.orient(banks(pieces_[0])), *pieces_[1:]]).intersection(AREA)
+if river.geom_type != 'MultiPolygon': river = MultiPolygon(polys(river))
 say('río m2', int(river.area), [int(g.area) for g in water][:12])
 json.dump([list(map(list, p.exterior.coords)) for p in polys(river)], open(f'{SRC}/rio.json', 'w'))
 solid = mass.buffer(0.9, quad_segs=1); say('sólido')
@@ -418,6 +455,34 @@ J['sections']['lamps'] = [put(b''.join(struct.pack('<2h2bBx', q10(x), q10(z), in
 J['sections']['crossings'] = [put(b''.join(struct.pack('<2h2bBx', q10(x), q10(z), int(dx * 127), int(dz * 127), int(w * 10)) for x, z, dx, dz, w in cross)), len(cross)]
 J['river'] = [[[round(x, 1), round(z, 1)] for x, z in p.simplify(0.4).exterior.coords] for p in polys(river)]
 J['decks'] = [[[round(x, 1), round(z, 1)] for x, z in p.simplify(0.2).exterior.coords] for p in polys(decks)]
+# Courts and pools: what is played, middle, unit vector along it, half its length and half its width; and the pools as they are drawn.
+# What they are painted, off the aerial photograph: 0 grey, 1 red, 2 green, 3 blue, 4 bare earth.
+def coat(g):
+    x0, z0, x1, z1 = (int(v) for v in ((g.bounds[0] + 1634) * 2, 6144 - (1573 - g.bounds[1]) * 2, (g.bounds[2] + 1634) * 2, 6144 - (1573 - g.bounds[3]) * 2))
+    # The photograph ends before the city does.
+    if z0 < 0 or x0 < 0 or z1 >= orto.shape[0] or x1 >= orto.shape[1]: return 0
+    mask = Image.new('L', (x1 - x0 + 1, z1 - z0 + 1)); inner = max(polys(g.buffer(-1.5)) or [g], key=lambda q: q.area)
+    ImageDraw.Draw(mask).polygon([((x + 1634) * 2 - x0, 6144 - (1573 - z) * 2 - z0) for x, z in inner.exterior.coords], fill=255)
+    r, g_, b = (float(v) / 255 for v in np.median(orto[z0:z1 + 1, x0:x1 + 1][np.asarray(mask) > 0], axis=0)); h, sat, _ = colorsys.rgb_to_hsv(r, g_, b)
+    if g_ >= max(r, b) and sat > .055 and h < .47: return 2
+    return 0 if sat < .13 else 4 if .065 < h < .17 and sat < .4 else 1 if h < .17 or h > .9 else 3
+SPORTS = dict(soccer=0, futsal=0, tennis=1, padel=2, basketball=3, multi=3, volleyball=3, beachvolleyball=4, skateboard=5)
+J['pitches'], J['pools'] = [], []
+for e in osm:
+    t = T(e)
+    if e['type'] != 'way' or t.get('leisure') not in ('pitch', 'swimming_pool') or t.get('sport') == 'bullfighting': continue
+    g = area(e)
+    if g is None or not AREA.contains(g) or g.area < 12 or mass.contains(g.centroid) or road.intersects(g.buffer(-1.5)) or river_hole.intersects(g): continue
+    if any(q.buffer(12).contains(g.centroid) for q in taken.values()) or math.hypot(g.centroid.x - 625, g.centroid.y + 213) < 70: continue
+    if t['leisure'] == 'swimming_pool': J['pools'].append([[round(x, 1), round(z, 1)] for x, z in list(g.simplify(.15).exterior.coords)[:-1]] if g.geom_type == 'Polygon' else []); continue
+    c = np.array(g.minimum_rotated_rectangle.exterior.coords); a, b = c[1] - c[0], c[2] - c[1]
+    if np.hypot(*a) < np.hypot(*b): a, b = b, a
+    l, w = np.hypot(*a), np.hypot(*b); m = c[:4].mean(axis=0); sport = SPORTS.get(t.get('sport', '').split(';')[0], 0 if l * w > 1500 else 3)
+    if t.get('surface') in ('grass', 'artificial_turf') or l * w > 2500: sport += 10
+    sport += 20 * coat(g)
+    J['pitches'].append([sport, *(round(float(v), 2) for v in (*m, *(a / l), l / 2, w / 2))])
+J['pools'] = [q for q in J['pools'] if len(q) > 3]
+say('pistas', len(J['pitches']), 'piscinas', len(J['pools']))
 J['plans'] = {}
 J['courts'] = {name: [[[round(x, 2), round(z, 2)] for x, z in list(r.coords)[:-1]] for q in polys(g) for r in q.interiors if Polygon(r).area > 20] for name, g in taken.items() if any(q.interiors for q in polys(g))}
 J['fountains'] = [[[round(v, 2) for v in ll(p['lon'], p['lat'])] for p in e['geometry'][:-1]] for e in osm if e['type'] == 'way' and T(e).get('amenity') == 'fountain' and len(e['geometry']) > 4]

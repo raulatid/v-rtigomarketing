@@ -1,0 +1,351 @@
+/**
+ * What stands on the roofs of ordinary houses: chimneys, aerials, the outside halves of the air conditioning, tanks,
+ * skylights, solar panels. All of it is boxes, a whole tile of them to a draw call: from the air each is a few pixels, but a
+ * roof with nothing on it is the roof of a model. A tile works out its own the first time somebody comes near.
+ */
+import * as THREE from 'three'
+import type { Mesh } from './cityWorker'
+import { COMMON, OUTPUT } from './glsl'
+import { seeded } from './shape'
+
+/** Metres from the eye. Over the last of them things sink into the roof, instead of going out. */
+const REACH = 230
+const SINK = 50
+/** Rods and wires fade before this, and are not drawn past it. */
+const FINE = 145
+/** Metres to a cell of the map of what is free. */
+const CELL = 0.5
+
+const COOLER = 0, RENDER = 1, IRON = 2, GLASS = 3, FIBRE = 4, PANEL = 5, DISH = 6, SHADE = 7, BRICK = 8, STEEL = 9
+
+export const ROOFTOP_VERTEX = /* glsl */ `
+attribute vec4 aAt; // the foot of its middle, and which way it is turned
+attribute vec4 aBox; // centimetres, and what it is made of, with sixteen times its lean and 256 times its tone
+uniform float uHeight;
+varying vec3 vP;
+varying vec3 vN;
+varying vec3 vOn; // metres from the foot of its middle
+varying float vThin;
+flat varying vec3 vSize;
+flat varying vec3 vWhat; // material, tone, lean
+void main() {
+  float kind = mod(aBox.w, 16.0), lean = mod(floor(aBox.w / 16.0), 16.0) / 10.0, far = distance(cameraPosition, aAt.xyz);
+  // Nothing is drawn thinner than a pixel: what it lacks, it is seen through.
+  vec3 size = aBox.xyz / 100.0, drawn = kind == ${SHADE}.0 ? size : max(size, vec3(2.0 * far / (uHeight * projectionMatrix[1][1])));
+  vThin = min(size.x / drawn.x, min(size.y / drawn.y, size.z / drawn.z));
+  if (kind == ${IRON}.0) vThin *= smoothstep(${FINE}.0, ${FINE - 35}.0, far);
+  vec2 along = vec2(cos(aAt.w), sin(aAt.w)), across = vec2(-along.y, along.x), eye = cameraPosition.xz - aAt.xz;
+  // Of its four sides, the two that face the eye.
+  vec3 turn = vec3(dot(eye, along) < 0.0 ? -1.0 : 1.0, 1.0, dot(eye, across) < 0.0 ? -1.0 : 1.0), p = position * drawn * turn, n = normal * turn;
+  vOn = p;
+  p.y += lean * (drawn.z * 0.5 - p.z);
+  n.z += lean * n.y;
+  vP = vec3(aAt.x, aAt.y + p.y - 4.5 * smoothstep(${REACH - SINK}.0, ${REACH}.0, far), aAt.z);
+  vP.xz += along * p.x + across * p.z;
+  n = normalize(n);
+  vN = vec3(along.x * n.x + across.x * n.z, n.y, along.y * n.x + across.y * n.z);
+  vSize = drawn;
+  vWhat = vec3(kind, floor(aBox.w / 256.0) / 255.0, lean);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+}
+`
+
+export const ROOFTOP_FRAGMENT = /* glsl */ `
+${COMMON}
+varying vec3 vP;
+varying vec3 vN;
+varying vec3 vOn;
+varying float vThin;
+flat varying vec3 vSize;
+flat varying vec3 vWhat;
+void main() {
+  int kind = int(vWhat.x + 0.5);
+  float tone = vWhat.y, px = max(length(dFdx(vP)), length(dFdy(vP)));
+  vec3 N = normalize(vN), V = normalize(vP - cameraPosition);
+  vec4 m = streetLight(vP.xz);
+  bool top = N.y > 0.5;
+  if (kind == ${SHADE}) {
+    // Where a thing meets the roof there is less sky, and the snow stops short of it.
+    if (!top) discard;
+    vec2 out_ = max(abs(vOn.xz) - vSize.xz * 0.5 + 0.55, 0.0) / 0.55;
+    float dark = max(1.0 - length(out_), 0.0);
+    gl_FragColor = vec4(air(vec3(0.020, 0.024, 0.034), vP), 0.62 * dark * sqrt(dark));
+${OUTPUT}
+    return;
+  }
+  // Which face it is of, and where on it.
+  bool front = abs(vOn.z) > vSize.z * 0.5 - 0.0005;
+  vec2 q = top ? vOn.xz : vec2(front ? vOn.x : vOn.z, vOn.y);
+  float grain = 0.80 + 0.40 * noise(vec2(q.x * 2.3 + tone * 37.0, q.y * 1.1 + vP.x)), snow = top ? 1.0 : smoothstep(0.09, 0.05, vSize.y - vOn.y), burn = 0.0, shine = 0.0;
+  vec3 albedo;
+  if (kind == ${COOLER}) {
+    albedo = mix(vec3(0.78, 0.78, 0.74), vec3(0.62, 0.57, 0.46), tone) * grain;
+    if (front) {
+      float r = length(vec2(q.x + vSize.x * 0.12, q.y - vSize.y * 0.5)) / (vSize.y * 0.40);
+      albedo *= mix(1.0, 0.16 + 0.22 * step(0.5, fract(r * 4.0)) * (1.0 - smoothstep(0.02, 0.05, px)), 1.0 - smoothstep(0.95 - px, 1.0 + px * 2.0, r));
+    }
+  } else if (kind == ${RENDER}) {
+    albedo = mix(vec3(0.68, 0.64, 0.57), tone > 0.6 ? vec3(0.52, 0.31, 0.20) : vec3(0.42, 0.42, 0.41), fract(tone * 3.0) * 0.8) * grain;
+    // Rain runs from under the cap.
+    albedo *= 0.72 + 0.28 * smoothstep(0.0, 0.7, vSize.y - vOn.y + 0.5 * noise(vec2(q.x * 7.0, tone * 90.0)));
+  } else if (kind == ${IRON}) { albedo = vec3(0.060, 0.060, 0.062); snow = 0.0; }
+  else if (kind == ${GLASS}) {
+    vec2 pane = abs(fract(q / vec2(0.62, 0.9) + 0.5) - 0.5) * vec2(0.62, 0.9);
+    float bar = 1.0 - smoothstep(0.018, 0.022 + px, min(pane.x, pane.y));
+    albedo = mix(vec3(0.03), vec3(0.16), bar);
+    snow *= smoothstep(0.42, 0.56, noise(vP.xz * 0.9));
+    shine = 1.0 - bar;
+    burn = tone > 0.72 ? 1.0 - 0.9 * bar : 0.0;
+  } else if (kind == ${FIBRE}) { albedo = (tone > 0.35 ? vec3(0.62, 0.63, 0.61) : vec3(0.07, 0.10, 0.16)) * grain; }
+  else if (kind == ${PANEL}) {
+    vec2 cell = abs(fract(q / vec2(0.16, 0.16)) - 0.5);
+    float rim = max(abs(vOn.x) - vSize.x * 0.5 + 0.05, abs(vOn.z) - vSize.z * 0.5 + 0.05);
+    albedo = mix(vec3(0.010, 0.014, 0.032) * (1.0 + 2.0 * step(0.46, max(cell.x, cell.y)) * (1.0 - smoothstep(0.02, 0.05, px))), vec3(0.34), smoothstep(-px, px * 0.5, rim));
+    // It slides off, and stays along the lower edge.
+    snow *= top ? smoothstep(0.52, 0.60, 0.42 * vOn.z / vSize.z + 0.38 + 0.35 * (noise(vP.xz * 1.6) - 0.3)) : 1.0;
+    shine = 0.8;
+  } else if (kind == ${DISH}) {
+    float r = length(vec2(vOn.x, vOn.y - vSize.y * 0.5)) / (vSize.y * 0.5);
+    if (r > 1.0) discard;
+    albedo = vec3(0.46, 0.46, 0.44) * (0.65 + 0.35 * r) * grain;
+    snow = 0.0;
+  } else if (kind == ${BRICK}) {
+    float course = fract(q.y / 0.07), joint = (1.0 - smoothstep(0.012, 0.035, px)) * step(0.80, course);
+    albedo = mix(vec3(0.44, 0.19, 0.105), vec3(0.34, 0.20, 0.14), tone) * grain * (1.0 + 0.25 * (hash1(floor(q.y / 0.07)) - 0.5));
+    albedo = mix(albedo, vec3(0.30, 0.27, 0.23), joint * 0.7);
+    albedo *= 0.55 + 0.45 * smoothstep(0.0, 0.5, vSize.y - vOn.y);
+  } else { albedo = vec3(0.48, 0.49, 0.50) * grain; shine = 0.25; }
+  if (!top) albedo *= 0.62 + 0.38 * smoothstep(0.0, 0.45, vOn.y + (vSize.y < 0.4 ? 0.4 : 0.0));
+  albedo = mix(albedo, vec3(0.70, 0.765, 0.87) * (0.92 + 0.16 * noise(vP.xz * 2.1)), snow * uSnow);
+  shine *= 1.0 - snow;
+  float facing = 0.84 + 0.20 * N.y + 0.34 * dot(N.xz, vec2(-0.86, 0.51)), shut = 1.0 / (1.0 + 0.030 * max((1.0 / max(m.a, 0.02) - 1.0) / 0.11 - vP.y, 0.0));
+  vec3 light = uSkyLight * facing * shut + m.rgb * exp(-vP.y * 0.16) * 0.8 + vec3(0.05, 0.032, 0.018) * m.a;
+  vec3 color = albedo * light + shine * uSkyLight * (0.16 + 0.7 * pow(1.0 - max(-dot(V, N), 0.0), 3.0)) + burn * (1.0 - snow) * vec3(0.95, 0.62, 0.30) * (0.35 + 0.5 * noise(vP.xz * 0.7));
+  gl_FragColor = vec4(air(color, vP), vThin);
+${OUTPUT}
+}
+`
+
+/** A corner of a box standing on its foot: three faces, which is all that anybody sees of one at a time. */
+const BLOCK = ((): { position: THREE.BufferAttribute; normal: THREE.BufferAttribute; index: THREE.BufferAttribute } => {
+  const position: number[] = [], normal: number[] = [], index: number[] = []
+  for (const [n, u, v] of [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]] as const) {
+    const first = position.length / 3
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      position.push((n[0] + u[0] * a + v[0] * b) / 2, (n[1] + u[1] * a + v[1] * b + 1) / 2, (n[2] + u[2] * a + v[2] * b) / 2)
+      normal.push(...n)
+    }
+    index.push(first, first + 1, first + 2, first, first + 2, first + 3)
+  }
+  return { position: new THREE.Float32BufferAttribute(position, 3), normal: new THREE.Float32BufferAttribute(normal, 3), index: new THREE.Uint16BufferAttribute(index, 1) }
+})()
+
+interface Boxes { at: Float32Array; box: Uint16Array; count: number }
+
+/** Everything that stands on the roofs of a tile. */
+export function furnishRoofs({ position: p, info, tint, index, bounds: [x0, , z0, x1, , z1] }: Mesh, seed: number): Boxes {
+  const wide = Math.ceil((x1 - x0) / CELL) + 1, deep = Math.ceil((z1 - z0) / CELL) + 1, high = new Float32Array(wide * deep), random = seeded(seed)
+  const at: number[] = [], box: number[] = []
+  const between = (a: number, b: number): number => a + (b - a) * random()
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i]! * 3, b = index[i + 1]! * 3, c = index[i + 2]! * 3
+    const ax = (p[a]! - x0) / CELL, az = (p[a + 2]! - z0) / CELL, bx = (p[b]! - x0) / CELL, bz = (p[b + 2]! - z0) / CELL, cx = (p[c]! - x0) / CELL, cz = (p[c + 2]! - z0) / CELL
+    const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax)
+    if (Math.abs(area) < 1e-4) continue
+    for (let z = Math.max(0, Math.floor(Math.min(az, bz, cz))); z <= Math.min(deep - 1, Math.max(az, bz, cz)); z += 1) {
+      for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= Math.min(wide - 1, Math.max(ax, bx, cx)); x += 1) {
+        const px = x + 0.5, pz = z + 0.5, u = ((bx - px) * (cz - pz) - (bz - pz) * (cx - px)) / area, v = ((cx - px) * (az - pz) - (cz - pz) * (ax - px)) / area
+        if (u < 0 || v < 0 || u + v > 1) continue
+        const y = u * p[a + 1]! + v * p[b + 1]! + (1 - u - v) * p[c + 1]!
+        if (high[z * wide + x]! < y) high[z * wide + x] = y
+      }
+    }
+  }
+  const heightAt = (x: number, z: number): number => high[Math.floor((z - z0) / CELL) * wide + Math.floor((x - x0) / CELL)] ?? 0
+  const clear = (x: number, z: number, y: number, r: number, slack = 0.05): boolean => {
+    for (let k = 0; k < 8; k += 1) if (Math.abs(heightAt(x + Math.cos(k * 0.7854) * r, z + Math.sin(k * 0.7854) * r) - y) > slack) return false
+    return Math.abs(heightAt(x, z) - y) <= slack
+  }
+  /** Taken: nothing else goes there. */
+  const take = (x: number, z: number, r: number): void => {
+    for (let j = -r; j <= r; j += CELL) for (let i = -r; i <= r; i += CELL) {
+      const k = Math.floor((z + j - z0) / CELL) * wide + Math.floor((x + i - x0) / CELL)
+      if (k >= 0 && k < high.length) high[k] = -1
+    }
+  }
+  /** Puts boxes about a point, in metres along the house and across it. */
+  const about = (x: number, y: number, z: number, yaw: number) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+    const put = (dx: number, dy: number, dz: number, w: number, h: number, d: number, kind: number, tone = 0, lean = 0, turn = 0): void => {
+      at.push(x + c * dx - s * dz, y + dy, z + s * dx + c * dz, yaw + turn)
+      box.push(Math.round(w * 100), Math.max(1, Math.round(h * 100)), Math.round(d * 100), kind + 16 * Math.round(lean * 10) + 256 * Math.floor(tone * 255))
+    }
+    const foot = (dx: number, dz: number, w: number, d: number): void => put(dx, 0.02, dz, w + 1.1, 0.02, d + 1.1, SHADE)
+    return { put, foot }
+  }
+  type Hand = ReturnType<typeof about>
+  const aerial = ({ put }: Hand, dx: number, dy: number, dz: number, tall: number): void => {
+    const turn = between(0, 3)
+    put(dx, dy, dz, 0.05, tall, 0.05, IRON)
+    put(dx, dy + tall - 0.15, dz, 1.25, 0.035, 0.035, IRON, 0, 0, turn)
+    // Its rods run across the boom, wherever the relay is.
+    for (const [far, long] of [[-0.55, 0.75], [-0.2, 0.6], [0.15, 0.5], [0.5, 0.42]] as const) put(dx + Math.cos(turn) * far, dy + tall - 0.14, dz + Math.sin(turn) * far, 0.022, 0.022, long, IRON, 0, 0, turn)
+  }
+  const stack = ({ put, foot }: Hand, w: number, d: number, tall: number, tone: number, kind: number): void => {
+    foot(0, 0, w, d)
+    put(0, 0, 0, w, tall, d, kind, tone)
+    put(0, tall, 0, w * 0.72, 0.2, d * 0.72, IRON)
+    put(0, tall + 0.18, 0, w + 0.2, 0.09, d + 0.2, RENDER, 0.2)
+  }
+  const drum = ({ put, foot }: Hand, dx: number, r: number, tall: number, tone: number): void => {
+    foot(dx, 0, r * 1.7, r * 1.7)
+    // Four slabs crossed make eight sides.
+    for (let k = 0; k < 4; k += 1) put(dx, 0.12, 0, r * 1.848, tall, r * 0.765, FIBRE, tone, 0, k * 0.7854)
+  }
+
+  let owed = random()
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i]! * 3, b = index[i + 1]! * 3, c = index[i + 2]! * 3
+    const area = Math.abs((p[b]! - p[a]!) * (p[c + 2]! - p[a + 2]!) - (p[b + 2]! - p[a + 2]!) * (p[c]! - p[a]!)) / 2
+    const tiled = info[index[i]! * 4 + 3]! > 0 || info[index[i + 1]! * 4 + 3]! > 0 || info[index[i + 2]! * 4 + 3]! > 0
+    owed += area / (tiled ? 95 : 15)
+    const yaw = ((tint?.[index[i]! * 4 + 3] ?? 0) / 256) * 1.570796
+    for (; owed > 1; owed -= 1) {
+      let u = random(), v = random()
+      if (u + v > 1) { u = 1 - u; v = 1 - v }
+      const x = p[a]! + u * (p[b]! - p[a]!) + v * (p[c]! - p[a]!), y = p[a + 1]! + u * (p[b + 1]! - p[a + 1]!) + v * (p[c + 1]! - p[a + 1]!), z = p[a + 2]! + u * (p[b + 2]! - p[a + 2]!) + v * (p[c + 2]! - p[a + 2]!)
+      const roll = random(), tone = random(), hand = about(x, y, z, yaw)
+      if (tiled) {
+        // On a slope, chimneys through the tile, and an aerial strapped to one of them.
+        if (!clear(x, z, y, 0.9, 0.75)) continue
+        const w = between(0.55, 0.85), tall = between(1.4, 2.1), kind = roll < 0.45 ? BRICK : RENDER
+        const deeper = about(x, y - 0.6, z, yaw)
+        stack({ put: deeper.put, foot: () => {} }, w, between(0.6, 1.7), tall, tone, kind)
+        if (tone > 0.55) stack({ put: (dx, dy, ...rest) => deeper.put(dx + w + 0.7, dy, ...rest), foot: () => {} }, 0.5, 0.5, tall - 0.3, tone, kind)
+        if (roll > 0.7) aerial(deeper, w * 0.5 + 0.05, tall - 0.6, 0, between(1.8, 2.6))
+        take(x, z, 2.2)
+        continue
+      }
+      if (!clear(x, z, y, 1)) continue
+      if (clear(x, z, y, 2.3)) {
+        if (roll < 0.24) {
+          const w = between(1.1, 2.1), d = between(1.4, 3), lean = random() < 0.5 ? 0 : 0.2
+          hand.foot(0, 0, w, d)
+          hand.put(0, 0, 0, w, 0.38, d, RENDER, tone * 0.5)
+          hand.put(0, 0.36, 0, w - 0.14, 0.07, d - 0.14, GLASS, tone, lean)
+          take(x, z, 2)
+        } else if (roll < 0.42) {
+          // Water heated by the sun: they all look south, whatever the house does.
+          const south = about(x, y, z, between(-0.12, 0.12))
+          for (const dx of random() < 0.6 ? [-0.56, 0.56] : [0]) {
+            south.foot(dx, 0, 1, 1.4)
+            south.put(dx, 0.22, 0, 1.04, 0.07, 1.6, PANEL, tone, 0.8)
+            south.put(dx, 0, -0.62, 0.05, 1.35, 0.05, STEEL)
+          }
+          south.put(0, 1.42, -0.92, 1.5, 0.46, 0.46, STEEL, tone)
+          take(x, z, 1.8)
+        } else if (roll < 0.60) {
+          const r = between(0.5, 0.72), tall = between(0.95, 1.4)
+          drum(hand, 0, r, tall, tone)
+          if (tone > 0.45) drum(hand, r * 2 + 0.35, r, tall, tone)
+          take(x, z, 2.2)
+        } else if (roll < 0.80) {
+          // Along the house, to wherever it goes down.
+          const long = between(2.4, 4.2), high_ = between(0.3, 0.5)
+          hand.foot(0, 0, long, high_)
+          hand.put(0, 0.14, 0, long, high_, high_ * 1.3, STEEL, tone)
+          hand.put(long / 2 - 0.4, 0, 0, 0.85, 1.05, 1, COOLER, tone)
+          take(x, z, 2.4)
+        } else {
+          hand.foot(0, 0, 0.2, 0.2)
+          aerial(hand, 0, 0, 0, between(2.6, 4.4))
+          if (tone > 0.5) hand.put(0.1, 1.1, 0.12, 0.8, 0.8, 0.05, DISH, tone, 0, between(-0.4, 0.8) - yaw)
+          take(x, z, 1.4)
+        }
+      } else if (roll < 0.46) {
+        const n = 1 + Math.floor(random() * 3), turn = random() < 0.5 ? 0 : Math.PI
+        for (let k = 0; k < n; k += 1) {
+          hand.foot((k - (n - 1) / 2) * 1.15, 0, 0.8, 0.3)
+          hand.put((k - (n - 1) / 2) * 1.15, 0.12, 0, 0.86, random() < 0.2 ? 1.25 : 0.68, 0.34, COOLER, random(), 0, turn)
+        }
+        take(x, z, 1.6)
+      } else if (roll < 0.80) {
+        stack(hand, between(0.45, 0.7), between(0.5, 1.3), between(1.1, 1.8), tone, tone > 0.8 ? BRICK : RENDER)
+        if (random() < 0.35) aerial(hand, 0.45, 0, 0, between(2.8, 3.8))
+        take(x, z, 1.5)
+      } else {
+        hand.foot(0, 0, 0.25, 0.25)
+        hand.put(0, 0, 0, 0.24, between(1.2, 2), 0.24, STEEL, tone)
+        if (tone > 0.4) hand.put(0.5, 0.3, 0, 0.7, 0.7, 0.05, DISH, tone, 0, between(-0.4, 0.8) - yaw)
+        take(x, z, 1.2)
+      }
+    }
+  }
+  return { at: new Float32Array(at), box: new Uint16Array(box), count: at.length / 4 }
+}
+
+export const rooftopMaterial = (uniforms: THREE.ShaderMaterialParameters['uniforms']): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ uniforms, vertexShader: ROOFTOP_VERTEX, fragmentShader: ROOFTOP_FRAGMENT, transparent: true, side: THREE.DoubleSide })
+
+const EYE = new THREE.Vector3()
+/** Metres to a side of what is drawn at once, or left out at once. */
+const BLOCK_SIDE = 128
+/** No more than one tile to a picture, or the picture is late. */
+let worked = -1
+
+function shapeOf(at: Float32Array, box: Uint16Array, bounds: THREE.Box3): THREE.InstancedBufferGeometry {
+  const geometry = new THREE.InstancedBufferGeometry()
+  geometry.setAttribute('position', BLOCK.position)
+  geometry.setAttribute('normal', BLOCK.normal)
+  geometry.setIndex(BLOCK.index)
+  geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4))
+  geometry.setAttribute('aBox', new THREE.InstancedBufferAttribute(box, 4))
+  geometry.boundingBox = bounds
+  geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere())
+  return geometry
+}
+/** The river's own eye takes the roofs as they are. */
+const farOff = (camera: THREE.Camera, bounds: THREE.Box3): number =>
+  camera.layers.isEnabled(0) ? bounds.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld)) : Infinity
+
+function blocks({ at, box, count }: Boxes, material: THREE.Material): THREE.Mesh[] {
+  const kept = new Map<string, number[]>()
+  for (let i = 0; i < count; i += 1) {
+    const key = `${Math.floor(at[i * 4]! / BLOCK_SIDE)},${Math.floor(at[i * 4 + 2]! / BLOCK_SIDE)}`, list = kept.get(key)
+    if (list) list.push(i)
+    else kept.set(key, [i])
+  }
+  return [...kept.values()].map((all) => {
+    const fine = (i: number): boolean => box[i * 4 + 3]! % 16 === IRON, list = [...all.filter((i) => !fine(i)), ...all.filter(fine)], stout = list.findIndex(fine)
+    const place = new Float32Array(list.length * 4), size = new Uint16Array(list.length * 4), bounds = new THREE.Box3()
+    list.forEach((i, k) => {
+      place.set(at.subarray(i * 4, i * 4 + 4), k * 4)
+      size.set(box.subarray(i * 4, i * 4 + 4), k * 4)
+      bounds.expandByPoint(EYE.set(at[i * 4]!, at[i * 4 + 1]!, at[i * 4 + 2]!))
+    })
+    const geometry = shapeOf(place, size, bounds.expandByScalar(4)), mesh = new THREE.Mesh(geometry, material)
+    mesh.matrixAutoUpdate = false
+    mesh.onBeforeRender = (_renderer, _scene, camera) => {
+      const far = farOff(camera, bounds)
+      geometry.instanceCount = far > REACH ? 0 : far > FINE && stout >= 0 ? stout : list.length
+    }
+    return mesh
+  })
+}
+
+/** Draws nothing itself: it waits for somebody to come near, and then hangs its blocks from it. */
+export function buildRooftops(roofs: Mesh, material: THREE.Material): THREE.Mesh {
+  const [x0, y0, z0, x1, y1, z1] = roofs.bounds, bounds = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1 + 4, z1))
+  const geometry = shapeOf(new Float32Array(4), new Uint16Array(4), bounds), mesh = new THREE.Mesh(geometry, material)
+  geometry.instanceCount = 0
+  mesh.matrixAutoUpdate = false
+  let left: Mesh | null = roofs
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
+    const { frame } = renderer.info.render
+    if (!left || frame === worked || farOff(camera, bounds) > REACH) return
+    worked = frame
+    mesh.add(...blocks(furnishRoofs(left, Math.round(x0 * 7 + z0 * 13) & 0xffff), material))
+    left = null
+  }
+  return mesh
+}

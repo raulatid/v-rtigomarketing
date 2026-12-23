@@ -47,6 +47,9 @@ export type DrawnUpTo = [number, number, number]
 /** A landmark carved and ready to be drawn: plain arrays, to be carried from one thread to another. */
 export interface Stone { position: Float32Array; face: Int8Array; paint: Uint8Array; wash: Uint8Array; index: Uint32Array; upTo: DrawnUpTo }
 
+/** Less than a pixel from 420 metres. */
+const SLIGHT = 0.37
+
 export class Mason {
   private position: number[] = []
   private face: number[] = []
@@ -63,6 +66,8 @@ export class Mason {
   weather: { cell: number; at(u: number, y: number, d: number, facing: Local): Wear } | null = null
   /** What follows is drawn from no further than this: 0 wherever it is, 1 from 420 metres, 2 from 150. */
   least: 0 | 1 | 2 = 0
+  /** Anything narrower is not worth drawing beyond 420 metres. */
+  private slight = 0.1
 
   /** Stands before the wall from `a` to `b`, `a` on the left. Answers its length. */
   at(a: Point, b: Point): number {
@@ -104,6 +109,14 @@ export class Mason {
     return i
   }
 
+  /** What `draw` lays is there only for who stands nearer than 270 metres, if `fine`. */
+  private nearer(fine: boolean, draw: () => void): void {
+    const { least } = this
+    if (fine && !least) this.least = 1
+    draw()
+    this.least = least
+  }
+
   /** Four corners, anticlockwise as seen from outside. */
   quad(a: Local, b: Local, c: Local, d: Local, p: Paint, tone: number | readonly [number, number, number, number] = 0.5, shade: number | readonly [number, number, number, number] = 1, normals?: readonly [Local, Local, Local, Local]): void {
     let n: Local = [0, 0, 1]
@@ -122,7 +135,8 @@ export class Mason {
     const [i, j, k, l] = [a, b, c, d].map((q, o) => this.vertex(q, normals ? normals[o]! : n, p, typeof tone === 'number' ? tone : tone[o]!, typeof shade === 'number' ? shade : shade[o]!)) as [number, number, number, number]
     const across = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), up = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2])
     const size = Math.max(across, up), thin = Math.min(across, up)
-    this.index[Math.max(this.least, size < 0.22 || thin < 0.045 ? 2 : size < 0.45 || thin < 0.1 ? 1 : 0) as 0 | 1 | 2].push(i, j, k, i, k, l)
+    // Under a pixel at 150 metres, and at 270 (`trimTo`).
+    this.index[Math.max(this.least, size < 0.3 || thin < 0.09 ? 2 : size < 0.45 || thin < this.slight ? 1 : 0) as 0 | 1 | 2].push(i, j, k, i, k, l)
   }
 
   /** A flat piece of wall in `nu` by `nv` pieces that share their corners. */
@@ -131,7 +145,7 @@ export class Mason {
       const s = (k % (nu + 1)) / nu, t = Math.floor(k / (nu + 1)) / nv
       return this.vertex([a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2]], [0, 0, 1], p, typeof tone === 'number' ? tone : (tone[0] * (1 - s) + tone[1] * s) * (1 - t) + (tone[3] * (1 - s) + tone[2] * s) * t, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
     })
-    const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[Math.max(this.least, thin < 0.045 ? 2 : thin < 0.1 ? 1 : 0) as 0 | 1 | 2]
+    const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[Math.max(this.least, thin < 0.09 ? 2 : thin < this.slight ? 1 : 0) as 0 | 1 | 2]
     for (let j = 0; j < nv; j += 1) for (let i = 0; i < nu; i += 1) { const k = j * (nu + 1) + i; into.push(at[k]!, at[k + 1]!, at[k + nu + 2]!, at[k]!, at[k + nu + 2]!, at[k + nu + 1]!) }
   }
 
@@ -148,25 +162,30 @@ export class Mason {
 
   /** A block standing out from the wall; its back is never seen. */
   box(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade = 1): void {
+    this.slight = SLIGHT
     this.panel(u0, u1, y0, y1, d1, p, 0.5, shade)
     this.quad([u0, y0, d0], [u0, y0, d1], [u0, y1, d1], [u0, y1, d0], p, 0.5, shade)
     this.quad([u1, y0, d1], [u1, y0, d0], [u1, y1, d0], [u1, y1, d1], p, 0.5, shade)
     this.quad([u0, y1, d1], [u1, y1, d1], [u1, y1, d0], [u0, y1, d0], p, 0.5, shade)
     this.quad([u0, y0, d0], [u1, y0, d0], [u1, y0, d1], [u0, y0, d1], p, 0.5, shade * 0.8)
+    this.slight = 0.1
   }
 
-  /** A moulding: a profile of (out, up) steps, bottom to top, run along the wall and closed at both ends. */
-  mould(u0: number, u1: number, y: number, profile: readonly Point[], p: Paint, base = 0): void {
+  /** A moulding: a profile of (out, up) steps, bottom to top, run along the wall and closed at both ends. From afar, only its steps from `bold` on. */
+  mould(u0: number, u1: number, y: number, profile: readonly Point[], p: Paint, base = 0, bold = 0): void {
+    const span = (k: 0 | 1): number => Math.max(...profile.map((q) => q[k])) - Math.min(...profile.map((q) => q[k])), small = span(0) < 0.4 && span(1) < 0.4
     for (let i = 0; i + 1 < profile.length; i += 1) {
       const [d0, h0] = profile[i]!, [d1, h1] = profile[i + 1]!
-      this.quad([u0, y + h0, base + d0], [u1, y + h0, base + d0], [u1, y + h1, base + d1], [u0, y + h1, base + d1], p, p.kind === KINDS.stone ? 0 : 0.5)
-      this.quad([u0, y + h0, base], [u0, y + h0, base + d0], [u0, y + h1, base + d1], [u0, y + h1, base], p)
-      this.quad([u1, y + h0, base + d0], [u1, y + h0, base], [u1, y + h1, base], [u1, y + h1, base + d1], p)
+      this.nearer(small || i < bold, () => this.quad([u0, y + h0, base + d0], [u1, y + h0, base + d0], [u1, y + h1, base + d1], [u0, y + h1, base + d1], p, p.kind === KINDS.stone ? 0 : 0.5))
+      this.nearer(true, () => {
+        this.quad([u0, y + h0, base], [u0, y + h0, base + d0], [u0, y + h1, base + d1], [u0, y + h1, base], p)
+        this.quad([u1, y + h0, base + d0], [u1, y + h0, base], [u1, y + h1, base], [u1, y + h1, base + d1], p)
+      })
     }
   }
   /** The usual crown: bed, dentils' shadow, corona and top. */
   cornice(u0: number, u1: number, y: number, h: number, out: number, p: Paint, base = 0, dentils = false): void {
-    this.mould(u0, u1, y, [[0, 0], [out * 0.22, h * 0.12], [out * 0.3, h * 0.4], [out * 0.85, h * 0.48], [out * 0.85, h * 0.74], [out, h * 0.9], [out, h], [0, h * 1.06]], p, base)
+    this.mould(u0, u1, y, [[0, 0], [out * 0.22, h * 0.12], [out * 0.3, h * 0.4], [out * 0.85, h * 0.48], [out * 0.85, h * 0.74], [out, h * 0.9], [out, h], [0, h * 1.06]], p, base, 3)
     if (dentils) for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) this.box(u, u + 0.2, y + h * 0.2, y + h * 0.46, base, base + out * 0.6, p)
   }
 
@@ -200,11 +219,13 @@ export class Mason {
       for (let i = 0; i + 1 < head.length; i += 1) {
         const [ua, ya] = head[i]!, [ub, yb] = head[i + 1]!
         this.quad([ua, ya, d], [ub, yb, d], [ub, y1, d], [ua, y1, d], p, tone)
-        this.quad([ua, ya, d - depth], [ub, yb, d - depth], [ub, yb, d], [ua, ya, d], p, tone, 0.8)
+        this.nearer(depth < 0.45, () => this.quad([ua, ya, d - depth], [ub, yb, d - depth], [ub, yb, d], [ua, ya, d], p, tone, 0.8))
       }
-      this.quad([l, o.y0, d], [l, o.y0, d - depth], [l, spring, d - depth], [l, spring, d], p, tone, 0.6)
-      this.quad([r, o.y0, d - depth], [r, o.y0, d], [r, spring, d], [r, spring, d - depth], p, tone, 0.6)
-      this.quad([l, o.y0, d], [r, o.y0, d], [r, o.y0, d - depth], [l, o.y0, d - depth], p, tone, 0.8)
+      this.nearer(depth < 0.45, () => {
+        this.quad([l, o.y0, d], [l, o.y0, d - depth], [l, spring, d - depth], [l, spring, d], p, tone, 0.6)
+        this.quad([r, o.y0, d - depth], [r, o.y0, d], [r, spring, d], [r, spring, d - depth], p, tone, 0.6)
+        this.quad([l, o.y0, d], [r, o.y0, d], [r, o.y0, d - depth], [l, o.y0, d - depth], p, tone, 0.8)
+      })
       this.pane(o, d - depth, head)
       from = r
     }
@@ -244,9 +265,11 @@ export class Mason {
     const outer = (a: number): Point => [u + Math.cos(a) * (half + width), y + Math.sin(a) * (rise + width)]
     for (let i = 0; i < steps; i += 1) {
       const a = Math.PI * (1 - i / steps), b = Math.PI * (1 - (i + 1) / steps), [ia, ib, oa, ob] = [inner(a), inner(b), outer(a), outer(b)]
-      this.quad([...ia, d1], [...ib, d1], [...ob, d1], [...oa, d1], p)
-      this.quad([...oa, d1], [...ob, d1], [...ob, d0], [...oa, d0], p)
-      this.quad([...ia, d0], [...ib, d0], [...ib, d1], [...ia, d1], p)
+      this.nearer(Math.abs(width) < SLIGHT, () => this.quad([...ia, d1], [...ib, d1], [...ob, d1], [...oa, d1], p))
+      this.nearer(Math.abs(width) < SLIGHT || d1 - d0 < SLIGHT, () => {
+        this.quad([...oa, d1], [...ob, d1], [...ob, d0], [...oa, d0], p)
+        this.quad([...ia, d0], [...ib, d0], [...ib, d1], [...ia, d1], p)
+      })
     }
   }
   disc(u: number, y: number, r: number, d: number, p: Paint, tone = 0.5, steps = 20): void {
@@ -267,7 +290,8 @@ export class Mason {
       return [u + Math.cos(a) * s, y + h, d + Math.sin(a) * s * squash]
     }
     // Stone of no tone is one piece: whatever is turned has no courses in it.
-    const tone = p.kind === KINDS.stone ? 0 : 0.5
+    const tone = p.kind === KINDS.stone ? 0 : 0.5, { least } = this
+    if (!least && profile.every(([r]) => r < 0.25)) this.least = 1
     for (let i = 0; i + 1 < profile.length; i += 1) {
       const low = profile[i]!, high = profile[i + 1]!
       const slope = Math.atan2(low[0] - high[0], high[1] - low[1]), ny = Math.sin(slope), nr = Math.cos(slope)
@@ -278,12 +302,13 @@ export class Mason {
           flutes ? undefined : [normal(k + 1), normal(k), normal(k), normal(k + 1)])
       }
     }
+    this.least = least
   }
   /** Base, shaft and a Corinthian block of a capital. */
   column(u: number, d: number, y0: number, y1: number, r: number, p: Paint, sides = 16, flutes = 0.07): void {
     const h = y1 - y0, cap = r * 2.3, foot = r * 0.9
     this.box(u - r * 1.4, u + r * 1.4, y0, y0 + foot * 0.4, d - r * 1.4, d + r * 1.4, p)
-    this.turned(u, d, y0 + foot * 0.4, [[r * 1.35, 0], [r * 1.35, foot * 0.25], [r * 1.12, foot * 0.4], [r * 1.18, foot * 0.55], [r, foot * 0.65]], p, 12)
+    this.nearer(r < 0.7, () => this.turned(u, d, y0 + foot * 0.4, [[r * 1.35, 0], [r * 1.35, foot * 0.25], [r * 1.12, foot * 0.4], [r * 1.18, foot * 0.55], [r, foot * 0.65]], p, 12))
     const shaft = h - cap - foot
     // In more drums where every spot is worn in its own way.
     this.turned(u, d, y0 + foot, this.weather ? [[r, 0], [r, shaft * 0.1], [r * 0.99, shaft * 0.25], [r * 0.975, shaft * 0.45], [r * 0.93, shaft * 0.7], [r * 0.86, shaft]] : [[r, 0], [r * 0.98, h * 0.4], [r * 0.86, shaft]], p, sides, flutes)
@@ -303,7 +328,8 @@ export class Mason {
 
   /** Triangular, with its raking cornices. */
   pediment(u0: number, u1: number, y: number, h: number, d: number, out: number, p: Paint, field: Paint): void {
-    const m = (u0 + u1) / 2, t = Math.min(0.55, h * 0.24)
+    const m = (u0 + u1) / 2, t = Math.min(0.55, h * 0.24), { least } = this
+    if (!least && h < 0.7) this.least = 1
     this.quad([u0, y, d], [u1, y, d], [m, y + h, d], [m, y + h, d], field)
     for (const [ua, ub] of [[u0, m], [m, u1]] as const) {
       const ya = ua === u0 ? y : y + h, yb = ub === u1 ? y : y + h
@@ -311,6 +337,7 @@ export class Mason {
       this.quad([ua, ya, d], [ub, yb, d], [ub, yb, d + out], [ua, ya, d + out], p)
       this.quad([ua, ya + t, d + out], [ub, yb + t, d + out], [ub, yb + t, d - 0.6], [ua, ya + t, d - 0.6], p)
     }
+    this.least = least
   }
   railing(u0: number, u1: number, y: number, h: number, d0: number, d1: number, p: Paint = RAIL): void {
     this.panel(u0, u1, y, y + h, d1, p)
@@ -378,12 +405,13 @@ export class Mason {
     }
   }
 
-  /** A flat roof, or any level polygon, in city coordinates. */
-  slab(ring: readonly Point[], y: number, p: Paint): void {
+  /** A flat roof, or any level polygon, in city coordinates. The less it looks `up`, the more of the snow on it has melted. */
+  slab(ring: readonly Point[], y: number, p: Paint, up = 1): void {
     const saved = [this.ox, this.oz, this.ux, this.uz] as const
     ;[this.ox, this.oz, this.ux, this.uz] = [0, 0, 1, 0]
     const base = this.position.length / 3
-    for (const [x, z] of ring) this.vertex([x, y, z], [0, 1, 0], p, 0.5, 0.6)
+    const side = Math.sqrt(1 - up * up)
+    for (const [x, z] of ring) this.vertex([x, y, z], [side * 0.58, up, side * 0.81], p, 0.5, up < 1 ? 0.8 : 0.6)
     for (const [a, b, c] of triangles(ring)) this.index[0].push(base + a, base + b, base + c)
     ;[this.ox, this.oz, this.ux, this.uz] = saved
   }

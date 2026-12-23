@@ -29,6 +29,9 @@ const ROUND = 2.45, DOWN = 0.42, UP = 1.0
 /** The light left in the house while the show is on. */
 const DUSK = 0.15
 
+/** How far back one may sit: against the wall on a desk; on a phone, whose seat is as high as the first balcony, before its rail. */
+const LAST = { wide: -11.5, tall: -12.8 }
+
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 const frame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()) })
@@ -131,7 +134,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   mason.flood = FLOOD
   mason.at([FACADE.x, FACADE.z], [FACADE.x + FACADE.ux * 10, FACADE.z + FACADE.uz * 10])
   through(mason, 0)
-  const vault = raise(mason.carve(), materials.monument), seal = new THREE.BufferGeometry(), rim: number[] = [-PORCH.w / 2, PORCH.step, PORCH.out, PORCH.w / 2, PORCH.step, PORCH.out]
+  const vault = raise(mason.carve(), materials.lace), seal = new THREE.BufferGeometry(), rim: number[] = [-PORCH.w / 2, PORCH.step, PORCH.out, PORCH.w / 2, PORCH.step, PORCH.out]
   // The river asks for every box when the window grows, and by then the card has the only copy.
   vault.geometry.computeBoundingBox()
   for (let i = STEPS; i >= 0; i -= 1) { const [u, y] = onArch(i); rim.push(u, y, PORCH.out) }
@@ -140,8 +143,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   stop.matrixAutoUpdate = false
   await breathe()
   const half = PORCH.w / 2
-  const gates = ([-1, 1] as const).map((s) => leaf(materials.monument, s * half, PORCH.gate, s === 1 ? 1 : -1, (m) => gateLeaf(m, s * half, s === 1 ? -1 : 1, PORCH.gate)))
-  const doors = ([-1, 1] as const).map((s) => leaf(materials.monument, s * PORCH.door, DOORS + 0.05, s === 1 ? 1 : -1, (m) => doorLeaf(m, s * PORCH.door, s === 1 ? -1 : 1, DOORS + 0.05)))
+  const gates = ([-1, 1] as const).map((s) => leaf(materials.lace, s * half, PORCH.gate, s === 1 ? 1 : -1, (m) => gateLeaf(m, s * half, s === 1 ? -1 : 1, PORCH.gate)))
+  const doors = ([-1, 1] as const).map((s) => leaf(materials.lace, s * PORCH.door, DOORS + 0.05, s === 1 ? 1 : -1, (m) => doorLeaf(m, s * PORCH.door, s === 1 ? -1 : 1, DOORS + 0.05)))
   street.add(stop)
   city.add(vault, street, ...gates.map(({ mesh }) => mesh), ...doors.map(({ mesh }) => mesh))
 
@@ -215,8 +218,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     // The front one is high up, over the stalls: from there the boards are seen, and what is in them.
     const front = tall ? { fov: 50, high: Math.max(13.7, 6.85 / aspect), y: 7, at: 4.37 } : { fov: 34, high: Math.max(8, 12.8 / aspect), y: 5.6, at: 4.7 }
     const mix = (key: 'fov' | 'high' | 'y' | 'at'): number => lerp(back[key], front[key], near), high = mix('high'), wanted = mix('fov'), y = mix('y')
-    // There is a wall behind the last row: whoever would need to sit beyond it sees wider.
-    const away = Math.min(-11.5 - ARCH, high / (2 * Math.tan((wanted * Math.PI) / 360))), z = ARCH + away, fov = (Math.atan(high / 2 / away) * 360) / Math.PI
+    // Whoever would need to sit beyond the last row sees wider.
+    const away = Math.min((tall ? LAST.tall : LAST.wide) - ARCH, high / (2 * Math.tan((wanted * Math.PI) / 360))), z = ARCH + away, fov = (Math.atan(high / 2 / away) * 360) / Math.PI
     return { z, y, fov, pitch: Math.atan2(mix('at') - y, z - ARCH) }
   }
   const eye = gate.clone(), aim = new THREE.Euler(0, 0, 0, 'YXZ'), start = new THREE.Vector3(), startAim = { yaw: 0, pitch: 0, fov: 0 }

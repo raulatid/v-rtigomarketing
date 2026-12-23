@@ -34,7 +34,10 @@ export const onDyke = (x: number, z: number, room = 0): boolean => {
   const { along, aside } = byDyke(x, z)
   return aside > DYKE_NORTH - room && aside < DYKE_SOUTH + room && along > 0
 }
-export const setByHand = (x: number, z: number): boolean => inGlorieta(x, z, -58, 63, -9.4, 18.5) || onDyke(x, z, 0.7)
+/** Corner to corner, where `landmarks/` has built and the map or the photograph had a tree or a lamp: the pool of Santa Clara and three of its walls. */
+const CLEARED: readonly (readonly [number, number, number, number])[] = [[-177, -430, -164.5, -400], [-193, -446, -189, -438], [-139, -442, -136, -438], [-136.5, -400, -135, -397]]
+const cleared = (x: number, z: number): boolean => CLEARED.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
+export const setByHand = (x: number, z: number): boolean => inGlorieta(x, z, -58, 63, -9.4, 18.5) || onDyke(x, z, 0.7) || cleared(x, z)
 
 /** x z, which way it leans and its kind, five numbers a lamp: 1 the iron lantern, 2 the post of two lanterns on the dyke. */
 export function ownLamps(): number[] {

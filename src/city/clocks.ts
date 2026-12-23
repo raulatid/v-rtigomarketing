@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { Extra, ExtraHost } from './extra'
 import { COMMON, OUTPUT } from './glsl'
-import { type Dial, dialOn, HALL_CLOCK, towerDials } from './landmarks/dials'
+import { type Dial, dialOn, HALL_CLOCK, stationDial, towerDials } from './landmarks/dials'
 import { sides, tidy } from './landmarks/mason'
 
 const VERTEX = /* glsl */ `
@@ -95,7 +95,7 @@ function paintDial(): THREE.Texture {
 }
 
 export function buildClocks({ data, shared, still }: ExtraHost): Extra {
-  const dials: Dial[] = towerDials(), hall = data.index.plans.ayuntamiento?.[0]
+  const dials: Dial[] = [...towerDials(), stationDial()], hall = data.index.plans.ayuntamiento?.[0]
   const front = hall && sides(tidy(hall)).find(([a, b]) => a[1] > 112 && b[1] > 112)
   if (front) dials.push(dialOn(front[0], front[1], HALL_CLOCK.y, HALL_CLOCK.proud, HALL_CLOCK.radius))
   const position: number[] = [], where: number[] = [], index: number[] = []

@@ -5,7 +5,7 @@
  * written on any of them.
  */
 import * as THREE from 'three'
-import { ball, box, type Colour, type Paint, part, rod, seeded, weld } from './shape'
+import { ball, box, type Colour, own, type Paint, part, rod, seeded, weld } from './shape'
 
 type At = readonly [number, number, number]
 export type Trade = 'toys' | 'clay' | 'baubles' | 'sweets' | 'wool' | 'candles' | 'flowers' | 'wicker'
@@ -18,7 +18,7 @@ export const CLOTHS = { red: RED, pine: PINE, navy: NAVY, ochre: OCHRE } as cons
 const WOODS: readonly Colour[] = [[0.2, 0.105, 0.05], [0.27, 0.155, 0.08], [0.14, 0.066, 0.03]]
 const ROOFS: readonly Colour[] = [[0.26, 0.035, 0.03], [0.12, 0.065, 0.035], [0.04, 0.1, 0.055], [0.07, 0.08, 0.1]]
 /** Behind the counter, and the strip of leds under the eaves. */
-const INSIDE: Paint = { colour: [1, 0.62, 0.28], burn: 0.55 }, LEDS: Paint = { colour: [1, 0.76, 0.45], burn: 0.95 }
+const INSIDE: Paint = { colour: [1, 0.62, 0.28], burn: 0.8 }, LEDS: Paint = { colour: [1, 0.76, 0.45], burn: 0.95 }
 
 /** What lies on a stall is warm from below: the snow melts off it, all but some. */
 function thaw(geometry: THREE.BufferGeometry, up: number): THREE.BufferGeometry {
@@ -40,45 +40,147 @@ class Model {
   ware(solid: THREE.BufferGeometry, paint: Colour | Paint, at: At, turn: At = [0, 0, 0], scale: At = [1, 1, 1]): void { this.wares.push(thaw(part(solid, paint, { at, turn, scale }), 0.5)) }
 }
 const cone = (r: number, h: number, sides = 6): THREE.BufferGeometry => new THREE.ConeGeometry(r, h, sides, 1, true)
+const pipe = (r0: number, r1: number, h: number, sides: number): THREE.BufferGeometry => new THREE.CylinderGeometry(r0, r1, h, sides, 1, true)
 const shade = ([r, g, b]: Colour, by: number): Colour => [r * by, g * by, b * by]
 
 const BRIGHT: readonly Colour[] = [[0.5, 0.03, 0.03], [0.03, 0.12, 0.42], [0.62, 0.42, 0.04], [0.04, 0.26, 0.1], [0.5, 0.12, 0.3], [0.05, 0.3, 0.38]]
-/** One piece on the counter, `n` being which: somewhere between a hand and a forearm across. */
-function piece(m: Model, trade: Trade, n: number, [x, y, z]: At): void {
-  const turn = m.random() * 6.28, hue = BRIGHT[Math.floor(m.random() * BRIGHT.length)]!, big = 0.85 + 0.35 * m.random()
-  if (trade === 'toys') {
-    if (n % 4 === 0) { // a bear
-      const fur: Colour = n % 8 ? [0.3, 0.16, 0.07] : [0.5, 0.42, 0.32]
-      m.ware(ball(0.13 * big, 6, 5), fur, [x, y + 0.13, z]); m.ware(ball(0.095 * big, 6, 5), fur, [x, y + 0.32 * big, z])
-      for (const s of [-1, 1]) { m.ware(ball(0.036, 4, 3), fur, [x + s * 0.07, y + 0.41 * big, z]); m.ware(ball(0.05, 4, 3), fur, [x + s * 0.12, y + 0.05, z + 0.1]) }
-    } else if (n % 4 === 1) m.ware(ball(0.13 * big, 8, 6), hue, [x, y + 0.13 * big, z])
-    else if (n % 4 === 2) { for (const [k, w] of [[0, 0.2], [1, 0.16], [2, 0.12]] as const) m.ware(box(w, w, w), BRIGHT[(n + k) % 6]!, [x, y + [0.1, 0.28, 0.42][k]!, z], [0, turn + k, 0]) }
-    else { m.ware(box(0.34, 0.1, 0.15), hue, [x, y + 0.11, z], [0, turn, 0]); m.ware(box(0.16, 0.1, 0.13), shade(hue, 0.6), [x, y + 0.21, z], [0, turn, 0]) }
-  } else if (trade === 'clay') { // figures of the crib, and pots
-    const robe = ([[0.32, 0.08, 0.05], [0.09, 0.12, 0.24], [0.4, 0.3, 0.16], [0.2, 0.17, 0.12]] as const)[n % 4]!
-    if (n % 5 === 4) { m.ware(rod(0.1, 0.07, 0.2, 7), [0.36, 0.14, 0.06], [x, y + 0.1, z]); m.ware(rod(0.05, 0.1, 0.07, 7), [0.3, 0.11, 0.05], [x, y + 0.23, z]) }
-    else { m.ware(cone(0.075, 0.27, 6), robe, [x, y + 0.135, z]); m.ware(ball(0.04, 5, 4), [0.42, 0.25, 0.16], [x, y + 0.27, z]) }
-  } else if (trade === 'baubles') m.ware(ball(0.085 * big, 7, 5), n % 3 === 0 ? { colour: [0.9, 0.6, 0.2], burn: 0.2 } : hue, [x, y + 0.085, z])
-  else if (trade === 'sweets') {
-    if (n % 3) { m.ware(rod(0.085, 0.085, 0.2, 7), hue, [x, y + 0.1, z]); m.ware(rod(0.07, 0.095, 0.05, 7), CREAM, [x, y + 0.225, z]) }
-    else { m.ware(box(0.42, 0.05, 0.3), [0.3, 0.17, 0.08], [x, y + 0.03, z]); for (let k = 0; k < 6; k += 1) m.ware(ball(0.055, 5, 3), n % 2 ? [0.42, 0.24, 0.09] : [0.55, 0.47, 0.36], [x - 0.13 + (k % 3) * 0.13, y + 0.09, z - 0.07 + Math.floor(k / 3) * 0.14]) }
-  } else if (trade === 'wool') m.ware(box(0.3, 0.07 * (1 + (n % 3)), 0.24), n % 2 ? hue : CREAM, [x, y + 0.035 * (1 + (n % 3)), z], [0, 0.2 * (m.random() - 0.5), 0])
-  else if (trade === 'candles') { const h = 0.12 + 0.2 * m.random(); m.ware(rod(0.045, 0.05, h, 6), n % 2 ? CREAM : hue, [x, y + h / 2, z]); m.ware(cone(0.022, 0.08, 4), { colour: [1, 0.6, 0.2], burn: 2 }, [x, y + h + 0.05, z]) }
-  else if (trade === 'flowers') { m.ware(rod(0.09, 0.07, 0.16, 6), [0.3, 0.12, 0.06], [x, y + 0.08, z]); m.ware(cone(0.21, 0.2, 7), PINE, [x, y + 0.2, z], [Math.PI, turn, 0]); m.ware(cone(0.19, 0.08, 7), n % 4 ? [0.55, 0.015, 0.02] : [0.6, 0.53, 0.44], [x, y + 0.31, z], [0, turn, 0]) }
-  else { m.ware(rod(0.19, 0.13, 0.2 * big, 8), [0.36, 0.23, 0.1], [x, y + 0.1 * big, z]); m.ware(new THREE.TorusGeometry(0.15, 0.014, 3, 8, Math.PI), [0.28, 0.17, 0.07], [x, y + 0.2 * big, z], [0, turn, 0]) }
+const GOLD: Colour = [0.62, 0.4, 0.1], CLAY: Colour = [0.36, 0.15, 0.11], STRAW: Colour = [0.4, 0.28, 0.15]
+/** Painted face by face: `of` sees the middle of each, in the solid's own measures; `tone`, every corner, for what shades off. */
+function dyed(m: Model, solid: THREE.BufferGeometry, at: At, turn: At, of: (x: number, y: number, z: number) => Colour, tone: (y: number) => number = () => 1): void {
+  const flat = solid.index ? solid.toNonIndexed() : solid, p = flat.getAttribute('position'), whole = part(flat, CREAM, { at, turn }), c = whole.getAttribute('aColor')
+  for (let i = 0; i < p.count; i += 3) {
+    const mid = (k: 'getX' | 'getY' | 'getZ'): number => (p[k](i) + p[k](i + 1) + p[k](i + 2)) / 3, [r, g, b] = of(mid('getX'), mid('getY'), mid('getZ'))
+    for (let k = 0; k < 3; k += 1) { const t = tone(p.getY(i + k)); c.setXYZW(i + k, r * t, g * t, b * t, 0) }
+  }
+  m.wares.push(thaw(whole, 0.5))
 }
-/** The counter and the trestle before it, from which one buys, full. */
-function goods(m: Model, trade: Trade, wide: number, front: number, from = 0): void {
-  const n = Math.round(wide / 0.34)
-  for (let i = 0; i < n; i += 1) for (const [row, y] of [[0, 1.03], [1, 1.03]] as const) if (m.random() > 0.12) piece(m, trade, from + i + row * 3, [((i + 0.5) / n - 0.5) * wide + 0.05 * (m.random() - 0.5), y, front - 0.16 - 0.27 * row])
-  // Crates at its foot, for what does not fit.
-  const crates = trade === 'flowers' || trade === 'wicker' ? 5 : 3
-  for (let i = 0; i < crates; i += 1) {
-    const x = ((i + 0.5) / crates - 0.5) * (wide - 0.3), y = 0.42
-    m.ware(box(0.62, 0.3, 0.42), WOODS[1]!, [x, 0.17 + (y - 0.32), front + 0.36], [0.22, 0, 0])
-    for (const s of [-0.16, 0.16]) piece(m, trade, i * 2 + (s > 0 ? 1 : 0), [x + s, y, front + 0.36])
+/** Blown glass: it holds the sky above, the snow below and a dark line between them, and the lamps of the stall in one long glint. */
+function bauble(m: Model, r: number, hue: Colour, [x, y, z]: At, look: number, fine: boolean): void {
+  const second = look % 5 === 4 ? CREAM : GOLD
+  dyed(m, ball(r, fine ? 16 : 9, fine ? 12 : 6), [x, y + r, z], [0.25 * (m.random() - 0.5), m.random() * 6.28, 0], (a, b, c) => {
+    const h = b / r, turn = Math.atan2(c, a) / Math.PI, on = look % 5 === 1 ? Math.abs(h) < 0.2 : look % 5 === 2 ? Math.abs(Math.abs(h) - 0.42) < 0.12 : look % 5 === 4 ? Math.floor((turn + 1) * 4) % 2 === 0 : false
+    return on ? second : hue
+  }, (b) => (b > 0 ? 0.6 + 0.85 * (b / r) ** 1.5 : 0.6 - 0.45 * (b / r)))
+  const spark: Paint = { colour: [1, 0.85, 0.62], burn: 1.1 }
+  m.ware(new THREE.SphereGeometry(r * 1.02, fine ? 4 : 2, 1, 0.95, 0.75, 0.72, 0.2), spark, [x, y + r, z])
+  if (fine) m.ware(new THREE.SphereGeometry(r * 1.02, 1, 1, 2.05, 0.22, 1.15, 0.2), { colour: [0.6, 0.72, 1], burn: 0.35 }, [x, y + r, z])
+  m.ware(pipe(r * 0.2, r * 0.24, r * 0.24, 7), GOLD, [x, y + r * 2.06, z])
+}
+/** Leaves of a poinsettia, two rounds of them, each a lozenge that droops at its point. */
+function star(m: Model, r: number, paint: Colour, [x, y, z]: At, from: number): void {
+  const n = 7, at: number[] = []
+  for (let k = 0; k < n; k += 1) {
+    const a = from + (k / n) * 6.283, c = Math.cos(a), s = Math.sin(a), w = r * 0.24
+    const tip = [c * r, -r * 0.25, s * r], left = [c * r * 0.5 - s * w, r * 0.05, s * r * 0.5 + c * w], right = [c * r * 0.5 + s * w, r * 0.05, s * r * 0.5 - c * w]
+    at.push(0, 0, 0, ...left, ...tip, 0, 0, 0, ...tip, ...right)
+  }
+  const leaves = new THREE.BufferGeometry()
+  leaves.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  leaves.computeVertexNormals()
+  m.ware(leaves, paint, [x, y, z])
+}
+const pot = (r: number, h: number): THREE.BufferGeometry => new THREE.LatheGeometry([[0.62, 0], [0.9, 0.82], [1.06, 0.82], [1.06, 1], [0.86, 1], [0.8, 0.86]].map(([a, b]) => new THREE.Vector2(a! * r, b! * h)), 11)
+
+/** One piece on the counter, `n` being which: from a thumb to a forearm across. No brown of theirs is that of boards (`PROP_FRAGMENT`). */
+function piece(m: Model, trade: Trade, n: number, [x, y, z]: At, fine = false): void {
+  const { random } = m, turn = random() * 6.28, hue = BRIGHT[Math.floor(random() * BRIGHT.length)]!, big = 0.72 + 0.6 * random(), around = fine ? 12 : 7
+  if (trade === 'toys') {
+    const what = n % 6
+    if (what === 0) { // a bear, that looks at whoever passes
+      const fur: Colour = n % 4 ? [0.29, 0.19, 0.105] : [0.5, 0.42, 0.32], pale = shade(fur, 1.45), face = 0.5 * (random() - 0.5), k = 0.8 + 0.4 * random(), c = Math.cos(face), s = Math.sin(face)
+      const put = (solid: THREE.BufferGeometry, paint: Colour, [a, b, d]: At, scale: At = [1, 1, 1]): void => m.ware(solid.scale(k, k, k), paint, [x + (a * c + d * s) * k, y + b * k, z + (d * c - a * s) * k], [0, face, 0], scale)
+      put(ball(0.12, around, fine ? 9 : 5), fur, [0, 0.12, 0], [1, 1.08, 0.88]); put(ball(0.092, around, fine ? 8 : 5), fur, [0, 0.31, 0.01])
+      for (const e of [-1, 1]) { put(ball(0.034, fine ? 7 : 4, fine ? 5 : 3), fur, [e * 0.068, 0.385, 0]); put(ball(0.045, fine ? 7 : 4, fine ? 5 : 3), pale, [e * 0.09, 0.045, 0.1]); if (fine) { put(ball(0.038, 7, 5), fur, [e * 0.115, 0.17, 0.05], [0.9, 1.6, 0.9]); put(ball(0.01, 4, 3), IRON, [e * 0.032, 0.335, 0.094]) } }
+      if (fine) { put(ball(0.038, 8, 5), pale, [0, 0.29, 0.085]); put(ball(0.013, 5, 4), IRON, [0, 0.3, 0.122]); put(pipe(0.075, 0.09, 0.045, 10), hue, [0, 0.225, 0]) }
+    } else if (what === 1) { const r = 0.09 + 0.06 * random(); dyed(m, ball(r, fine ? 18 : 12, fine ? 10 : 6), [x, y + r, z], [0.5, turn, 0.3], (a, _b, c) => (Math.floor((Math.atan2(c, a) / Math.PI + 1) * 3) % 2 ? hue : [0.6, 0.55, 0.45])) }
+    else if (what === 2) { for (const [k, w] of [[0, 0.17], [1, 0.13], [2, 0.095]] as const) m.ware(box(w, w, w), BRIGHT[(n + k * 2) % 6]!, [x + 0.02 * k * (random() - 0.5), y + [0.085, 0.235, 0.3475][k]!, z], [0, turn + k * 0.7, 0]) }
+    else if (what === 3) { // an engine of painted wood
+      const c = Math.cos(turn), s = Math.sin(turn), put = (solid: THREE.BufferGeometry, paint: Colour, [a, b, d]: At, lean: At = [0, turn, 0]): void => m.ware(solid, paint, [x + a * c + d * s, y + b, z + d * c - a * s], lean)
+      put(box(0.34, 0.05, 0.13), shade(hue, 0.7), [0, 0.07, 0]); put(box(0.13, 0.15, 0.12), hue, [-0.1, 0.17, 0]); put(box(0.16, 0.025, 0.15), GOLD, [-0.1, 0.255, 0]); put(box(0.19, 0.09, 0.09), shade(hue, 0.85), [0.065, 0.14, 0]); put(pipe(0.028, 0.018, 0.08, 7), GOLD, [0.11, 0.22, 0])
+      for (const a of [-0.11, 0.02, 0.12]) for (const d of [-0.07, 0.07]) put(new THREE.CylinderGeometry(0.038, 0.038, 0.018, fine ? 10 : 6).rotateX(Math.PI / 2), IRON, [a, 0.04, d])
+    } else if (what === 4) { // a drum
+      const r = 0.1 * big, h = 0.14 * big
+      dyed(m, new THREE.CylinderGeometry(r, r, h, around, 3, true), [x, y + h / 2, z], [0, turn, 0], (_a, b) => (Math.abs(b) > h * 0.17 ? GOLD : hue)); m.ware(new THREE.CircleGeometry(r, around).rotateX(-Math.PI / 2), CREAM, [x, y + h, z])
+    } else { // tops, one spinning
+      const r = 0.07 * big
+      dyed(m, new THREE.LatheGeometry([[0.004, 0], [0.25, 0.35], [1, 1], [0.95, 1.2], [0.3, 1.5], [0.14, 1.6], [0.12, 2.3], [0, 2.32]].map(([a, b]) => new THREE.Vector2(a! * r, b! * r)), around), [x, y, z], [0.18, turn, 0.1], (_a, b) => (Math.floor(b / r * 2.2) % 2 ? hue : [0.6, 0.45, 0.2]))
+    }
+  } else if (trade === 'clay') { // figures of the crib, and pots
+    const robe = ([[0.32, 0.08, 0.07], [0.09, 0.12, 0.24], [0.4, 0.31, 0.2], [0.17, 0.17, 0.14], [0.12, 0.2, 0.12]] as const)[n % 5]!
+    if (n % 4 === 3) {
+      const h = 0.13 + 0.17 * random()
+      dyed(m, new THREE.LatheGeometry([[0.3, 0], [0.62, 0.2], [0.66, 0.42], [0.44, 0.72], [0.26, 0.82], [0.36, 1], [0.24, 0.98]].map(([a, b]) => new THREE.Vector2(a! * h * 0.62, b! * h)), around), [x, y, z], [0, turn, 0], (_a, b) => (b > h * 0.32 && b < h * 0.55 ? hue : CLAY))
+    } else {
+      const h = 0.16 + 0.17 * random(), skin: Colour = [0.4, 0.27, 0.19], face = 0.7 * (random() - 0.5)
+      m.ware(new THREE.LatheGeometry([[0.27, 0], [0.24, 0.12], [0.18, 0.45], [0.2, 0.68], [0.12, 0.78], [0.05, 0.82]].map(([a, b]) => new THREE.Vector2(a! * h, b! * h)), around), robe, [x, y, z], [0, face, 0], [1, 1, 0.8])
+      m.ware(ball(h * 0.1, fine ? 9 : 5, fine ? 7 : 4), skin, [x, y + h * 0.88, z + h * 0.02]); m.ware(new THREE.SphereGeometry(h * 0.12, fine ? 9 : 5, 4, 0, 6.28, 0, 1.5), n % 3 ? shade(robe, 0.55) : CREAM, [x, y + h * 0.89, z - h * 0.01], [-0.4, 0, 0])
+      if (fine) { for (const e of [-1, 1]) m.ware(pipe(h * 0.045, h * 0.06, h * 0.3, 6), robe, [x + e * h * 0.16, y + h * 0.56, z + h * 0.1], [-0.9, 0, e * 0.25]); if (n % 3 === 1) m.ware(pipe(0.005, 0.005, h * 1.05, 4), [0.2, 0.14, 0.08], [x + h * 0.24, y + h * 0.52, z + h * 0.18]) }
+    }
+  } else if (trade === 'baubles') {
+    const paint = n % 4 === 0 ? GOLD : n % 7 === 3 ? ([0.5, 0.52, 0.56] as const) : hue
+    bauble(m, 0.055 + 0.065 * random() ** 1.5, paint, [x, y, z], n, fine)
+    // Small ones lie between the big.
+    if (fine) for (let k = 0; k < 2; k += 1) bauble(m, 0.028 + 0.014 * random(), BRIGHT[(n + k * 3) % 6]!, [x + 0.12 + 0.04 * random(), y, z + (k - 0.5) * 0.15], 0, false)
+  } else if (trade === 'sweets') {
+    if (n % 4 === 0) { // a tray of buns under their sugar
+      m.ware(box(0.42, 0.03, 0.3), [0.45, 0.44, 0.42], [x, y + 0.02, z])
+      for (let k = 0; k < 8; k += 1) dyed(m, ball(0.05 + 0.008 * random(), fine ? 9 : 6, fine ? 6 : 4).scale(1, 0.72, 1), [x - 0.15 + (k % 4) * 0.1, y + 0.065, z - 0.07 + Math.floor(k / 4) * 0.14], [0, k, 0], (_a, b) => (b > 0.014 ? [0.62, 0.56, 0.46] : [0.42, 0.28, 0.13]))
+    } else if (n % 4 === 1) { // boxes with a ribbon
+      let up = y
+      for (let k = 0; k < 3; k += 1) { const h = 0.05 + 0.03 * random(), w = 0.26 - k * 0.03; m.ware(box(w, h, w * 0.72), BRIGHT[(n + k * 2) % 6]!, [x, up + h / 2, z], [0, k * 0.2, 0]); m.ware(box(0.022, h + 0.004, w * 0.72 + 0.006), GOLD, [x, up + h / 2, z], [0, k * 0.2, 0]); up += h }
+    } else { // a jar, full
+      const r = 0.06 + 0.03 * random(), h = 0.16 + 0.1 * random(), other = BRIGHT[(n + 2) % 6]!
+      dyed(m, new THREE.CylinderGeometry(r, r, h, around, fine ? 8 : 2, true), [x, y + h / 2, z], [0, turn, 0], (a, b, c) => { const q = Math.abs(Math.sin(Math.floor((Math.atan2(c, a) / Math.PI + 1) * around * 0.5) * 12.98 + Math.floor((b / h + 0.5) * 8) * 78.2 + n) * 437.5) % 1; return b > h * 0.36 ? [0.36, 0.4, 0.44] : shade(q < 0.4 ? hue : q < 0.75 ? other : CREAM, 0.75 + 0.5 * ((q * 7) % 1)) })
+      m.ware(rod(r * 0.8, r * 0.86, 0.045, around), n % 3 ? GOLD : [0.5, 0.5, 0.5], [x, y + h + 0.022, z])
+      m.ware(new THREE.CylinderGeometry(r * 1.02, r * 1.02, h * 0.62, 1, 1, true, -0.75, 0.2), { colour: [1, 0.86, 0.66], burn: 0.6 }, [x, y + h * 0.5, z])
+    }
+  } else if (trade === 'wool') {
+    if (n % 4 === 3) { // a hat, with its ball
+      const r = 0.1 * big
+      dyed(m, new THREE.SphereGeometry(r, around, fine ? 7 : 4, 0, 6.28, 0, 1.6).scale(1, 1.15, 1), [x, y + 0.03, z], [0, turn, 0], (_a, b) => (Math.floor((b / r) * 5) % 2 ? hue : shade(hue, 0.6))); m.ware(pipe(r * 1.04, r * 1.04, 0.05, around), CREAM, [x, y + 0.03, z]); m.ware(ball(r * 0.32, fine ? 8 : 5, 5), CREAM, [x, y + 0.03 + r * 1.32, z])
+    } else for (let k = 0, up = y; k <= n % 4; k += 1) { const h = 0.045 + 0.03 * random(), paint = (n + k) % 3 ? BRIGHT[(n * 5 + k * 3) % 6]! : CREAM; dyed(m, new THREE.BoxGeometry(0.27, h, 0.21, fine ? 7 : 3, 1, 1), [x, up + h / 2, z], [0, 0.35 * (random() - 0.5), 0], (a) => ((n + k) % 2 && Math.floor((a + 0.135) / 0.039) % 3 === 0 ? CREAM : paint)); up += h }
+  } else if (trade === 'candles') {
+    const h = 0.05 + 0.24 * random() ** 1.4, r = 0.055 - 0.09 * h + 0.012 * random(), wax = n % 3 === 0 ? hue : n % 3 === 1 ? CREAM : ([0.55, 0.38, 0.2] as const)
+    // The flame shines through the top of it.
+    dyed(m, new THREE.CylinderGeometry(r, r * 1.05, h, around, 3), [x, y + h / 2, z], [0, turn, 0], (_a, b) => shade(wax, b > h * 0.16 ? 1.5 : 0.95)); m.ware(new THREE.ConeGeometry(0.014, 0.06, fine ? 7 : 4), { colour: [1, 0.62, 0.22], burn: 2.2 }, [x, y + h + 0.04, z])
+    if (fine && n % 2) { const g = 0.028, k = 0.035 + 0.03 * random(); m.ware(new THREE.CylinderGeometry(g, g * 0.9, k, 9), hue, [x + 0.12, y + k / 2, z + 0.05]); m.ware(new THREE.ConeGeometry(0.01, 0.045, 5), { colour: [1, 0.62, 0.22], burn: 2.2 }, [x + 0.12, y + k + 0.026, z + 0.05]) }
+  } else if (trade === 'flowers') {
+    const r = 0.075 * big, h = 0.13 * big, bloom: Colour = n % 5 === 4 ? [0.6, 0.53, 0.44] : n % 5 === 2 ? [0.52, 0.14, 0.2] : [0.5, 0.012, 0.02]
+    m.ware(pot(r, h), n % 3 ? CLAY : GOLD, [x, y, z])
+    star(m, 0.2 * big, PINE, [x, y + h * 1.3, z], turn); star(m, 0.19 * big, bloom, [x, y + h * 1.62, z], turn + 0.4)
+    if (fine) { star(m, 0.12 * big, shade(bloom, 1.3), [x, y + h * 1.8, z], turn); m.ware(ball(0.018, 5, 3), GOLD, [x, y + h * 1.85, z]) }
+  } else {
+    const r = (0.11 + 0.08 * random()) * 1.05, h = r * (0.7 + 0.5 * random()), rows = fine ? 5 : 3
+    dyed(m, new THREE.CylinderGeometry(r, r * 0.72, h, fine ? 18 : 9, rows, true), [x, y + h / 2, z], [0, turn, 0], (a, b, c) => shade(STRAW, (Math.floor((Math.atan2(c, a) / Math.PI + 1) * 9) + Math.floor((b / h + 0.5) * rows)) % 2 ? 1.2 : 0.7))
+    m.ware(new THREE.TorusGeometry(r, 0.012, 4, around).rotateX(Math.PI / 2), shade(STRAW, 0.85), [x, y + h, z]); m.ware(new THREE.CircleGeometry(r * 0.95, around).rotateX(-Math.PI / 2), shade(STRAW, 0.25), [x, y + h * 0.75, z])
+    if (n % 3) m.ware(new THREE.TorusGeometry(r * 0.94, 0.011, 4, fine ? 12 : 7, Math.PI), STRAW, [x, y + h, z], [0, turn, 0])
   }
 }
+/** Every counter is as wide as the next, and as far out. */
+const WIDE = 2.8, FRONT = 1.42
+/** What is for sale, to be seen from arm's length: the counter and the crates before it, full. */
+export function raiseWares(trade: Trade): THREE.BufferGeometry {
+  const m = new Model(seeded(trade.length * 97 + trade.charCodeAt(1))), few = trade === 'flowers' || trade === 'wicker', n = Math.round(WIDE / (trade === 'baubles' || trade === 'candles' ? 0.25 : few ? 0.4 : 0.32)), crates = few ? 4 : 3
+  for (let i = 0; i < n; i += 1) for (const row of [0, 1]) if (m.random() > 0.1) piece(m, trade, i + row * 3, [((i + 0.5) / n - 0.5) * WIDE + 0.08 * (m.random() - 0.5), 1.03, FRONT - 0.15 - 0.27 * row + 0.05 * (m.random() - 0.5)], row === 0)
+  for (let i = 0; i < crates; i += 1) {
+    const x = ((i + 0.5) / crates - 0.5) * (WIDE - 0.3)
+    m.ware(box(0.62, 0.3, 0.42), WOODS[1]!, [x, 0.27, FRONT + 0.36], [0.22, 0, 0])
+    for (const s of [-0.17, 0.17]) piece(m, trade, i * 2 + (s > 0 ? 1 : 0), [x + s, 0.43, FRONT + 0.36], true)
+  }
+  return weld(m.wares)
+}
+/** The same counter from across the river: lumps, some of the colour of what is sold there. */
+export function raiseHeap(): THREE.BufferGeometry {
+  const m = new Model(seeded(5))
+  for (let i = 0; i < 18; i += 1) {
+    const w = 0.13 + 0.12 * m.random(), h = 0.12 + 0.14 * m.random(), at: At = [((i % 9) + 0.5) * (WIDE / 9) - WIDE / 2, 1.03 + h / 2, FRONT - 0.15 - (i > 8 ? 0.28 : 0)], paint = i % 3 === 2 ? BRIGHT[i % 6]! : own(0.7 + 0.6 * m.random())
+    m.ware(i % 2 ? box(w, h, w) : pipe(w * 0.35, w * 0.6, h, 6), paint, at, [0, i, 0])
+  }
+  for (const x of [-0.85, 0, 0.85]) { m.ware(box(0.62, 0.3, 0.42), WOODS[1]!, [x, 0.27, FRONT + 0.36], [0.22, 0, 0]); for (const s of [-0.16, 0.16]) m.ware(box(0.2, 0.16, 0.24), own(s > 0 ? 1 : 0.75), [x + s, 0.48, FRONT + 0.36], [0, x + s, 0]) }
+  return weld(m.wares)
+}
+/** What each trade looks like from there. */
+export const TINT: Readonly<Record<Trade, Colour>> = { toys: [0.45, 0.2, 0.12], clay: CLAY, baubles: [0.5, 0.12, 0.1], sweets: [0.5, 0.36, 0.22], wool: [0.45, 0.38, 0.36], candles: [0.58, 0.45, 0.28], flowers: [0.48, 0.03, 0.03], wicker: STRAW }
 
 /** Boards on every side, a hatch propped up over the counter, and a door behind with its little lit pane. */
 function hut(m: Model, wood: Colour, trade: Trade): void {
@@ -93,7 +195,6 @@ function hut(m: Model, wood: Colour, trade: Trade): void {
   m.put(new THREE.PlaneGeometry(0.85, 1.9), shade(wood, 0.6), [0.7, 0.98, -1.09], [0, Math.PI, 0])
   m.put(new THREE.PlaneGeometry(0.55, 0.42), INSIDE, [-0.65, 1.6, -1.09], [0, Math.PI, 0])
   for (let i = 0; i < 5; i += 1) piece(m, trade, i, [(i - 2) * 0.52, 1.66, -0.78])
-  goods(m, trade, 2.8, 1.42)
 }
 /** Two slopes as thick as a hand, their edges board: `along` says which way the ridge runs. */
 function pitched(m: Model, tile: Colour, along: 'x' | 'z', rise = 0.56): void {
@@ -131,7 +232,6 @@ function build(stall: Stall, m: Model, i: number): void {
     for (const y of [1.45, 1.95]) { m.put(box(2.8, 0.04, 0.3), WOODS[1]!, [0, y, -0.76]); for (let k = 0; k < 7; k += 1) piece(m, trade, k + (y > 1.5 ? 3 : 0), [(k - 3) * 0.4, y + 0.02, -0.74]) }
     m.put(box(2.8, 0.05, 0.05), LEDS, [0, 2.32, 0.9])
     striped(m, cloth, 3.36, -1.05, 2.98, 1.62, 2.24)
-    goods(m, trade, 2.9, 1.42)
   } else if (shape === 'marquee') {
     for (const x of [-1.5, 1.5]) for (const z of [-1.15, 1.15]) m.put(rod(0.045, 0.045, 2.3, 5), [0.5, 0.5, 0.5], [x, 1.15, z])
     // Four slopes that sag to a point, and a skirt all round.
@@ -147,12 +247,11 @@ function build(stall: Stall, m: Model, i: number): void {
     m.put(box(3, 0.06, 0.7), CREAM, [0, 0.98, 1.08])
     m.put(ball(0.13, 6, 5), { colour: [1, 0.8, 0.5], burn: 1.6 }, [0, 2.05, 0.2])
     for (let k = 0; k < 6; k += 1) piece(m, trade, k, [(k - 2.5) * 0.48, 1.0, 0.1])
-    goods(m, trade, 2.8, 1.42)
   } else if (shape === 'fryer') {
     const steel: Colour = [0.4, 0.4, 0.41]
     m.put(box(5.2, 1.05, 2.1), CREAM, [0, 0.72, 0]); m.put(box(5.24, 0.22, 2.14), cloth, [0, 0.86, 0])
     m.put(box(5.2, 1.3, 0.08), CREAM, [0, 1.9, -1.01]); for (const s of [-1, 1]) m.put(box(0.08, 1.3, 2.1), CREAM, [s * 2.56, 1.9, 0])
-    m.roof(new THREE.CylinderGeometry(1.2, 1.2, 5.4, 12, 1, true, Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.42, 0.98), cloth, [0, 2.52, 0])
+    m.roof(new THREE.CylinderGeometry(1.2, 1.2, 5.4, 12, 1, true, Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).scale(1, 0.42, 0.98), cloth, [0, 2.52, 0])
     m.put(new THREE.PlaneGeometry(5, 1.25), lit([1, 0.8, 0.52], 0.75), [0, 1.9, -0.95])
     m.put(box(5, 0.05, 0.5), steel, [0, 1.28, 1.2]); m.put(box(1.5, 0.35, 0.7), steel, [-1.4, 1.42, 0.1]); m.put(rod(0.42, 0.42, 0.3, 12), steel, [0.7, 1.4, 0.1])
     m.put(new THREE.TorusGeometry(0.24, 0.05, 4, 12), [0.45, 0.22, 0.06], [0.7, 1.57, 0.1], [Math.PI / 2, 0, 0]); m.put(new THREE.TorusGeometry(0.12, 0.05, 4, 10), [0.45, 0.22, 0.06], [0.7, 1.57, 0.1], [Math.PI / 2, 0, 0])
@@ -171,16 +270,13 @@ function build(stall: Stall, m: Model, i: number): void {
   }
 }
 
-/** Where each stands, its own parts and, apart, what only shows from close by. */
-export function raiseStalls(all: readonly Stall[], seed: number): { shell: THREE.BufferGeometry; wares: THREE.BufferGeometry } {
-  const shell: THREE.BufferGeometry[] = [], wares: THREE.BufferGeometry[] = []
-  all.forEach((stall, i) => {
-    const m = new Model(seeded(seed + i * 71)), matrix = new THREE.Matrix4().makeRotationY(stall.turn).setPosition(stall.x, stall.y ?? 0, stall.z)
+/** Where each stands: its own parts or, apart, what is on its shelves. */
+export function raiseStalls(all: readonly Stall[], seed: number, what: 'shell' | 'wares'): THREE.BufferGeometry {
+  return weld(all.flatMap((stall, i) => {
+    const m = new Model(seeded(seed + i * 71))
     build(stall, m, i)
-    shell.push(weld(m.shell).applyMatrix4(matrix))
-    wares.push(weld(m.wares).applyMatrix4(matrix))
-  })
-  return { shell: weld(shell), wares: weld(wares) }
+    return m[what].length ? [weld(m[what]).applyMatrix4(new THREE.Matrix4().makeRotationY(stall.turn).setPosition(stall.x, stall.y ?? 0, stall.z))] : []
+  }))
 }
 /** Its eaves, for a line of leds: in the stall's own metres. */
 export const eavesOf = ({ shape }: Stall): readonly (readonly At[])[] =>
@@ -200,12 +296,12 @@ export function raiseCrowd(all: readonly Stander[], seed: number): THREE.BufferG
   return weld(all.map(([x, z, turn, y = 0]) => {
     const coat = pick(COATS), child = random() < 0.16, tall = child ? 0.62 + 0.16 * random() : 0.93 + 0.13 * random(), long = random() < 0.4 ? 0.95 : 0.72, step = random() < 0.4 ? 0.12 : 0.03, parts: THREE.BufferGeometry[] = []
     const add = (solid: THREE.BufferGeometry, paint: Colour | Paint, at: At, lean: At = [0, 0, 0], scale: At = [1, 1, 1]): void => { parts.push(thaw(part(solid, paint, { at, turn: lean, scale }), 0.5)) }
-    for (const s of [-1, 1]) add(rod(0.075, 0.06, 0.85, 4), pick(LEGS), [s * 0.09, 0.43, s * step])
-    add(rod(0.17, 0.23, long, 6), coat, [0, 1.45 - long / 2, 0], [0, 0, 0], [1.12, 1, 0.72])
-    for (const s of [-1, 1]) add(rod(0.06, 0.055, 0.6, 4), shade(coat, 0.85), [s * 0.25, 1.14, 0.05], [random() < 0.3 ? -1.1 : -0.15, 0, s * 0.12])
-    add(ball(0.115, 6, 5), [0.42, 0.24, 0.16], [0, 1.6, 0.02])
-    add(random() < 0.35 ? rod(0.07, 0.13, 0.14, 6) : ball(0.125, 6, 4), random() < 0.35 ? pick(BRIGHT) : pick(HAIR), [0, 1.67, -0.025])
-    if (random() < 0.35) add(rod(0.11, 0.13, 0.1, 6), pick(BRIGHT), [0, 1.48, 0])
+    for (const s of [-1, 1]) add(pipe(0.075, 0.06, 0.85, 4), pick(LEGS), [s * 0.09, 0.43, s * step])
+    add(pipe(0.15, 0.23, long, 6), coat, [0, 1.45 - long / 2, 0], [0, 0, 0], [1.12, 1, 0.72])
+    for (const s of [-1, 1]) add(pipe(0.06, 0.055, 0.6, 4), shade(coat, 0.85), [s * 0.25, 1.14, 0.05], [random() < 0.3 ? -1.1 : -0.15, 0, s * 0.12])
+    add(ball(0.115, 5, 4), [0.42, 0.24, 0.16], [0, 1.6, 0.02])
+    add(random() < 0.35 ? rod(0.07, 0.13, 0.14, 5) : ball(0.13, 5, 3), random() < 0.35 ? pick(BRIGHT) : pick(HAIR), [0, 1.67, -0.025])
+    if (random() < 0.35) add(pipe(0.11, 0.13, 0.1, 5), pick(BRIGHT), [0, 1.48, 0])
     return weld(parts).applyMatrix4(new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(tall, tall, tall)).setPosition(x, y, z))
   }))
 }

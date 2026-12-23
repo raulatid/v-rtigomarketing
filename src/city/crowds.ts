@@ -1,9 +1,11 @@
 /** Those on foot. Only the street needs them: they are fetched the first time somebody goes down to it. */
 import * as THREE from 'three'
 import { PEDESTRIAN_CLASS } from './format'
+import { byDyke, DYKE, DYKE_LINE, DYKE_SOUTH, onDyke } from './grounds'
 import { jointKey, jointsOf, startsOf } from './joints'
 import type { Materials } from './materials'
 import { Crowd } from './nearField'
+import { walkers } from './markets'
 import { along, isRoad, type Path, type Spot, type Terrain } from './paths'
 import { dress, has, POSE, stand, strideAt, Troupe, walk, type Arms, type Kind, type Look, type Pose } from './people'
 import { PEOPLE_FRAGMENT, PEOPLE_VERTEX, SHADOW_FRAGMENT, SHADOW_VERTEX, WEARS } from './peopleShader'
@@ -14,7 +16,7 @@ import { seeded } from './shape'
 interface Person { look: Look; arms: Arms; left: number; back: number; turn: number; gaze: number; tilt: number; x: number; z: number; yaw: number; phase: number; pace: number; awayX: number; awayZ: number }
 type Doing = 'walk' | 'window' | 'chat' | 'wait'
 /** Those who go together, or stand together. */
-interface Party { people: Person[]; doing: Doing; path: Path; s: number; way: 1 | -1; side: number; speed: number; x: number; z: number; yaw: number; wide: number }
+interface Party { people: Person[]; doing: Doing; path: Path; s: number; way: 1 | -1; side: number; speed: number; x: number; z: number; yaw: number; wide: number; /** Only ever at the counter of a stall. */ buys: boolean }
 
 const ALONE: readonly Kind[] = ['man', 'man', 'longCoat', 'longCoat', 'jacket', 'jacket', 'puffer', 'puffer', 'elder']
 const COMPANY: readonly (readonly (readonly Kind[])[])[] = [
@@ -42,20 +44,35 @@ function squareLines(terrain: Terrain): Path[] {
   })
 }
 
+/** The Malecón stands as a wall for whoever rides; on top of it people walk, on what the stalls leave free. */
+const upThere = (x: number, z: number): boolean => { if (x > -462 || !onDyke(x, z)) return false; const { aside } = byDyke(x, z); return aside > -1.35 && aside < DYKE_SOUTH - 0.5 }
+function promenade(): Path {
+  const points: number[] = [], at: number[] = []
+  let length = 0
+  DYKE_LINE.forEach(([x, z], i) => {
+    const [ax, az] = DYKE_LINE[Math.max(0, i - 1)]!, [bx, bz] = DYKE_LINE[Math.min(DYKE_LINE.length - 1, i + 1)]!, l = Math.hypot(bx - ax, bz - az), px = x - ((bz - az) / l) * 1.3, pz = z + ((bx - ax) / l) * 1.3
+    if (i) length += Math.hypot(px - points[points.length - 2]!, pz - points[points.length - 1]!)
+    points.push(px, pz)
+    at.push(length)
+  })
+  return { name: '', festive: true, width: 5, kind: PEDESTRIAN_CLASS, way: 0, lanes: 1, points: Float32Array.from(points), at: Float32Array.from(at), length }
+}
+
 /** Those on foot: alone, in twos and threes, or stopped before a window. They come from out of sight, and go round walls, one another and the scooter. */
 export function buildPeople(streets: Path[], terrain: Terrain, materials: Materials, small: boolean) {
   const material = new THREE.ShaderMaterial({ uniforms: { ...materials.prop.uniforms }, vertexShader: PEOPLE_VERTEX, fragmentShader: PEOPLE_FRAGMENT, side: THREE.DoubleSide })
   const random = seeded(2412)
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
   const MANY = small ? 84 : 200, REACH = 105, AHEAD = 1.7
-  const paths = [...streets, ...squareLines(terrain)], starts = startsOf(paths, 9), joints = jointsOf(paths)
+  const paths = [...streets, ...squareLines(terrain), promenade()], starts = startsOf(paths, 9), joints = jointsOf(paths)
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }, pose: Pose = new Float32Array(POSE)
 
   const parties: Party[] = []
-  for (let count = 0; count < MANY;) {
-    const r = random(), size = r < 0.36 ? 1 : r < 0.8 ? 2 : r < 0.93 ? 3 : 4, stopped = random() < 0.26
+  const BUYERS = small ? 24 : 64
+  for (let count = 0; count < MANY + BUYERS;) {
+    const buys = count >= MANY, r = random(), size = r < 0.36 ? 1 : r < 0.8 ? 2 : r < 0.93 || buys ? 3 : 4, stopped = random() < 0.26
     const kinds = size === 1 ? [pick(ALONE)] : pick(COMPANY[size - 2]!)
-    const doing: Doing = !stopped ? 'walk' : size === 1 ? (random() < 0.5 ? 'window' : 'wait') : random() < 0.4 ? 'window' : 'chat'
+    const doing: Doing = buys ? 'window' : !stopped ? 'walk' : size === 1 ? (random() < 0.5 ? 'window' : 'wait') : random() < 0.4 ? 'window' : 'chat'
     const ring = 0.36 + size * 0.07
     const people = kinds.map((kind, i): Person => {
       const look = dress(kind, random), a = (i / size) * Math.PI * 2, r = random()
@@ -76,7 +93,7 @@ export function buildPeople(streets: Path[], terrain: Terrain, materials: Materi
       }
     })
     const slow = kinds.includes('elder') ? 0.78 : kinds.includes('child') ? 0.86 : 1
-    parties.push({ people, doing, path: paths[0]!, s: 0, way: 1, side: 0, speed: (size > 1 ? 0.95 + random() * 0.25 : 1.05 + random() * 0.4) * slow, x: Infinity, z: Infinity, yaw: 0, wide: doing === 'chat' ? ring + 0.25 : (Math.min(2, size) + (size === 3 ? 1 : 0)) * 0.31 })
+    parties.push({ people, doing, path: paths[0]!, s: 0, way: 1, side: 0, speed: (size > 1 ? 0.95 + random() * 0.25 : 1.05 + random() * 0.4) * slow, x: Infinity, z: Infinity, yaw: 0, wide: doing === 'chat' ? ring + 0.25 : (Math.min(2, size) + (size === 3 ? 1 : 0)) * 0.31, buys })
     count += size
   }
 
@@ -89,11 +106,24 @@ export function buildPeople(streets: Path[], terrain: Terrain, materials: Materi
   troupe.group.add(shadows.mesh)
 
   const candidates: number[] = []
-  const free = (path: Path, x: number, z: number): boolean => { const kind = terrain.kind(x, z); return kind === 0 || (kind === 3 && !isRoad(path)) }
+  const free = (path: Path, x: number, z: number): boolean => { const kind = terrain.kind(x, z); return kind === 0 || (kind === 3 && !isRoad(path)) || (kind === 1 && upThere(x, z)) }
   /** From the line at `spot` to a wall, or as far as people stray from it: a square is walked all over. */
-  const roomBeside = (hand: number): number => Math.max(0, terrain.reach(spot.x, spot.z, -spot.dz * hand, spot.dx * hand, 11) - 1)
+  const roomBeside = (hand: number): number => upThere(spot.x, spot.z) ? 1.9 : Math.max(0, terrain.reach(spot.x, spot.z, -spot.dz * hand, spot.dx * hand, 11) - 1)
   /** Puts a party down somewhere between two distances; false when there was no room where it looked. */
   const place = (party: Party, eye: THREE.Vector3, from: number): boolean => {
+    if (party.buys) {
+      const { counters } = terrain, near: number[] = []
+      for (let i = 0; i < counters.length; i += 3) { const d = Math.hypot(counters[i]! - eye.x, counters[i + 1]! - eye.z); if (d >= from && d < REACH) near.push(i) }
+      for (let tries = 0; tries < 4 && near.length; tries += 1) {
+        const i = pick(near), yaw = counters[i + 2]!, slip = (random() - 0.5) * 1.6, x = counters[i]! + Math.cos(yaw) * slip, z = counters[i + 1]! - Math.sin(yaw) * slip
+        if ((terrain.kind(x, z) === 0 || upThere(x, z)) && !parties.some((other) => other !== party && Math.hypot(other.x - x, other.z - z) < other.wide + party.wide + 0.2)) {
+          Object.assign(party, { x, z, yaw })
+          for (const person of party.people) Object.assign(person, { x: Infinity, awayX: 0, awayZ: 0 })
+          return true
+        }
+      }
+      return false
+    }
     candidates.length = 0
     starts.around(eye.x, eye.z, from, REACH, (o) => candidates.push(o))
     for (let tries = 0; tries < 12 && candidates.length; tries += 1) {
@@ -113,7 +143,7 @@ export function buildPeople(streets: Path[], terrain: Terrain, materials: Materi
         yaw = Math.atan2(px * hand, pz * hand) + (party.doing === 'wait' ? Math.PI : 0)
       }
       const x = spot.x + px * side, z = spot.z + pz * side
-      if (terrain.kind(x, z) !== 0 || (party.doing === 'chat' && !terrain.fits(x, z, party.wide + 0.3))) continue
+      if (!upThere(x, z) && (terrain.kind(x, z) !== 0 || (party.doing === 'chat' && !terrain.fits(x, z, party.wide + 0.3)))) continue
       if (parties.some((other) => other !== party && Math.hypot(other.x - x, other.z - z) < other.wide + party.wide + 0.5)) continue
       Object.assign(party, { path, s: starts.data[o + 3]!, way: hand, side, x, z, yaw: party.doing === 'walk' && hand < 0 ? yaw + Math.PI : yaw })
       for (const person of party.people) Object.assign(person, { x: Infinity, awayX: 0, awayZ: 0 })
@@ -174,6 +204,7 @@ export function buildPeople(streets: Path[], terrain: Terrain, materials: Materi
   const update = (eye: THREE.Vector3, rider: THREE.Vector3 | null, step: number): void => {
     troupe.start()
     shadows.start()
+    walkers.out = true
     if (eye.y < 45) {
       time += step
       // Whoever has just got here, or is still coming down, finds the street full already.
@@ -215,8 +246,9 @@ export function buildPeople(streets: Path[], terrain: Terrain, materials: Materi
             pose[16]! += person.gaze * (0.5 + 0.5 * Math.sin(time * 0.35 + look.chance * 9))
           } else stand(pose, look, person.arms, time, person.gaze, person.tilt)
           const away = Math.hypot(x - eye.x, z - eye.z)
-          troupe.add(look, pose, x, 0, z, person.yaw, Math.hypot(away, eye.y - 1.5))
-          if (away < 75) shadows.add(x, 0.012, z, 0)
+          const floor = x < -437 && onDyke(x, z) ? DYKE : 0 // up on the Malecón
+          troupe.add(look, pose, x, floor, z, person.yaw, Math.hypot(away, eye.y - 1.5))
+          if (away < 75) shadows.add(x, floor + 0.012, z, 0)
         }
       }
     }

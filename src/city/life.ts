@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import type { Pedestrians } from './crowds'
 import { jointKey, jointsOf, startsOf } from './joints'
+import { yardCars } from './landmarks/dials'
 import type { Materials } from './materials'
 import { Places, Sight } from './nearField'
 import { along, isRoad, type Path, type Spot, type Terrain } from './paths'
@@ -69,6 +70,7 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
       if (path.width < 6) lined.add(path)
     }
   }
+  for (const [x, z, yaw] of yardCars()) { parkedList.push(x, z, yaw, standing.length); standing.push(anyVehicle(random, false)) }
   const parkedPlaces = new Places(new Float32Array(parkedList), 4)
   for (let i = 0; i < parkedList.length; i += 4) {
     const yaw = parkedList[i + 2]!, half = halfLength(standing[parkedList[i + 3]!]!.model)

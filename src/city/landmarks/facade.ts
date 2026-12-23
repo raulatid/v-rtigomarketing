@@ -53,12 +53,15 @@ export function facade(m: Mason, a: Point, b: Point, skin: Skin, gap?: readonly 
     if (skin.base) m.box(from, to, 0, skin.base.h, 0, 0.09, skin.base.paint)
     m.cornice(from - (from === 0 ? skin.cornice.out : 0), to + (to === length ? skin.cornice.out : 0), top - skin.cornice.h * 0.2, skin.cornice.h, skin.cornice.out, skin.trim, 0, skin.cornice.dentils)
   }
+  const { least } = m
+  if (!least) m.least = 1
   if (skin.quoins) for (const [u, side] of [[0, 1], [length, -1]] as const) {
     for (let y = 0, i = 0; y < top - 0.5; y += 0.52, i += 1) {
       const w = i % 2 ? 0.52 : 0.82
       m.box(Math.min(u, u + side * w), Math.max(u, u + side * w), y, y + 0.49, 0, 0.06, skin.trim)
     }
   }
+  m.least = least
   return length
 }
 

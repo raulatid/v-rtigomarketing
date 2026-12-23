@@ -109,3 +109,10 @@ export function arc(centre: At, u: readonly [number, number], radius: number, fr
     return [centre[0] + u[0] * Math.cos(a) * radius, centre[1] + Math.sin(a) * radius, centre[2] + u[1] * Math.cos(a) * radius] as const
   })
 }
+/** A wire that sags between two points, with a lamp every so many metres. */
+export function strand(trace: Trace, a: At, b: At, every: number, size = 0.7, wire: Rgb = [1.35, 0.8, 0.3], lamp: Rgb = [1.15, 1.05, 0.88]): void {
+  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / every))
+  const at = (i: number): At => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 1.4 * Math.sin(Math.PI * t), a[2] + (b[2] - a[2]) * t] }
+  trace.path(Array.from({ length: n + 1 }, (_, i) => at(i)), [wire[0] * size * 0.36, wire[1] * size * 0.36, wire[2] * size * 0.36], size * 0.14)
+  for (let i = 0; i <= n; i += 1) trace.dot(at(i), lamp, size)
+}

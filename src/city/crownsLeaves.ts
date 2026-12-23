@@ -201,6 +201,8 @@ export function paintBoughs(side: number, cell: number): { boughs: THREE.DataArr
     if (at) flat.drawImage(canvas, at[0] * cell, at[1] * cell, cell, cell)
   })
   const boughs = new THREE.DataArrayTexture(pile, side, side, SHEETS), loose = flat.getImageData(0, 0, sheet.width, sheet.height).data
+  // The hearts of the crowns are papered with them, one next to another.
+  boughs.wrapS = boughs.wrapT = THREE.RepeatWrapping
   for (let row = 0; row < 2; row += 1) for (let column = 0; column < 4; column += 1) fill(loose, sheet.width, column * cell, row * cell, cell)
   const old = new THREE.DataTexture(loose, sheet.width, sheet.height)
   for (const texture of [boughs, old]) {

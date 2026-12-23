@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
-import { glorietaAt } from './grounds'
+import { squareAtChristmas } from './landmarks/santoDomingoNavidad'
+import { buildMarkets } from './markets'
 import type { Materials } from './materials'
 import { along, type Path, type Spot, type Terrain } from './paths'
 import { GREAT_TREE } from './season'
@@ -21,14 +22,6 @@ const GRAN_VIA = 'Gran Vía Escultor Francisco Salzillo', FAIR = 'Gran Vía Alfo
 const THEATRE = { x: -191.0, z: -289.0 }
 /** Where the arches would stand on what the square has of its own. */
 const APART = new Set(['Plaza del Cardenal Belluga', 'Plaza Circular'])
-
-/** A triangle of boards seen from both sides. */
-function gable(half: number, height: number): THREE.BufferGeometry {
-  const shape = new THREE.BufferGeometry(), points = [-half, 0, half, 0, 0, height], order = [0, 1, 2, 1, 0, 2]
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(order.flatMap((i) => [points[i * 2]!, points[i * 2 + 1]!, 0]), 3))
-  shape.setAttribute('normal', new THREE.Float32BufferAttribute(order.flatMap((_, i) => [0, 0, i < 3 ? 1 : -1]), 3))
-  return shape
-}
 
 type Place = readonly [x: number, z: number, turn: number]
 /** A frame to draw a street's ornament in: metres across it, up, and along it. */
@@ -86,11 +79,9 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     spill(light, [half[0], half[2]], 10, [0.34, 0.25, 0.13])
   })
 
-  market()
+  buildMarkets(group, trace, light, trees, terrain, materials)
   fair()
-  carousel(-90, -304.5)
-  // Strings of lamps from the church over the square.
-  for (const [ax, az, bx, bz] of [[-97, -316, -60, -297], [-96.5, -311.5, -66, -291], [-97, -319, -56, -309]] as const) strand([ax, 10.5, az], [bx, 9.5, bz], 1.4)
+  squareAtChristmas(trace, light, (x, z) => terrain.block(x, z))
   group.add(trace.build(traceMaterial(materials.bulb.uniforms)))
   return group
 
@@ -161,14 +152,6 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
       trace.dot(at(t, top(i) - drop), WHITE, 0.5)
     }
   }
-  /** A wire that sags between two points, with a lamp every so many metres. */
-  function strand(a: At, b: At, every: number, size = 0.7): void {
-    const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / every))
-    const at = (i: number): At => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 1.4 * Math.sin(Math.PI * t), a[2] + (b[2] - a[2]) * t] }
-    trace.path(Array.from({ length: n + 1 }, (_, i) => at(i)), dim(GOLD, size * 0.36), size * 0.14)
-    for (let i = 0; i <= n; i += 1) trace.dot(at(i), WHITE, size)
-  }
-
   /** A skirt of golden wires, white wings and a trumpet to the sky. */
   function angel(x: number, z: number, h: number, side: number): void {
     const p = (u: number, v: number, w = 0): At => [x + u * h, v * h, z - w * h], round = (r: number, v: number, n: number): At[] => Array.from({ length: n + 1 }, (_, i) => p(Math.cos((i / n) * Math.PI * 2) * r, v, Math.sin((i / n) * Math.PI * 2) * r))
@@ -195,33 +178,6 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     group.add(mesh)
   }
 
-  /** The Glorieta: wooden cabins along the hedge, a red carpet before them and strings of lamps over it. */
-  function market(): void {
-    const from = [-187, 138.2] as const, way = [0.9962, 0.0872] as const, turn = Math.PI - 0.0873, places: Place[] = []
-    const ground = (u: number, v: number): readonly [number, number] => [from[0] + way[0] * u - way[1] * v, from[1] + way[1] * u + way[0] * v]
-    for (let i = 0; i < 17; i += 1) {
-      const u = i * 4.3 + (i > 8 ? 3 : 0), [x, z] = ground(u, 0)
-      places.push([x, z, turn])
-      for (let a = -1.5; a <= 1.5; a += 0.5) for (let b = -1; b <= 1; b += 0.5) terrain.block(...ground(u + a, b))
-      const p = (a: number, y: number, b = -1.25): At => { const [gx, gz] = ground(u + a, b); return [gx, y, gz] }
-      trace.path([p(-1.75, 2.28), p(0, 3.32), p(1.75, 2.28)], dim(WHITE, 0.7), 0.14)
-      trace.line(p(-1.75, 2.28), p(-1.75, 2.28, 1.25), GOLD, 0.16)
-      trace.line(p(1.75, 2.28), p(1.75, 2.28, 1.25), GOLD, 0.16)
-      if (i % 2 === 0) spill(light, ground(u, -2.5), 9, [0.5, 0.32, 0.13])
-    }
-    // From lamp to lamp down the walk.
-    const post = (u: number, d: number): At => { const [x, z] = glorietaAt(u, d); return [x, 3.75, z] }
-    for (const [a, da, b, db] of [[-37, 7.3, -23, 7.3], [-23, 7.3, -9.6, 7.3], [12, 8.6, 24.5, 8.6], [24.5, 8.6, 37.6, 8.6], [-9.6, 7.3, -9.2, 2.6]] as const) strand(post(a, da), post(b, db), 0.9, 0.42)
-    const wood: Colour = [0.2, 0.115, 0.06]
-    put(weld([
-      part(box(3, 1, 2.1), wood, { at: [0, 0.5, 0] }), part(box(3, 2.2, 0.12), wood, { at: [0, 1.1, -1] }), part(box(0.12, 2.2, 2.1), wood, { at: [-1.45, 1.1, 0] }), part(box(0.12, 2.2, 2.1), wood, { at: [1.45, 1.1, 0] }), ...[-1, 1].map((z) => part(gable(1.5, 0.92), wood, { at: [0, 2.2, z] })),
-      part(box(2.7, 1.1, 0.1), { colour: [1, 0.66, 0.3], burn: 0.85 }, { at: [0, 1.6, -0.85] }), part(box(2.6, 0.35, 1.5), [0.5, 0.1, 0.07], { at: [0, 1.1, 0.2] }),
-      part(box(2.02, 0.1, 2.6), wood, { at: [-0.87, 2.76, 0], turn: [0, 0, 0.54] }), part(box(2.02, 0.1, 2.6), wood, { at: [0.87, 2.76, 0], turn: [0, 0, -0.54] }),
-    ]), places)
-    const [cx, cz] = ground(36, -3)
-    put(part(box(74, 0.04, 2), { colour: [0.42, 0.02, 0.025], burn: 0.35 }, { at: [0, 0.16, 0] }), [[cx, cz, -0.0873]])
-  }
-
   /** Alfonso X: two rows of white stalls with red skirts under the plane trees, lit from inside. */
   function fair(): void {
     const from = [-119.5, -380.4] as const, way = [-0.1631, -0.9866] as const, places: Place[] = []
@@ -243,28 +199,5 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
       part(box(2.8, 1.2, 0.05), { colour: [1, 0.76, 0.46], burn: 0.9 }, { at: [0, 1.6, -0.9] }), part(box(2.9, 0.06, 1.9), [0.3, 0.2, 0.12], { at: [0, 0.96, 0.1] }),
       part(rod(0.1, 2.12, 0.85, 4), cloth, { at: [0, 2.9, 0], turn: [0, Math.PI / 4, 0], scale: [1, 1, 0.74] }),
     ]), places)
-  }
-
-  /** Santo Domingo: striped, its canopy ribbed with lamps that run round. */
-  function carousel(x: number, z: number): void {
-    const R = 3.7, parts = [part(rod(R, R, 0.35, 16), [0.3, 0.05, 0.05], { at: [0, 0.18, 0] }), part(rod(0.7, 0.7, 3.2, 8), { colour: [0.9, 0.62, 0.3], burn: 0.5 }, { at: [0, 1.9, 0] })]
-    for (let i = 0; i < 16; i += 1) {
-      const wedge = new THREE.ConeGeometry(R + 0.25, 1.7, 1, 1, true, (i / 16) * Math.PI * 2, Math.PI / 8)
-      parts.push(part(wedge, { colour: i % 2 ? [0.62, 0.05, 0.05] : [0.75, 0.66, 0.5], burn: 0.4 }, { at: [0, 4.4, 0] }))
-    }
-    for (let i = 0; i < 10; i += 1) {
-      const a = (i / 10) * Math.PI * 2, r = i % 2 ? 2.9 : 2, c = Math.cos(a) * r, s = Math.sin(a) * r
-      parts.push(part(rod(0.04, 0.04, 3.2, 4), [0.7, 0.5, 0.2], { at: [c, 1.95, s] }), part(box(0.95, 0.42, 0.32), [0.62, 0.58, 0.52], { at: [c, 1.35, s], turn: [0, -a - Math.PI / 2, 0] }), part(box(0.26, 0.62, 0.22), [0.62, 0.58, 0.52], { at: [c - Math.sin(a) * 0.5, 1.68, s + Math.cos(a) * 0.5] }))
-    }
-    put(weld(parts), [[x, z, 0]])
-    const rim = Array.from({ length: 25 }, (_, i): At => [x + Math.cos((i / 24) * Math.PI * 2) * (R + 0.25), 3.55, z + Math.sin((i / 24) * Math.PI * 2) * (R + 0.25)])
-    trace.path(rim, GOLD, 0.3)
-    rim.slice(1).forEach((p, i) => {
-      trace.dot([p[0], 3.3, p[2]], WHITE, 0.6, { to: RED, pace: 2.6, phase: i * 0.785, edge: 0.2 })
-      if (i % 3 === 0) trace.line(p, [x, 5.25, z], dim(GOLD, 0.8), 0.2)
-    })
-    trace.dot([x, 5.5, z], WHITE, 1.8)
-    for (let i = 0; i < 16; i += 1) for (let d = 1; d <= R; d += 1) terrain.block(x + Math.cos(i * 0.4) * d, z + Math.sin(i * 0.4) * d)
-    spill(light, [x, z], 13, [0.7, 0.46, 0.2])
   }
 }

@@ -94,13 +94,13 @@ function bead(m: Mason, [x, y, z]: Spot, r: number, p: Paint): void {
 
 /** Its axis, north end first, and half its width. */
 interface Span { from: Point; to: Point; half: number }
-const CABALLERO: Span = { from: [-62.87, 204.86], to: [-74.1, 247.29], half: 6.45 }
-const NUEVO: Span = { from: [165.7, 315], to: [148, 366.4], half: 5.4 }
-const HOSPITAL_WEST: Span = { from: [590.9, 287.3], to: [602.5, 340], half: 6.2 }
-const HOSPITAL_OLD: Span = { from: [609.21, 289.07], to: [618.16, 329.69], half: 5.7 }
-const HOSPITAL_EAST: Span = { from: [625.2, 279.7], to: [637.2, 332.3], half: 6.2 }
-const VISTABELLA: Span = { from: [929.6, 209.5], to: [942, 264.8], half: 5.2 }
-const FICA: Span = { from: [1257.67, 159.11], to: [1263.68, 198.86], half: 12.1 }
+const CABALLERO: Span = { from: [-60.82, 197.13], to: [-74.87, 250.19], half: 6.45 }
+const NUEVO: Span = { from: [165.7, 315.0], to: [147.74, 367.16], half: 5.4 }
+const HOSPITAL_WEST: Span = { from: [590.47, 285.35], to: [602.5, 340.0], half: 6.2 }
+const HOSPITAL_OLD: Span = { from: [607.53, 281.45], to: [619.32, 334.96], half: 5.7 }
+const HOSPITAL_EAST: Span = { from: [624.69, 277.46], to: [637.2, 332.3], half: 6.2 }
+const VISTABELLA: Span = { from: [929.6, 209.5], to: [942.22, 265.78], half: 5.2 }
+const FICA: Span = { from: [1256.49, 151.3], to: [1264.47, 204.1], half: 12.1 }
 const MOTORWAY: Span = { from: [-764.6, 575.6], to: [-750.6, 606], half: 13 }
 const BARRIOMAR: Span = { from: [-736.4, 562.7], to: [-724.8, 592.8], half: 2.2 }
 const SPANS = [CABALLERO, NUEVO, HOSPITAL_WEST, HOSPITAL_OLD, HOSPITAL_EAST, VISTABELLA, FICA, MOTORWAY, BARRIOMAR]
@@ -592,13 +592,13 @@ const bend = (x: number, knots: readonly Point[]): number => {
   const [a, b] = [knots[i - 1]!, knots[i]!]
   return mix(a[1], b[1], (x - a[0]) / (b[0] - a[0]))
 }
-/** How wide the lower walk is: none where the wall drops straight into the water. */
+/** How wide the lower walk is: none where the wall drops straight into the water. With the bank below it, half as wide again, it ends at the water's edge of the map (`BANK` in build_city.py). */
 const WALK = {
-  north: [[-600, 0], [-560, 2], [-440, 2], [-421, 0], [-379, 0], [-362, 2.9], [1335, 2.9], [1370, 0]] as readonly Point[],
-  south: [[-92, 0], [-60, 2.9], [1335, 2.9], [1370, 0]] as readonly Point[],
+  north: [[-600, 0], [-560, 2], [-440, 2], [-421, 0], [-372, 0], [-345, 2.8], [-262, 2.8], [-250, 4.5], [1335, 4.5], [1370, 0]] as readonly Point[],
+  south: [[-88, 0], [-60, 3.2], [1335, 3.2], [1370, 0]] as readonly Point[],
 }
 /** Heads of the flights that go down to the lower walk. */
-const STAIRS: readonly Point[] = [[-320, 174], [-160, 180.5], [-13, 226], [96, 288], [366.5, 347], [520, 311], [874.5, 230], [1201, 167.8]]
+const STAIRS: readonly Point[] = [[-320.7, 169.3], [-158.2, 173.2], [-9.9, 220.5], [99.4, 281.9], [364.8, 339.5], [518.3, 303.8], [873.6, 225.9], [1200.1, 160.5]]
 
 export function shores(ring: readonly Point[], isDeck: (x: number, z: number) => boolean): Shore[] {
   // Round the water with it on the right hand of `Mason`: out of the wall is into the river.

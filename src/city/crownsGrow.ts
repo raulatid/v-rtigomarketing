@@ -17,9 +17,11 @@ const LEAF = 0, WOOD = 1, HEART = 2, FRUIT = 3, BULB = 4, SOIL = 5
 const UP = new THREE.Vector3(0, 1, 0)
 
 export interface Grown {
-  /** The whole of it, what is left from farther away, and the bulbs it wears at Christmas. */
+  /** The whole of it, what is left from farther away, and the bulbs it wears at Christmas. In the first two, what has no holes comes first. */
   near: THREE.BufferGeometry
   mid: THREE.BufferGeometry
+  /** Corners of the index of each that are bark, hearts and earth. */
+  solid: readonly [near: number, mid: number]
   bulbs: THREE.BufferGeometry | null
   /** Metres as modelled: the instance brings its own. */
   radius: number
@@ -30,6 +32,8 @@ export interface Grown {
   crowned: boolean
   /** Metres across a card of its leaves, for each metre of its radius. */
   card: number
+  /** What nobody sees through, however one looks at it: half as wide as it is, its middle and half its height. Nothing, if there are always gaps. */
+  core: readonly [number, number, number]
 }
 
 class Plant {
@@ -106,7 +110,8 @@ class Plant {
   card(at: V3, out: V3, w: number, h: number, sheet: number, open: number, lean: number, upright = false, half = false, rank = this.random()): void {
     const n = new THREE.Vector3(...out).normalize(), q = new THREE.Quaternion()
     const jitter = (): number => (this.random() - 0.5) * 2 * lean
-    n.set(n.x + jitter(), upright ? 0 : n.y + jitter(), n.z + jitter()).normalize()
+    // More on end than the crown is there: laid flat on its top they would be lines for whoever walks under it.
+    n.set(n.x + jitter(), upright ? 0 : n.y * 0.6 + jitter(), n.z + jitter()).normalize()
     q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n)
     if (upright) q.setFromAxisAngle(UP, Math.atan2(n.x, n.z))
     else q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), this.random() * 6.283))
@@ -129,7 +134,7 @@ class Plant {
   pit(half: number): void {
     const quad = (x0: number, z0: number, x1: number, z1: number, y: number, tone: number): void => {
       const [a, b, c, d] = ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([x, z]) => this.point([x, y, z], [0, 1, 0], tone, 0, SOIL, 0.8, 0)) as [number, number, number, number]
-      this.face(4, 1, a, c, b, a, d, c)
+      this.face(1.5, 1, a, c, b, a, d, c)
     }
     const k = 0.05
     quad(-half, -half, half, half, 0.012, 0)
@@ -148,7 +153,7 @@ class Plant {
   }
 
   /** `crown`: its height starts where the trunk ends, which the shader knows by a sway over two. */
-  raise(crown?: Plant): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry } {
+  raise(crown?: Plant): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry; solid: readonly [number, number] } {
     const shift = this.position.length / 3, parts: readonly Plant[] = crown ? [this, crown] : [this]
     const near = new THREE.BufferGeometry(), mid = new THREE.BufferGeometry()
     for (const [name, size, of] of [['position', 3, (p: Plant) => p.position], ['normal', 3, (p: Plant) => p.normal], ['aCell', 2, (p: Plant) => p.cell], ['aPart', 4, (p: Plant) => p.part], ['aCard', 4, (p: Plant) => p.spread]] as const) {
@@ -159,9 +164,10 @@ class Plant {
     }
     const all = parts.flatMap((p, i) => p.faces.map((face) => ({ ...face, corners: i ? face.corners.map((c) => c + shift) : face.corners })))
     all.sort((a, b) => a.order - b.order || a.rank - b.rank)
+    const some = all.filter(({ order, rank }) => rank < (order === 1 ? 1 : KEPT)), count = (faces: typeof all): number => faces.reduce((n, { order, corners }) => n + (order < 2 ? corners.length : 0), 0)
     near.setIndex(all.flatMap((face) => face.corners))
-    mid.setIndex(all.filter(({ order, rank }) => rank < (order === 1 ? 1 : KEPT)).flatMap((face) => face.corners))
-    return { near, mid }
+    mid.setIndex(some.flatMap((face) => face.corners))
+    return { near, mid, solid: [count(all), count(some)] }
   }
   /** How far its leaves reach, for the picture of it. */
   measure(): readonly [number, number, number] {
@@ -231,9 +237,9 @@ function round(plant: Plant, { wide, tall, middle, fork, girth, heads, big, card
     const out = onBall(i, bulbs)
     lights.sprite([out[0] * wide * 1.03, middle + Math.max(-0.88, out[1]) * tall * 1.03, out[2] * wide * 1.03], out, BULB, 0.03)
   }
-  return done(plant, card, lights)
+  return done(plant, card, lights, [wide * 0.78, middle, tall * 0.76])
 }
-const done = (plant: Plant, card: number, lights: Plant | null = null): Grown => ({ ...plant.raise(), bulbs: lights?.raise().near ?? null, radius: plant.radius, height: plant.height, box: plant.measure(), crowned: false, card: card / plant.radius })
+const done = (plant: Plant, card: number, lights: Plant | null = null, core: Grown['core'] = [0, 0, 0]): Grown => ({ ...plant.raise(), bulbs: lights?.raise().near ?? null, radius: plant.radius, height: plant.height, box: plant.measure(), crowned: false, card: card / plant.radius, core })
 
 interface Fork { at: V3; dir: THREE.Vector3; depth: number }
 /** A limb that forks to the twig. Answers with where every fork and every tip is. */
@@ -334,7 +340,7 @@ function fig(): Grown {
   for (let i = 0; i < heads; i += 1) {
     const raw = onBall(i, heads), y = Math.max(-0.42, raw[1]), spread = (raw[1] < -0.42 ? 0.9 : 1) * (0.9 + 0.2 * random()), big = 2.75 * (0.72 + 0.6 * random())
     const at: V3 = [raw[0] * 7.4 * spread, 9.7 + y * 4.2 * (0.9 + 0.25 * random()), raw[2] * 7.4 * spread]
-    head(plant, { at, size: [big, big * 0.8, big], out: [raw[0], y, raw[2]], cards: 30, card, sheets, heart: 0.6 })
+    head(plant, { at, size: [big, big * 0.8, big], out: [raw[0], y, raw[2]], cards: 38, card, sheets, heart: 0.56 })
     for (let k = 0; k < 30; k += 1) {
       const a = random() * 6.283, up = random() * 1.6 - 0.6, r = Math.sqrt(Math.max(0, 1 - up * up))
       const spot: V3 = [at[0] + Math.cos(a) * r * big * 1.2, at[1] + up * big * 1.05, at[2] + Math.sin(a) * r * big * 1.2]
@@ -343,7 +349,7 @@ function fig(): Grown {
     }
   }
   lights.wind(0.9, 4.6, (y) => 1.5 - Math.abs(y - 2.4) * 0.12, 170, 10, 0.034)
-  return done(plant, card, lights)
+  return done(plant, card, lights, [7.4, 10, 4.3])
 }
 
 /** Tight as a brush: a spindle of upright sprays. */
@@ -356,7 +362,7 @@ function cypress(): Grown {
     const t = (i + 0.5) / 116, a = i * 2.39996, r = girth(t) * (0.70 + 0.16 * random()), w = card * (0.7 + 0.5 * random())
     plant.card([Math.cos(a) * r, 0.5 + t * 8.9, Math.sin(a) * r], [Math.cos(a), 0.22, Math.sin(a)], w, w * 2, SHEET.cypress, 0.45 + 0.55 * random(), 0.6, true)
   }
-  return done(plant, card)
+  return done(plant, card, null, [0.5, 4.9, 3.7])
 }
 
 /** The date palm of the huerta: a trunk of cut leaf stalks, a ball of arching fronds, amber dates. */
@@ -398,7 +404,7 @@ function palm(): Grown {
     crown.stem([[top + c * 0.15, 0, s * 0.15], [top + c * 0.6, 0.12, s * 0.6], [top + c * 0.85, -0.25, s * 0.85]], [0.03, 0.028, 0.02], 3, 0.8, 0, true)
     for (const turn of [0, 1.57]) crown.card([top + c * 0.9, -0.72, s * 0.9], [Math.cos(a + turn), 0, Math.sin(a + turn)], 0.55, 1.05, SHEET.dates, 0.8, 0, true, true, rank)
   }
-  return { ...trunk.raise(crown), bulbs: lights.raise().near, radius: wide, height: 10, box: crown.measure(), crowned: true, card: 1 / wide }
+  return { ...trunk.raise(crown), bulbs: lights.raise().near, radius: wide, height: 10, box: crown.measure(), crowned: true, card: 1 / wide, core: [0, 0, 0] }
 }
 
 /** The trunk under the picture of a palm's crown. */

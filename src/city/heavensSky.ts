@@ -98,8 +98,9 @@ function starField(): THREE.BufferGeometry {
 export const ADDED = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false } as const
 
 export function hangSky({ shared, materials, still, tall }: ExtraHost) {
-  // Where the full moon of late December does come up. An upright picture has more sky, and has it higher.
-  const moon = towards(54, tall ? 6.2 : 3.45), right = new THREE.Vector3().crossVectors(moon, new THREE.Vector3(0, 1, 0)).normalize(), north = new THREE.Vector3().crossVectors(right, moon)
+  // Where the full moon of late December is a while after coming up, and where no word of the town crosses it in the whole flight.
+  // An upright picture has more sky, and has it higher.
+  const moon = towards(62, tall ? 6.2 : 3.45), right = new THREE.Vector3().crossVectors(moon, new THREE.Vector3(0, 1, 0)).normalize(), north = new THREE.Vector3().crossVectors(right, moon)
   // Coming up it still lies on its side.
   const lean = 46 * RAD, east = right.clone().multiplyScalar(Math.cos(lean)).addScaledVector(north, Math.sin(lean))
   north.multiplyScalar(Math.cos(lean)).addScaledVector(right, -Math.sin(lean))

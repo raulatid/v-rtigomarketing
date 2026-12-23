@@ -21,11 +21,20 @@ export interface CityIndex {
   courts: Record<string, [number, number][][]>
   /** The basin of every fountain. */
   fountains: [number, number][][]
+  pitches: Pitch[]
+  /** The edge of every swimming pool. */
+  pools: [number, number][][]
   /** name, festive, width, class, x z x z…, one way (1 along the line, -1 against it), lanes if known */
   streets: [number, 0 | 1, number, number, number[], -1 | 0 | 1, number][]
   /** Street furniture by kind, x z x z… */
   things: Record<string, number[]>
 }
+
+/**
+ * Sport (0 football, 1 tennis, 2 padel, 3 basketball, 4 sand, 5 skating; ten more on turf; twenty more for each step of its paint: grey, red, green,
+ * blue, bare earth), middle, unit vector along it, half length, half width.
+ */
+export type Pitch = [number, number, number, number, number, number, number]
 
 /** The river lies this far below its streets, in metres. */
 export const WATER_LEVEL = -5
@@ -41,7 +50,7 @@ export const heightOf = (floors: number): number =>
 export const PARAPET = 0.95
 
 /** The size of `murcia.bin.gz`, for the bar that counts it in. Whoever repacks the city writes it here. */
-export const BIN_BYTES = 4_104_354
+export const BIN_BYTES = 4_139_469
 export const WALL_BYTES = 17
 /** Bytes per facade record. */
 export const FACADE_BYTES = 48

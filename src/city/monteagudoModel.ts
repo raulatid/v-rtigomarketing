@@ -153,7 +153,8 @@ export class Model {
     }
     for (let j = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1) {
       const a = first + j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1
-      this.index.push(a, b, d, a, d, c)
+      if (flip) this.index.push(a, d, b, a, c, d)
+      else this.index.push(a, b, d, a, d, c)
     }
   }
 
@@ -171,7 +172,7 @@ export class Model {
   gem([x, y, z]: Vec, wide: number, high: number, kind: number, power = 0): void {
     const own: Vec | undefined = power ? [SODIUM[0] * power, SODIUM[1] * power, SODIUM[2] * power] : undefined, first = this.count
     for (const [nx, ny, nz] of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]] as const) this.vertex([x + nx * wide, y + ny * (power || ny > 0 ? high : high * 0.3), z + nz * wide], nx, ny, nz, kind, 1, power ? wide : 1, own)
-    for (let k = 1; k <= 4; k += 1) this.index.push(first, first + k, first + (k % 4) + 1, first + 5, first + (k % 4) + 1, first + k)
+    for (let k = 1; k <= 4; k += 1) this.index.push(first, first + (k % 4) + 1, first + k, first + 5, first + k, first + (k % 4) + 1)
   }
 
   /** Upright, on a rectangle turned `turn`, narrower at the top by `batter` and as worn as `ragged` metres there. */

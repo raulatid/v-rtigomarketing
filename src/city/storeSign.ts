@@ -1,9 +1,9 @@
 /**
- * The two green signs of the department store, in longhand: light boxes bent by hand, with their body, standing off the
- * wall. The strokes are drawn here, one by one. The owner asked for the name; a line in `store.ts` takes both signs away.
+ * The three green signs of the department store, in longhand: light boxes bent by hand, with their body, standing off the
+ * wall. The strokes are drawn here, one by one. The owner asked for the name; a line in `store.ts` takes them all away.
  */
 import * as THREE from 'three'
-import { DECK, EDGE, LONG } from './landmarks/storePlan'
+import { DECK, EDGE, LONG, SOUTH } from './landmarks/storePlan'
 import { part, tube, weld } from './shape'
 import { front } from './storeParts'
 
@@ -20,7 +20,7 @@ const STROKES: readonly string[] = [
 ]
 const WIDE = 14.1
 
-/** Over the canopy, before the corner; and high on the long wall. */
+/** Over the canopy, before the corner; and high on both of its long walls. */
 export function storeSign(material: THREE.Material): THREE.InstancedMesh {
   const written = weld(STROKES.map((stroke) => {
     const n = stroke.split(' ').map(Number), points: [number, number, number][] = []
@@ -31,8 +31,8 @@ export function storeSign(material: THREE.Material): THREE.InstancedMesh {
   // The front is lit; the sides are the tin it is folded from, green in its own light.
   const normal = written.getAttribute('normal'), colour = written.getAttribute('aColor')
   for (let i = 0; i < normal.count; i += 1) { const lit = Math.max(0, Math.min(1, normal.getZ(i) * 1.6 + 0.35)); colour.setXYZW(i, 0.002 + 0.006 * lit, 0.05 + 0.24 * lit, 0.008 + 0.026 * lit, 0.35 + 0.42 * lit) }
-  const mesh = new THREE.InstancedMesh(written, material, 2), up = new THREE.Vector3(0, 1, 0)
-  const places = [[EDGE.south, EDGE.east, 7.5, DECK + 0.62, 0.1, 9.8], [LONG[0], LONG[1], 16, 14.8, 0.62, 12.6]] as const
+  const mesh = new THREE.InstancedMesh(written, material, 3), up = new THREE.Vector3(0, 1, 0)
+  const places = [[EDGE.south, EDGE.east, 7.5, DECK + 0.62, 0.1, 9.8], [LONG[0], LONG[1], 16, 14.8, 0.62, 12.6], [SOUTH[0], SOUTH[1], 108, 14.8, 0.62, 12.6]] as const
   places.forEach(([[ax, az], [bx, bz], u, y, d, long], i) => {
     const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, size = long / WIDE
     mesh.setMatrixAt(i, new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, uz), up, new THREE.Vector3(-uz, 0, ux)).scale(new THREE.Vector3(size, size, size)).setPosition(ax + ux * u - uz * d, y, az + uz * u + ux * d))

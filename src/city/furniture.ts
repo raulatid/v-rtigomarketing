@@ -54,7 +54,7 @@ const PITCHED: readonly (readonly [number, number, number, number, number, numbe
   // San Juan
   [197.6, 158.2, -0.61, 2, 2, CANVAS + 4, 1], [199.4, 150.2, -0.61, 3, 2, CANVAS + 1, 0], [212, 143.4, 0.63, 2, 1, CANVAS, 1],
   // Santo Domingo
-  [-64, -296.4, 0.39, 3, 1, CANVAS + 3, 1],
+  [-64.6, -295.4, 0.39, 3, 1, CANVAS + 3, 1], [-50.8, -300.4, 0.35, 2, 1, CANVAS + 1, 1], [-78.3, -341.6, 0.04, 2, 1, CANVAS + 1, 0], [-91.6, -347.2, 0.28, 1, 2, CANVAS + 1, 0],
 ]
 /** The Christmas tree of Belluga, the fountain of the flower stalls and the column of Santa Catalina, unknown to the mask. */
 const TAKEN: readonly (readonly [number, number, number])[] = [[-112, 50, 5.4], [-405.5, -27.6, 4.6], [-371.5, -64, 4.5]]
@@ -83,6 +83,13 @@ export async function buildFurniture(data: CityData, materials: Materials, small
   const enamel = variant({ SNOWY: '0.3', GLOSS: '0.7' })
   const glass = variant({ SNOWY: '0.0', GLOSS: '1.0' }, {
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: 0.34,
+  })
+
+  /** What stands on two wheels hardly touches the ground: without the dark under it, it floats. */
+  const under = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vAt; void main() { float r = dot(vAt, vAt); gl_FragColor = vec4(vec3(0.004, 0.005, 0.008), 0.72 * (1.0 - smoothstep(0.0, 1.0, r))); }',
   })
 
   const reach = small ? 0.65 : 1
@@ -119,6 +126,7 @@ export async function buildFurniture(data: CityData, materials: Materials, small
   await breathe()
   kind(cycleRack(), enamel, 40, 70, true).fill(set.bikes)
   kind(motorcycle(), enamel, 170, 75, true).fill(set.moto)
+  kind(new THREE.PlaneGeometry(1.15, 2.5).rotateX(-Math.PI / 2).translate(0.06, 0.012, 0), under, 170, 60).fill(set.moto)
   kind(container(), prop, 30, 90, true).fill(set.container)
   await breathe()
   kind(newsStand(), dry, 6, 110).fill(set.kiosk)

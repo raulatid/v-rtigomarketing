@@ -268,9 +268,9 @@
   color: inherit;
   opacity: 0.85;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -292,9 +292,10 @@
   padding-inline: 24px;
 }
 
-/* Clear of a landscape notch. Not the article: it is centred at its reading
-   measure and already well inside the insets. */
+/* Clear of a landscape notch: the article too, whose reading measure is as wide
+   as a phone on its side. */
 .blog-page,
+.blog-article,
 .blog-related,
 .blog-footer {
   padding-left: max(24px, env(safe-area-inset-left));
@@ -378,9 +379,9 @@
   display: inline-block;
   padding-left: 0.75rem;
   border-left: 2px solid #1c67ff;
-  font-size: 0.7rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   /* 0.6 here and in the blog's other small grey text: 5.14:1 on the paper,
      where 0.55 gave 4.32 (accessibility audit 2026-11-18, B7). */
@@ -420,6 +421,8 @@
 
 .blog-search__input {
   flex: 1;
+  /* An input asks for twenty letters of its own accord, more than a narrow phone has. */
+  min-width: 0;
   border: 0;
   background: none;
   color: #0b0b0d;
@@ -431,32 +434,33 @@
 .blog-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 24px;
 }
 
 .blog-pill {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid rgba(11, 11, 13, 0.18);
-  border-radius: 999px;
+  padding: 0;
+  border: 0;
   background: none;
-  color: rgba(11, 11, 13, 0.85);
+  color: rgba(11, 11, 13, 0.62);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 1rem;
   font-weight: 500;
+  text-underline-offset: 7px;
+  text-decoration-thickness: 2px;
   cursor: pointer;
 }
 
 .blog-pill:hover {
-  border-color: rgba(11, 11, 13, 0.4);
+  color: #0b0b0d;
 }
 
+/* Marked as the header marks where you are. */
 .blog-pill[aria-pressed='true'] {
-  background: #0b0b0d;
-  border-color: #0b0b0d;
-  color: #fbfbfa;
+  color: #0b0b0d;
+  text-decoration-line: underline;
 }
 
 /* --------------------------------------------------------------- figures */
@@ -481,7 +485,7 @@
 }
 
 .blog-figure__caption {
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: rgba(11, 11, 13, 0.6);
 }
@@ -541,9 +545,9 @@
 }
 
 .blog-card__eyebrow {
-  font-size: 0.68rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(11, 11, 13, 0.6);
 }
@@ -580,7 +584,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
   color: rgba(11, 11, 13, 0.6);
 }
 
@@ -609,17 +614,22 @@
 
 .blog-latest__label {
   margin: 0;
-  font-size: 0.7rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(11, 11, 13, 0.6);
 }
 
 .blog-latest__count,
 .blog-empty {
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   color: rgba(11, 11, 13, 0.6);
+}
+
+.blog-latest__label,
+.blog-latest__count {
+  white-space: nowrap;
 }
 
 .blog-empty {
@@ -628,7 +638,7 @@
 
 .blog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 40px 32px;
   margin: 28px 0 0;
   padding: 0;
@@ -645,9 +655,9 @@
   background: none;
   color: rgba(11, 11, 13, 0.85);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -701,18 +711,12 @@
 .blog-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px 16px;
 }
 
 .blog-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid rgba(11, 11, 13, 0.14);
-  border-radius: 999px;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
+  font-size: 0.875rem;
+  letter-spacing: 0.01em;
   color: rgba(11, 11, 13, 0.7);
 }
 
@@ -853,7 +857,7 @@
 }
 
 .blog-media__host {
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   color: rgba(11, 11, 13, 0.6);
 }
 
@@ -905,9 +909,9 @@
 }
 
 .blog-prevnext__label {
-  font-size: 0.68rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(11, 11, 13, 0.6);
 }
@@ -925,7 +929,7 @@
   margin-top: 88px;
   padding-block: 24px calc(40px + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(11, 11, 13, 0.12);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: rgba(11, 11, 13, 0.6);
 }
 
@@ -989,9 +993,12 @@
      to this number: change one and the figure over- or under-shoots the
      viewport and starts scrolling sideways. */
   .blog-page,
+  .blog-article,
   .blog-related,
   .blog-footer {
-    padding-inline: 20px;
+    --left: max(20px, env(safe-area-inset-left));
+    --right: max(20px, env(safe-area-inset-right));
+    padding-inline: var(--left) var(--right);
   }
 
   .blog-page {
@@ -1000,7 +1007,6 @@
 
   .blog-article {
     padding-top: 32px;
-    padding-inline: 20px;
     gap: 22px;
   }
 
@@ -1017,7 +1023,7 @@
 
   .blog-footer {
     margin-top: 56px;
-    padding-block: 20px 40px;
+    padding-block: 20px calc(40px + env(safe-area-inset-bottom));
   }
 
   .blog-hero__row {
@@ -1110,12 +1116,12 @@
      `.blog-media` is also a <figure>, and deliberately does not match: a link
      card is chrome, and chrome stays inside the column.
 
-     The -20px is exactly `.blog-article`'s padding. `overflow-y: auto` on
+     The negative margin is exactly `.blog-article`'s padding. `overflow-y: auto` on
      `.blog-root` computes `overflow-x` to `auto` as well, so an extra pixel
      here is not clipped — it is a sideways scrollbar on the whole blog. */
   .blog-article > .blog-figure,
   .blog-body > .blog-figure {
-    margin: 4px -20px 0;
+    margin: 4px calc(-1 * var(--right)) 0 calc(-1 * var(--left));
     gap: 8px;
   }
 
@@ -1126,8 +1132,7 @@
 
   .blog-article > .blog-figure .blog-figure__caption,
   .blog-body > .blog-figure .blog-figure__caption {
-    padding-inline: 20px;
-    font-size: 0.75rem;
+    padding-inline: var(--left) var(--right);
   }
 
   .blog-prevnext {
@@ -1138,10 +1143,6 @@
 
   .blog-prevnext__card {
     padding: 18px 20px;
-  }
-
-  .blog-prevnext__label {
-    font-size: 0.66rem;
   }
 
   .blog-prevnext__title {
@@ -1182,24 +1183,13 @@
     font-size: 0.95rem;
   }
 
-  .blog-related .blog-card__eyebrow {
-    font-size: 0.64rem;
-  }
-
-  .blog-related .blog-meta {
-    font-size: 0.72rem;
-  }
-
-  /* A pill, because at this width it is the only thing on its row and a run of
-     uppercase text with no box around it does not read as something to press.
-     It stays in the section head rather than moving below the list as the
-     artboard draws, so that its visual order still matches its DOM order. */
+  /* Underlined, because at this width it is alone on its row and a run of capitals
+     by itself does not read as something to press. */
   .blog-related__all {
-    padding: 0 1.5rem;
-    border: 1px solid rgba(11, 11, 13, 0.24);
-    border-radius: 999px;
-    background: rgba(11, 11, 13, 0.04);
-    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.35em;
   }
 }
 
@@ -1217,4 +1207,27 @@
 .blog-surface .site-menu-viewport { background: #fbfbfa; }
 @media (max-width: 767px) {
   .blog-surface[data-menu-open] .blog-root { pointer-events: none; }
+}
+
+/* The sweet of the cookies stays in the corner, and nothing scrolls out from
+   under it at the end of the page. */
+@media (max-width: 1240px) {
+  .blog-footer {
+    padding-left: calc(64px + env(safe-area-inset-left));
+  }
+}
+
+@media (max-width: 340px) {
+  .blog-meta {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+
+  .blog-meta__dot {
+    display: none;
+  }
+
+  .blog-latest__label {
+    letter-spacing: 0.04em;
+  }
 }

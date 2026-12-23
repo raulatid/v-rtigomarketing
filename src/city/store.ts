@@ -1,12 +1,12 @@
 /**
  * What the department store of the Avenida de la Libertad wears at Christmas:
- * the curtain of white lamps over its corner and half its long front, and next
- * to it the cuckoo clock with its automata. All year round, its signs and its ground floor: the bare
+ * the curtain of white lamps over its corner and both of its long walls, and before
+ * one of them the cuckoo clock with its automata. All year round, its signs and its ground floor: the bare
  * building is in `landmarks/modern.ts`.
  */
 import * as THREE from 'three'
 import type { Extra, ExtraHost } from './extra'
-import { CURTAIN, DECK, LONG } from './landmarks/storePlan'
+import { DECK, LONG, SOUTH } from './landmarks/storePlan'
 import { spill } from './spill'
 import { storeCurtain } from './storeCurtain'
 import { DIAL, FLOOR, RIDGE, SLOPE } from './storeParts'
@@ -23,9 +23,12 @@ export function buildStore({ data, festive, materials, shared, still }: ExtraHos
   if (!festive) return { object, update }
   const stage = storeStage(shared, clock, data), { far } = stage.geometry.userData as { far: number }
   object.add(storeCurtain(shared, clock), stage, garlands(materials.bulb))
-  // The curtain whitens the avenue before it, and the stage tints it.
-  const wall = frame(LONG[0], LONG[1])
-  for (let u = -4; u < CURTAIN; u += 8.5) spill(data.light, wall(u, 7), 25, [0.44, 0.49, 0.53])
+  // The curtain whitens the avenue and the Gran Vía before it, and the stage tints it.
+  const wall = frame(LONG[0], LONG[1]), other = frame(SOUTH[0], SOUTH[1])
+  for (const [side, from, to] of [[wall, -4, 90], [other, 4, 128]] as const) for (let u = from; u < to; u += 8.5) {
+    spill(data.light, side(u, 6), 17, [0.80, 0.90, 0.95])
+    spill(data.light, side(u, 15), 38, [0.30, 0.34, 0.37])
+  }
   for (let u = STAGE - 11; u <= STAGE + 11; u += 7.3) spill(data.light, wall(u, 5), 15, [0.62, 0.42, 0.24])
   for (const child of object.children) child.matrixAutoUpdate = false
   // From afar one tells the house, not who lives in it.

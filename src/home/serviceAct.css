@@ -1,7 +1,10 @@
 /* The words of an act on the stage of the Romea (ServiceAct.tsx). The picture under them is drawn from a seat that keeps
    its proportions whatever the window, so everything here is measured in hundredths of its height, from its middle. */
+/* The height that is seen: on a phone, what the bars of the browser leave, as the canvas takes it. */
+.home-act, .home-visit { --h: 1vh; }
+@supports (height: 1dvh) { .home-act, .home-visit { --h: 1dvh; } }
 .home-act {
-  --u: min(1vh, 0.625vw);
+  --u: min(var(--h), 0.625vw);
   position: fixed;
   inset: 0;
   z-index: 31;
@@ -69,7 +72,7 @@
   background: none;
   color: rgba(255, 255, 255, 0.62);
   font-family: var(--font-display);
-  font-size: max(13px, calc(1.55 * var(--u)));
+  font-size: max(14px, calc(1.55 * var(--u)));
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -85,7 +88,7 @@
 /* Upright, the seat keeps the width of the stage, or its height where the window is no telephone: the measure is a
    hundredth of that width. What is said goes over the stage, who it worked for under it, and nothing on what is seen. */
 @media (max-aspect-ratio: 11/10) {
-  .home-act, .home-visit[data-show='services'] { --u: min(1vw, 0.5vh); }
+  .home-act, .home-visit[data-show='services'] { --u: min(1vw, calc(0.5 * var(--h))); }
   .home-act { text-align: center; }
   .home-act__say { display: contents; }
   .home-act__say > * { position: absolute; }
@@ -94,33 +97,58 @@
   .home-act__words { bottom: calc(50% + 57.8 * var(--u)); width: min(91vw, calc(130 * var(--u))); }
   .home-act h2 { font-size: calc(7.8 * var(--u)); line-height: 1; }
   .home-act[data-set='page'] h2 { font-size: calc(7.4 * var(--u)); }
-  .home-act__words p { max-width: none; margin-top: 1.1vh; font-size: calc(3.6 * var(--u)); line-height: 1.32; text-wrap: balance; }
-  .home-act__proof { left: calc(50% + 27.5 * var(--u)); top: calc(50% - 19 * var(--u)); width: calc(21 * var(--u)); font-size: calc(3.4 * var(--u)); text-align: left; }
-  .home-act[data-set='page'] .home-act__proof { left: 50%; top: calc(50% - 40 * var(--u)); width: calc(52 * var(--u)); font-size: calc(3.7 * var(--u)); }
-  .home-act > .home-act__label { top: calc(50% + 48.4 * var(--u)); bottom: auto; translate: -50% -50%; font-size: calc(4.3 * var(--u)); white-space: nowrap; }
+  .home-act__words p { max-width: none; margin-top: calc(1.1 * var(--h)); font-size: max(14px, calc(3.6 * var(--u))); line-height: 1.32; text-wrap: balance; }
+  .home-act__proof { left: calc(50% + 27.5 * var(--u)); top: calc(50% - 19 * var(--u)); width: calc(21 * var(--u)); font-size: max(14px, calc(3.4 * var(--u))); text-align: left; }
+  .home-act[data-set='page'] .home-act__proof { left: 50%; top: calc(50% - 40 * var(--u)); width: calc(52 * var(--u)); font-size: max(14px, calc(3.7 * var(--u))); }
+  .home-act > .home-act__label { top: calc(50% + 48.4 * var(--u)); bottom: auto; translate: -50% -50%; font-size: max(14px, calc(4.3 * var(--u))); white-space: nowrap; }
   .home-act__win { top: calc(50% + 55.5 * var(--u)); bottom: auto; width: calc(91 * var(--u)); }
   .home-act__client { justify-content: center; gap: calc(4 * var(--u)); text-align: left; }
   .home-act__client img { height: calc(9 * var(--u)); max-width: calc(26 * var(--u)); }
-  .home-act__line, .home-act blockquote { max-width: calc(58 * var(--u)); font-size: min(calc(3.7 * var(--u)), 2.1vh); line-height: 1.32; }
-  .home-act__names { justify-content: center; gap: calc(3.4 * var(--u)); margin-top: 0.4vh; }
-  .home-act__names button { font-size: calc(3.3 * var(--u)); }
-  .home-act__ask { margin: 0; bottom: calc(max(44px, 4.2vh) + env(safe-area-inset-bottom)); min-height: 60px; padding: 0 clamp(30px, 11vw, 80px); font-size: 17px; }
-  .home-visit[data-show='services'] .home-visit__turn { top: auto; bottom: calc(max(44px, 4.2vh) + env(safe-area-inset-bottom)); width: 60px; height: 60px; translate: none; }
+  .home-act__line, .home-act blockquote { max-width: calc(58 * var(--u)); font-size: max(14px, min(calc(3.7 * var(--u)), calc(2.1 * var(--h)))); line-height: 1.32; }
+  .home-act__names { justify-content: center; gap: calc(3.4 * var(--u)); margin-top: calc(0.4 * var(--h)); }
+  .home-act__names button { font-size: max(14px, calc(3.3 * var(--u))); }
+  .home-act__ask { margin: 0; bottom: calc(max(44px, calc(4.2 * var(--h))) + env(safe-area-inset-bottom)); min-height: 60px; padding: 0 clamp(30px, 11vw, 80px); font-size: 17px; }
+  .home-visit[data-show='services'] .home-visit__turn { top: auto; bottom: calc(max(44px, calc(4.2 * var(--h))) + env(safe-area-inset-bottom)); width: 60px; height: 60px; translate: none; }
   .home-visit[data-show='services'] .home-visit__turn .home-icon { padding: 16px; }
   .home-visit[data-show='services'] .home-visit__leave { top: calc(50% - 50 * var(--u)); bottom: auto; right: 10px; width: 46px; height: 46px; }
   .home-visit[data-show='services'] .home-visit__leave .home-icon { padding: 13px; }
 }
-/* A telephone too short for all of it: the headline says it alone. */
-@media (max-aspect-ratio: 11/10) and (max-height: 720px) {
+@media (max-aspect-ratio: 11/10) and (max-height: 800px), (min-aspect-ratio: 473/1000) and (max-aspect-ratio: 11/10) and (max-height: 960px) {
+  .home-act__names button { padding: 7px 0; }
+  .home-act__ask { bottom: calc(38px + env(safe-area-inset-bottom)); min-height: 54px; }
+  .home-visit[data-show='services'] .home-visit__turn { bottom: calc(35px + env(safe-area-inset-bottom)); }
+}
+/* A telephone too short for all of it, as they are with the bars of their browser: the headline says it alone. */
+@media (min-aspect-ratio: 473/1000) and (max-aspect-ratio: 11/10) and (max-width: 560px), (max-aspect-ratio: 11/10) and (max-height: 720px) {
   .home-act__words p { display: none; }
   .home-act__line { font-size: 0; }
   .home-act__line strong { font-size: 14px; white-space: nowrap; }
   .home-act__client img { height: calc(7 * var(--u)); }
   .home-act__names button { padding: 6px 0; }
-  .home-act blockquote { max-width: calc(80 * var(--u)); font-size: 12px; }
+  .home-act__win { width: min(92vw, 480px); }
+  .home-act blockquote { max-width: none; font-size: 14px; text-align: center; text-wrap: balance; }
   .home-act__names { margin-top: 0; }
-  .home-act__ask { bottom: calc(34px + env(safe-area-inset-bottom)); min-height: 52px; }
-  .home-visit[data-show='services'] .home-visit__turn { bottom: calc(30px + env(safe-area-inset-bottom)); }
+  .home-act__ask { bottom: calc(30px + env(safe-area-inset-bottom)); min-height: 52px; }
+  .home-visit[data-show='services'] .home-visit__turn { bottom: calc(26px + env(safe-area-inset-bottom)); }
+}
+/* On a phone, clear of the sweet in the corner; the button goes up with the arrows as far as there is room. */
+@media (min-aspect-ratio: 473/1000) and (max-aspect-ratio: 11/10) and (max-width: 460px), (max-aspect-ratio: 11/10) and (max-height: 720px) and (max-width: 460px) {
+  .home-act__ask { bottom: calc(clamp(30px, 22.25 * var(--h) - 119px, 48px) + env(safe-area-inset-bottom)); }
+  .home-visit[data-show='services'] .home-visit__turn { bottom: calc(49px + env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+  .home-visit[data-show='services'] .home-visit__turn .home-icon { padding: 14px; }
+  .home-visit[data-show='services'] .home-visit__turn[data-way='back'] { left: 10px; }
+  .home-visit[data-show='services'] .home-visit__turn[data-way='on'] { right: 10px; }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 690px) {
+  .home-act__ask { min-height: 44px; padding: 0 24px; }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 600px) {
+  .home-act > .home-act__label { top: calc(50% + 47.2 * var(--u)); }
+  .home-act__win { top: calc(50% + 52.4 * var(--u)); }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 600px) and (max-width: 460px) {
+  .home-visit[data-show='services'] .home-visit__turn { bottom: calc(46px + env(safe-area-inset-bottom)); width: 44px; height: 44px; }
+  .home-visit[data-show='services'] .home-visit__turn .home-icon { padding: 11px; }
 }
 /* Where the arrows would come to touch what is said. */
 @media (min-aspect-ratio: 11/10) and (max-height: 719px), (min-aspect-ratio: 11/10) and (max-width: 1240px) {
@@ -139,17 +167,37 @@
 }
 @media (min-aspect-ratio: 11/10) and (max-height: 590px), (min-aspect-ratio: 11/10) and (max-width: 945px) {
   .home-act__words p { display: none; }
-  .home-act__names button { font-size: 12px; }
+  .home-act__names button { font-size: 14px; }
 }
 @media (min-aspect-ratio: 11/10) and (max-height: 480px), (min-aspect-ratio: 11/10) and (max-width: 768px) {
   .home-act__say { top: max(74px, calc(50% - 37.2 * var(--u))); }
+  .home-act[data-set='page'] h2 { font-size: calc(5.4 * var(--u)); }
   .home-act__line { font-size: 0; }
   .home-act__line strong { font-size: 14px; white-space: nowrap; }
-  .home-act blockquote { max-width: none; font-size: 12px; }
-  .home-act__names { margin-top: 0; }
-  /* The names would run into the wall: a stroke for each, and the name for who has it read. */
-  .home-act__names button { width: 40px; height: 28px; font-size: 0; }
-  .home-act__names button::before { content: ''; position: absolute; left: 0; bottom: 5px; width: 100%; height: 2px; background: rgba(255, 255, 255, 0.3); }
+  .home-act blockquote { max-width: none; font-size: 14px; }
+  .home-act__proof { top: auto; bottom: 44px; width: 100px; }
+}
+/* The names would run into the wall, or out of a phone: a stroke for each, and the name for who has it read. A finger's
+   worth of button, over the air there is above and below. */
+@media (min-aspect-ratio: 11/10) and (max-height: 480px), (min-aspect-ratio: 11/10) and (max-width: 768px), (max-aspect-ratio: 11/10) and (max-width: 460px), (max-aspect-ratio: 11/10) and (max-height: 600px) {
+  .home-act__names { gap: 0; margin: -4px 0 -14px; }
+  .home-act__names button { width: 52px; height: 44px; padding: 0; font-size: 0; }
+  .home-act__names button::before { content: ''; position: absolute; left: 6px; bottom: 21px; width: 40px; height: 2px; background: rgba(255, 255, 255, 0.3); }
+  .home-act__names i { left: 6px; bottom: 21px; width: 40px; }
+}
+/* On the lowest there is hardly room for the strokes: less of a button round them. */
+@media (max-aspect-ratio: 11/10) and (max-height: 600px) {
+  .home-act__names { margin: -3px 0 0; }
+  .home-act__names button { height: 24px; }
+  .home-act__names button::before, .home-act__names i { bottom: 11px; }
+}
+/* On the narrowest, the arrows go to the edges and leave the button its place. */
+@media (max-aspect-ratio: 11/10) and (max-width: 340px) and (min-height: 601px) {
+  .home-act__ask { padding: 0 24px; }
+  .home-visit[data-show='services'] .home-visit__turn { bottom: calc(49px + env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+  .home-visit[data-show='services'] .home-visit__turn .home-icon { padding: 14px; }
+  .home-visit[data-show='services'] .home-visit__turn[data-way='back'] { left: 10px; }
+  .home-visit[data-show='services'] .home-visit__turn[data-way='on'] { right: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-act__client, .home-act__label, .home-act__names i { animation: none; }

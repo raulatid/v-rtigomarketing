@@ -1,7 +1,8 @@
 /**
  * The trees of `trees.ts`, of radius and height one, stretched by twelve numbers each. CROWN draws the tree itself, bark,
  * leaves, fruit and bulbs: MID is the same with fewer leaves, BAKE the same onto the sheet its pictures are cut from. FAR
- * draws those pictures, a card per tree, and POLE the trunk under a palm's. All of them share how much of a crown is left at a distance, so that none is seen
+ * draws those pictures, a card per tree, and POLE the trunk under a palm's. What has holes is slow to draw, because what is
+ * behind has to be painted too: SOLID is the rest of each, bark, hearts and the middle of the pictures, and goes first. All share how much of a crown is left at a distance, so that none is seen
  * to take over from another.
  */
 import { COMMON, OUTPUT } from './glsl'
@@ -97,7 +98,12 @@ void main() {
   #else
   vSheet = vec2(floor(aPart.x / 8.0), 1.0 - smoothstep(0.94, 1.0, left));
   #endif
-  if (vSheet.y <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  #ifdef SOLID
+  bool mine = vSheet.y == 1.0;
+  #else
+  bool mine = vSheet.y > 0.0 && (vSheet.y < 1.0 || type < 0.5 || (type > 2.5 && type < 4.5));
+  #endif
+  if (!mine) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   #ifdef MID
   keep = min(keep, ${f(KEPT)});
   #endif
@@ -225,13 +231,14 @@ void main() {
 #else
   vec3 V = normalize(vP - cameraPosition);
 #endif
+  #ifndef SOLID
   if (type < 0.5) {
     vec4 leaf = texture(uBoughs, vec3(vUv, vSheet.x));
     // Far away the mean of holes and leaves is all holes: thicken it as it shrinks.
     vec2 texels = fwidth(vUv) * float(textureSize(uBoughs, 0).x);
     float a = leaf.a * (1.0 + 0.24 * max(0.0, log2(max(texels.x, texels.y))));
     // A card seen by its edge is a line in the air: better not seen.
-    if (vPart.y != 1.0) a *= smoothstep(0.05, 0.34, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), V)));
+    if (vPart.y != 1.0) a *= smoothstep(0.10, 0.46, abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), V)));
     alpha = clamp((a - 0.42) / max(fwidth(a), 0.05) + 0.5, 0.0, 1.0) * vSheet.y;
     if (alpha < 0.04) discard;
     float tone = leaf.g;
@@ -239,17 +246,22 @@ void main() {
     snow = laid(vP, N.y, tone * (0.6 + 0.4 * vOpen.x)) * smoothstep(0.42, 0.75, vOpen.x) * (vPart.y == 1.0 ? 0.35 : vPart.y == 3.0 ? 0.6 : 0.9);
     // Leaves of wax: at a low angle they give the street back.
     shine = smoothstep(0.26, 0.58, tone) * (vPart.y == 1.0 ? 0.02 : 0.05) * (1.0 - snow);
-  } else if (type < 1.5) {
+  } else
+  #endif
+  if (type < 1.5) {
     albedo = bark(vPart.y, vUv);
-    snow = smoothstep(0.55, 0.85, N.y) * uSnow * vOpen.x;
+    snow = smoothstep(0.0, 0.16, N.y - 0.98 + 0.24 * vOpen.x + 0.9 * (fbm(vP.xz * 2.1 + vP.y) - 0.5) + 0.3 * (sharp(vP.xz * 24.0) - 0.5)) * uSnow * 0.9 * vOpen.x;
     alpha = vSheet.y;
   } else if (type < 2.5) {
     // Leaves behind the leaves, that nothing but the dark lets one see.
     vec3 side = abs(N);
     vec4 leaf = texture(uBoughs, vec3((side.y > max(side.x, side.z) ? vP.xz : side.x > side.z ? vP.zy : vP.xy) * 0.45, vSheet.x));
-    albedo = leaf.rgb * leaf.rgb * (0.35 + 0.75 * leaf.a);
+    albedo = leaf.rgb * leaf.rgb * (0.35 + 0.95 * leaf.a);
+    snow = laid(vP, N.y, 0.5 * leaf.g * leaf.a) * 0.8;
     alpha = vSheet.y;
-  } else if (type < 4.5) {
+  }
+  #ifndef SOLID
+  else if (type < 4.5) {
     float r = dot(vUv, vUv);
     if (r > 1.0) discard;
     if (type < 3.5) {
@@ -271,12 +283,14 @@ void main() {
       if (alpha < 0.03) discard;
       burn = (r < 0.22 ? vec3(3.4, 2.1, 0.95) : vec3(2.2, 0.95, 0.25)) * vOpen.y;
     }
-  } else {
+  }
+  #endif
+  else {
     albedo = vUv.x > 0.5 ? vec3(0.03) : vec3(0.07, 0.052, 0.038) * (0.5 + noise(vP.xz * 9.0));
     snow = (vUv.x > 0.5 ? 0.25 : smoothstep(0.35, 0.7, noise(vP.xz * 2.2)) * 0.8) * uSnow;
   }
   // The dark between the heads of a crown is what makes it round.
-  float shade = type > 3.5 ? 1.0 : 0.16 + 0.84 * vOpen.x * vOpen.x;
+  float shade = type > 3.5 ? 1.0 : type > 1.5 && type < 2.5 ? 0.24 + 0.34 * max(N.y, 0.0) : type > 0.5 && type < 1.5 ? 0.42 + 0.58 * vOpen.x : 0.24 + 0.76 * vOpen.x * sqrt(vOpen.x);
   albedo = mix(albedo, WHITE, snow) * shade;
 #ifdef BAKE
   if (alpha < 0.5) discard;
@@ -309,28 +323,36 @@ void main() {
 export const FAR_VERTEX = /* glsl */ `
 ${COMMON}
 ${DISTANCE}
+${LAMPS}
 attribute vec4 aPlace;
 attribute vec4 aSize;
 attribute vec4 aLamp;
 uniform vec4 uBox[${KINDS}]; // half as wide as the picture, its foot and its top in metres, 1 if it is only the crown
 uniform vec2 uModel[${KINDS}]; // one over the radius and the height it was drawn with
+uniform vec3 uCore[${KINDS}]; // the ball inside it that has no holes: half as wide, its middle, half as tall
 varying vec2 vAt; // metres of the model, from the middle of the picture
 varying vec3 vP;
 varying vec4 vAir;
 flat varying vec3 vHalf; // half the width, and half the height of the two storeys
 flat varying vec4 vFrame; // the first picture of the lower storey, the next one round, how near that one is, how near the upper storey
-flat varying vec3 vRight;
-flat varying vec3 vUp;
-flat varying vec3 vLook;
-flat varying vec4 vStreet;
-flat varying vec4 vTo;
 flat varying vec4 vWho; // kind, chance, garland, how much of it there is yet
+varying vec3 vLight;
 void main() {
   int kind = int(aSize.z);
   vec4 box = uBox[kind];
   vec3 scale = box.w > 0.5 ? vec3(aSize.x * uModel[kind].x) : vec3(aSize.x * uModel[kind].x, aSize.y * uModel[kind].y, aSize.x * uModel[kind].x);
   vec3 at = vec3(aPlace.x, box.w * aSize.y + (box.y + box.z) * 0.5 * scale.y, aPlace.y), off = cameraPosition - at;
-  float far = distance(cameraPosition, vec3(aPlace.x, aSize.y * 0.6, aPlace.y)), there = smoothstep(0.86, 0.93, gone(far, aSize.x, aSize.y));
+  float far = distance(cameraPosition, vec3(aPlace.x, aSize.y * 0.6, aPlace.y)), left = gone(far, aSize.x, aSize.y), there = smoothstep(0.86, 0.93, left);
+  // While it fades in, and where there are always gaps, it has no core. Further off the core grows until, at some thirty pixels, it is the whole tree:
+  // what has no holes costs the card nothing, and at that size nobody finds them missing.
+  vec3 core = there < 1.0 ? vec3(0.0) : uCore[kind];
+  float whole = smoothstep(3.4, 5.4, left);
+  #ifdef SOLID
+  if (core.x == 0.0) there = 0.0;
+  #else
+  if (core.x > 0.0 && whole == 1.0) there = 0.0;
+  #endif
+  core.xz *= 1.0 + whole * (0.10 + 0.24 * hash2(position.xy * 3.0 + aPlace.w * 17.0));
   vec4 middle = projectionMatrix * viewMatrix * vec4(at, 1.0);
   float span = (aSize.x + aSize.y) * 1.3;
   if (there <= 0.0 || middle.w < 0.0 || abs(middle.x) > middle.w + span * projectionMatrix[0][0] || abs(middle.y) > middle.w + span * projectionMatrix[1][1]) {
@@ -345,16 +367,22 @@ void main() {
   vHalf = vec3(box.x, half_ * cos(e0) + box.x * sin(e0), half_ * cos(e1) + box.x * sin(e1));
   float first = float(kind) * ${f(ROUND * STOREYS)} + floor(el) * ${f(ROUND)};
   // Between two pictures it is one or the other nearly all the way.
-  vFrame = vec4(first + floor(az), first + mod(floor(az) + 1.0, ${f(ROUND)}), smoothstep(0.25, 0.75, fract(az)), smoothstep(0.25, 0.75, fract(el)));
-  vAt = position.xy * vec2(vHalf.x, mix(vHalf.y, vHalf.z, fract(el)));
+  vFrame = vec4(first + floor(az), first + mod(floor(az) + 1.0, ${f(ROUND)}), smoothstep(0.34, 0.66, fract(az)), smoothstep(0.34, 0.66, fract(el)));
+  float tall = mix(vHalf.y, vHalf.z, fract(el));
+  vAt = position.xy * vec2(vHalf.x, tall);
+  // The inner corners go round the core, as it is seen from here, or meet in the middle.
+  if (position.z > 0.5) vAt = core.x == 0.0 ? vec2(0.0) : vec2(0.0, (core.y - (box.y + box.z) * 0.5) * cos(asin(look.y))) + normalize(position.xy) * vec2(core.x, length(vec2(core.z * cos(asin(look.y)), core.x * look.y)));
+  vec2 turned = vAt / vec2(vHalf.x, tall);
   vec3 p = (right * vAt.x + up * vAt.y) * scale;
+  #ifdef SOLID
+  vAt *= 1.0 - 0.16 * whole; // its paint, always from where there are leaves
+  #endif
   p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + at;
-  vRight = vec3(right.x * c + right.z * s, right.y, right.z * c - right.x * s);
-  vUp = vec3(up.x * c + up.z * s, up.y, up.z * c - up.x * s);
-  vLook = vec3(look.x * c + look.z * s, look.y, look.z * c - look.x * s);
-  vStreet = streetLight(aPlace.xy);
-  vStreet.a = mix(vStreet.a, 1.0, min(1.0, at.y / 14.0));
-  vTo = vec4(vec3(aPlace.x, 0.0, aPlace.y) + aLamp.xyz, aLamp.w);
+  // It stands for a round thing: the light goes round it from corner to corner.
+  vec3 N = normalize(right * turned.x * 0.85 + up * turned.y * 0.85 + look * (1.0 - 0.45 * dot(turned, turned) * 0.5));
+  N = vec3(N.x * c + N.z * s, N.y, N.z * c - N.x * s);
+  vec4 street = streetLight(aPlace.xy);
+  vLight = lamped(street.rgb, p, N, vec3(aPlace.x, 0.0, aPlace.y) + aLamp.xyz - p, aLamp.w) + dusk(N) * mix(street.a, 1.0, min(1.0, at.y / 14.0));
   vWho = vec4(aSize.z, aPlace.w, mod(aSize.w, 2.0) > 0.5 ? uSnow : 0.0, there);
   vP = p;
   vec3 fog = air(vec3(0.0), p);
@@ -364,19 +392,14 @@ void main() {
 `
 export const FAR_FRAGMENT = /* glsl */ `
 ${COMMON}
-${LAMPS}
 uniform sampler2DArray uPictures;
 varying vec2 vAt;
 varying vec3 vP;
 varying vec4 vAir;
 flat varying vec3 vHalf;
 flat varying vec4 vFrame;
-flat varying vec3 vRight;
-flat varying vec3 vUp;
-flat varying vec3 vLook;
-flat varying vec4 vStreet;
-flat varying vec4 vTo;
 flat varying vec4 vWho;
+varying vec3 vLight;
 vec4 sum = vec4(0.0);
 void add(float frame, vec2 at, float much, float lod) {
   if (much < 0.004) return;
@@ -395,17 +418,15 @@ void main() {
   add(vFrame.x + ${f(ROUND)}, high, (1.0 - vFrame.z) * vFrame.w, lod);
   add(vFrame.y + ${f(ROUND)}, high, vFrame.z * vFrame.w, lod);
   float a = sum.a * (1.0 + 0.10 * lod), alpha = clamp((a - 0.42) / max(fwidth(a), 0.22) + 0.5, 0.0, 1.0) * vWho.w;
+  #ifdef SOLID
+  alpha = 1.0;
+  #else
   if (alpha < 0.04) discard;
-  vec3 albedo = sum.rgb / sum.a;
+  #endif
+  vec3 albedo = sum.rgb / max(sum.a, 0.01);
   albedo *= albedo * (0.80 + 0.40 * vWho.y);
-  // It stands for a round thing: its light goes round it.
-  vec2 q = vAt / vec2(vHalf.x, mix(vHalf.y, vHalf.z, vFrame.w)) * 0.92;
-  vec3 N = normalize(vRight * q.x + vUp * q.y + vLook * sqrt(max(0.05, 1.0 - dot(q, q))));
-  vec3 color = albedo * (lamped(vStreet.rgb, vP, N, vTo.xyz - vP, vTo.w) + dusk(N) * vStreet.a + vWho.z * vec3(0.13, 0.08, 0.04));
-  if (vWho.z > 0.0) {
-    vec3 on = vP + N * vHalf.x * 0.8;
-    color += vWho.z * vec3(1.5, 0.82, 0.3) * smoothstep(0.80, 0.96, noise(on.xz * 9.0 + on.y * 7.0)) * 0.9;
-  }
+  vec3 color = albedo * (vLight + vWho.z * vec3(0.13, 0.08, 0.04));
+  if (vWho.z > 0.0) color += vWho.z * vec3(1.35, 0.74, 0.27) * smoothstep(0.80, 0.96, noise(vP.xz * 9.0 + vP.y * 7.0));
   gl_FragColor = vec4(color * vAir.a + vAir.rgb, alpha);
 ${OUTPUT}
 }

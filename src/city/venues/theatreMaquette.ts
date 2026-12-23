@@ -49,7 +49,7 @@ const CUT = /* glsl */ `
 export interface Maquette { group: THREE.Group; model: THREE.Matrix4; up: { value: number }; dispose(): void }
 
 /** Null if the city has nothing there, or its shaders no longer end as they did. */
-export function buildMaquette(city: THREE.Scene, { wall, farWall, roof, ground, farGround, monument }: Materials, { at, far, half }: Ground): Maquette | null {
+export function buildMaquette(city: THREE.Scene, { wall, farWall, roof, ground, farGround, monument, monumentFar, lace, laceFar }: Materials, { at, far, half }: Ground): Maquette | null {
   const group = new THREE.Group(), long = Math.hypot(...far), up = { value: 0 }, model = new THREE.Matrix4()
   const uniforms = { uModel: { value: model }, uSeenFrom: { value: new THREE.Vector3() }, uPiece: { value: new THREE.Vector4(at[0], at[1], far[0] / long, far[1] / long) }, uHalf: { value: new THREE.Vector2(...half) }, uUp: up, uFogDensity: { value: 0.00012 } }
   const small = new Map<THREE.Material, THREE.ShaderMaterial | null>()
@@ -65,14 +65,14 @@ export function buildMaquette(city: THREE.Scene, { wall, farWall, roof, ground, 
     small.set(material, made)
     return made
   }
-  const kinds = new Set<THREE.Material>([wall, farWall, roof, ground, farGround, monument]), middle = new THREE.Vector3(at[0], 0, at[1]), reach = Math.hypot(...half), whole = { start: 0, count: Infinity }
+  const kinds = new Set<THREE.Material>([wall, farWall, roof, ground, farGround, monument, monumentFar, lace, laceFar]), middle = new THREE.Vector3(at[0], 0, at[1]), reach = Math.hypot(...half), whole = { start: 0, count: Infinity }
   city.traverse((one) => {
     const mesh = one as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
     if (!mesh.isMesh || (one as THREE.InstancedMesh).isInstancedMesh || !kinds.has(mesh.material)) return
     const { boundingBox: box, boundingSphere: ball } = mesh.geometry
     if (box ? box.distanceToPoint(middle) > reach : !ball || ball.center.distanceTo(middle) - ball.radius > reach) return
     // From here the streets take the short half of their shaders, as they do seen from the air.
-    const material = reduce(mesh.material === wall ? farWall : mesh.material === ground ? farGround : mesh.material)
+    const material = reduce(mesh.material === wall ? farWall : mesh.material === ground ? farGround : mesh.material === monument ? monumentFar : mesh.material === lace ? laceFar : mesh.material)
     if (!material) return
     const copy = new THREE.Mesh(mesh.geometry, material), upTo = mesh.userData.upTo as DrawnUpTo | undefined, { drawRange } = mesh.geometry
     copy.matrixAutoUpdate = copy.frustumCulled = false

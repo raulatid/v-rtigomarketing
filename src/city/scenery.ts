@@ -1,12 +1,13 @@
 /** The city's fixed pieces: tiles, cathedral, river with its bridges, sky and snowfall. */
 import * as THREE from 'three'
 import { type DrawnUpTo, Mason } from './landmarks/mason'
-import { raise } from './landmarks/raise'
+import { stand } from './landmarks/raise'
 import { CROSSINGS, crossed, pond, shores, UPPER_WATER, WEIR } from './landmarks/riverside'
 import type { CityData, Mesh } from './cityWorker'
 import { type CityIndex, WATER_LEVEL } from './format'
 import { buildJets } from './jets'
 import type { Materials } from './materials'
+import { buildRooftops } from './rooftops'
 import { handOver } from './shape'
 
 const EYE = new THREE.Vector3()
@@ -19,6 +20,7 @@ export function buildTiles(data: CityData, materials: Materials): THREE.Group {
     if (tile.walls) group.add(shared(meshOf(tile.walls, group.children.length ? materials.farWall : materials.wall), materials))
     if (tile.roofs) group.add(meshOf(tile.roofs, materials.roof))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
+    if (tile.roofs) group.add(buildRooftops(tile.roofs, materials.rooftop))
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
     if (tile.ground) {
@@ -104,7 +106,7 @@ export function buildRiver(index: CityIndex, materials: Materials): { group: THR
   const stone = (draw: (m: Mason) => void): void => {
     const mason = new Mason()
     draw(mason)
-    group.add(raise(mason.carve(), materials.monument))
+    group.add(stand(mason.carve(), materials))
   }
   const isDeck = (x: number, z: number): boolean => crossed(x, z) || within(index.decks, x, z)
   // What grows on the islet of the mast; the banks add theirs.
@@ -208,7 +210,7 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
   const target = new THREE.WebGLRenderTarget(640, 400, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const uniforms = Object.assign(materials.water.uniforms, { uMirror: { value: target.texture }, uMirrorFrom: { value: new THREE.Matrix4() }, uMirrorTo: { value: new THREE.Vector3() } })
   materials.water.addEventListener('dispose', () => target.dispose())
-  const shown = new Set<THREE.Material>([materials.wall, materials.farWall, materials.monument, materials.bulb, materials.leaf])
+  const shown = new Set<THREE.Material>([materials.wall, materials.farWall, materials.monument, materials.monumentFar, materials.bulb, materials.leaf])
   const box = new THREE.Box3()
   const eye = new THREE.PerspectiveCamera(), size = new THREE.Vector2(), at = new THREE.Vector3(), gaze = new THREE.Vector3()
   eye.layers.set(MIRROR)
@@ -243,7 +245,7 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
         const upTo = object.userData.upTo as DrawnUpTo | undefined
         if (upTo) carved.push({ geometry, plain: upTo[0] })
         staff.children.push(object)
-        if (material === materials.wall || material === materials.farWall) staff.children.push(new THREE.Mesh(geometry, material === materials.wall ? materials.farWall : materials.wall))
+        for (const [one, other] of [[materials.wall, materials.farWall], [materials.monument, materials.monumentFar]] as const) if (material === one || material === other) staff.children.push(new THREE.Mesh(geometry, material === one ? other : one))
       })
       renderer.setRenderTarget(target)
       void renderer.compileAsync(staff, camera).then(() => { ready = true })

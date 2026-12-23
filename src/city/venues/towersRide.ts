@@ -23,6 +23,8 @@ export interface Frame {
   /** Rows from one article to the next, which is on the other tower; and rows the eye goes down for each. */
   step: number
   fall: number
+  /** Pixels the way out below takes more than the header above. */
+  sill: number
 }
 /** Row on which the first article hangs: the last whole one under the roof. */
 const HEAD = 42
@@ -30,19 +32,27 @@ const HEAD = 42
 const FOOT = 7
 /** Metres from the eye to the glass. */
 const AWAY = 50
-/** What the page lays over the picture: the header, and the way out below. */
-const LID = 80, SILL = 94
+/** What the page lays over the picture: the header, and the way out below; on a phone with an arrow at each side of it, and on its side with all three at the ends. */
+const LID = { any: 80, low: 64 }, SILL = { any: 94, phone: 126, low: 18 }
+/** Metres of a pixel from which a phone needs more floors for the same words. */
+const COARSE = 0.08
 
 export function frameFor(width: number, height: number, count: number, wide: number): Frame {
   const aspect = width / height, tall = aspect < 1, low = !tall && height < 520
-  const cover = low ? 4 : tall ? 8 : 7, words = tall ? 12 : low ? 9 : 8, rows = cover + words
-  const free = clamp(1 - (LID + SILL) / height, 0.72, 1)
+  const lid = low ? LID.low : LID.any, sill = low ? SILL.low : width <= 720 ? SILL.phone : SILL.any
+  const free = clamp(1 - (lid + sill) / height, 0.6, 1), whole = (wide + (tall ? 3.2 : 8)) / aspect
+  const cover = low ? 4 : tall ? 8 : 7
+  let words = tall ? 12 : low ? 9 : 8
+  if (tall && whole / height > COARSE) words += clamp(Math.floor((whole * free) / ROW) - cover - words, 0, 5)
+  const rows = cover + words
   // The front whole across on an upright screen; on a wide one, its article whole from header to way out.
-  const sees = Math.max((rows * ROW) / free, (wide + (tall ? 3.2 : 8)) / aspect)
-  const step = Math.ceil((rows + 2) / 2)
+  const sees = Math.max((rows * ROW) / free, whole)
+  // The next one of the same tower stays under the picture.
+  const step = Math.ceil(Math.max(rows + 2, (sees * (1 - lid / height)) / ROW) / 2)
   return {
     tall, cover, words, sees, pixel: sees / height, fov: (Math.atan(sees / 2 / AWAY) * 360) / Math.PI,
     step, fall: count > 1 ? Math.min(step, (HEAD - FOOT - rows) / (count - 1)) : 0,
+    sill: sill - lid,
   }
 }
 
@@ -87,7 +97,7 @@ export function eyeAt(target: Pose, site: Site, frame: Frame, s: number, side: n
   const [west, south] = site.middles as [Site['middles'][number], Site['middles'][number]], between = 4 * side * (1 - side)
   const angle = site.turn + site.way * mix(TURN, -TURN, side) + lean, reach = AWAY + between * 13
   const x = mix(west.x, south.x, side) + site.axis[0] * between * 5, z = mix(west.z, south.z, side) + site.axis[1] * between * 5
-  const middle = (headAt(frame, s) - (frame.cover + frame.words) / 2) * ROW + ((LID - SILL) / 2) * frame.pixel
+  const middle = (headAt(frame, s) - (frame.cover + frame.words) / 2) * ROW + (frame.sill / 2) * -frame.pixel
   // From a little below: the towers keep their height.
   target.p.set(x + Math.cos(angle) * reach, middle - 5 + lift, z + Math.sin(angle) * reach)
   target.at.set(x, middle, z)

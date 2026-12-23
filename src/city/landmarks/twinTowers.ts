@@ -26,6 +26,8 @@ const TOWERS: readonly Plan[] = [
   },
 ]
 export const GLASS_TOP = 76, PYLON_TOP = 84, SPIRE = 98
+/** The foot and the top of the cube with the sign. */
+const UNDER = GLASS_TOP - 2.2, OVER = PYLON_TOP - 2.7
 /** Height of each pour of the pylon; the lamps are set as often, so it burns the same from the foot up. */
 const POUR = 6
 const NIGHT: Flood = { colour: [0, 0, 0], from: [0], reach: 1 }
@@ -48,7 +50,8 @@ function shape(plan: Plan) {
   }
   const front = Array.from({ length: 15 }, (_, i) => curve(i / 14))
   const middle: Point = [(pylon[0]![0] + pylon[2]![0]) / 2, (pylon[0]![1] + pylon[2]![1]) / 2]
-  const cube: Point[] = [[0.4, -1.3], [0.4, 4.3], [6, 4.3], [6, -1.3]].map(([a, i]) => plus(back, [along, a!], [inwards, i!]))
+  // It stands before the fin and as far as its other side.
+  const cube: Point[] = [[0.15, -1.75], [0.15, 4.3], [6.55, 4.3], [6.55, -1.75]].map(([a, i]) => plus(back, [along, a!], [inwards, i!]))
   return { pylon, along, inwards, curve, front, middle, cube, body: [...front, ...rest] }
 }
 
@@ -75,10 +78,10 @@ export function neon(): [Solid, Solid][] {
 }
 
 export function twinTowers(m: Mason): void {
-  const concrete = paint(0xc9c6be, 'plaster'), white = paint(0xf4f4f2, 'plaster'), blue = paint(0x173a80, 'curtain'), joint = paint(0x5f6170, 'plaster')
+  const concrete = paint(0xc9c6be, 'plaster'), dim = paint(0x8a8da0, 'plaster'), blue = paint(0x173a80, 'curtain'), joint = paint(0x5f6170, 'plaster')
   // Its concrete, as blue light leaves it.
   const lit = paint(0x9aa0c4, 'plaster')
-  const line = paint(0x7f92ff, 'glow'), red = paint(0xe0120c, 'glow'), pale = paint(0xf6f2ff, 'glow'), gold = paint(0xffd873, 'glow')
+  const line = paint(0x7f92ff, 'glow'), red = paint(0xb40303, 'glow'), pale = paint(0xf6f2ff, 'glow'), gold = paint(0xffc640, 'glow')
   for (const plan of TOWERS) {
     const { pylon, along, inwards, front, middle, cube, body } = shape(plan)
     m.flood = NIGHT
@@ -93,7 +96,7 @@ export function twinTowers(m: Mason): void {
     m.slab(slot, GLASS_TOP + 2, concrete)
     m.flood = { colour: [0.01, 0.03, 0.4], from: LEVELS, reach: 60 }
     const edge = unit(minus(front[1]!, front[0]!))
-    walls(m, [plus(plan.fin, [inwards, -0.5]), plus(plan.fin, [edge, 1.25], [inwards, -0.5]), plus(plan.fin, [edge, 1.25], [inwards, 0.3]), plus(plan.fin, [inwards, 1.7])], 0, GLASS_TOP + 2, lit, 0, POUR)
+    walls(m, [plus(plan.fin, [inwards, -0.5]), plus(plan.fin, [edge, 1.25], [inwards, -0.5]), plus(plan.fin, [edge, 1.25], [inwards, 0.3]), plus(plan.fin, [inwards, 1.7])], 0, UNDER, lit, 0, POUR)
 
     // The pylon, pour by pour.
     m.flood = { colour: [0.02, 0.05, 1.05], from: LEVELS, reach: 60 }
@@ -111,15 +114,14 @@ export function twinTowers(m: Mason): void {
     m.turned(0, 0, SPIRE - 0.3, [[0.09, 0], [0.05, 2.6], [0, 2.7]], IRON, 6)
 
     // The cube, and on its outer faces the sign of Grupo Fuertes, lit from within: the triangle, its bird and the name.
-    const under = GLASS_TOP - 2, over = PYLON_TOP - 2.6
-    m.flood = { colour: [0.05, 0.06, 0.3], from: [under], reach: 30 }
-    walls(m, cube, under, over, white)
-    m.slab(cube, over, white)
+    m.flood = { colour: [0.05, 0.06, 0.3], from: [UNDER], reach: 30 }
+    walls(m, cube, UNDER, OVER, dim)
+    m.slab(cube, OVER, dim)
     m.flood = NIGHT
     ring(cube).forEach((a, i, all) => {
       const b = all[(i + 1) % 4]!, l = m.at(a, b), out: Point = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
       if (out[0] * inwards[0] + out[1] * inwards[1] > 0.5 || out[0] * along[0] + out[1] * along[1] < -0.5) return
-      const wide = 4.9, foot = under + 1.85
+      const wide = 5, foot = UNDER + 2.15
       const placed = (ring: readonly number[]): Point[] => Array.from({ length: ring.length / 2 }, (_, k) => [l / 2 + ring[k * 2]! * wide, foot + ring[k * 2 + 1]! * wide])
       const triangle = (more: number): Point[] => placed([-0.5 - more * 1.9, -more, 0.5 + more * 1.9, -more, 0, RISE + more * 1.75])
       m.figure([triangle(0.026)], 0.12, pale)

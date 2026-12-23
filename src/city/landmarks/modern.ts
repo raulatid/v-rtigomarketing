@@ -1,7 +1,7 @@
 /** The department store at the end of the Gran Vía in its Christmas lights, and the Auditorio by the river, measured on the cadastre and their photographs. */
 import { type Flood, GLASS, type Mason, paint, type Paint, type Point, sides } from './mason'
 import { sweep } from './squares'
-import { BACK, CURTAIN, DECK, EAVES, EDGE, FRONT, LONG, NOTCH, PROW, SOUTH } from './storePlan'
+import { BACK, DECK, EAVES, EDGE, FRONT, LEDGE, LONG, NOTCH, PLAIN, PROW, SOUTH } from './storePlan'
 
 /** Rooms seen through their glass: the glow of the floor, and the ceiling with its lamps. */
 const ROOM = [paint(0x8a6238, 'glow'), paint(0x7a5530, 'glow'), paint(0x9a7446, 'glow')] as const, CEILING = paint(0xe3b679, 'glow')
@@ -35,7 +35,7 @@ const REAR = [[-489.5, -590.8], [-485.4, -591.7], [-477.8, -601.2]] as const
 const SODIUM: Flood = { colour: [0.5, 0.4, 0.27], from: [0, DECK], reach: 13 }
 
 export function departmentStore(m: Mason, plan: readonly Point[]): void {
-  const main: Point[] = [[-407.2, -536.8], SOUTH[0], [-533, -581.8], REAR[1], REAR[2], [-409.8, -547.8]]
+  const main: Point[] = [LEDGE[1], LEDGE[0], [-533, -581.8], REAR[1], REAR[2], [-409.8, -547.8]]
   // Loading bays, one storey high, round the back.
   m.flood = { colour: [0.2, 0.17, 0.13], from: [0], reach: 7 }
   block(m, [plan[0]!, plan[1]!, plan[2]!, plan[3]!, LONG[1], REAR[0], [-533, -581.8], SOUTH[0], plan[6]!], 0, DECK, TRAVERTINE, 0.9)
@@ -47,22 +47,29 @@ export function departmentStore(m: Mason, plan: readonly Point[]): void {
   m.flood = { ...SODIUM, colour: [0.24, 0.2, 0.15] }
   block(m, main, DECK - 1, BACK, TRAVERTINE, 1.3)
   m.slab([LONG[0], LONG[1], REAR[0], REAR[1], REAR[2], [-409.8, -547.8], [-407.2, -536.8], PROW[0], PROW[1], NOTCH], FRONT - 1, ROOF)
-  joints(m, SOUTH[0], [-407.2, -536.8], DECK, BACK, 3)
-  joints(m, [-533, -581.8], SOUTH[0], DECK, BACK, 6)
+  joints(m, LEDGE[0], LEDGE[1], FRONT, BACK, 3)
+  joints(m, [-533, -581.8], LEDGE[0], DECK, BACK, 6)
   plant(m)
 
-  // The strip behind the corner, up to where the taller storey starts.
-  const tail = m.at([-407.2, -536.8], PROW[0])
-  clad(m, 0, tail, 0, FRONT - 0.8, 0, TRAVERTINE)
+  // The wall over the Gran Vía, ribbed as the other one, and the ledge that runs before the storey behind.
+  const south = m.at(SOUTH[0], SOUTH[1])
+  m.flood = { ...SODIUM, colour: [0.86, 0.4, 0.08] }
+  clad(m, 0, south, DECK - 1, FRONT, 0, TRAVERTINE)
+  clad(m, south - 10, south, 0, DECK - 1, 0, TRAVERTINE)
+  for (let u = 1.4; u < south; u += 1.45) m.box(u - 0.05, u + 0.05, DECK, FRONT - 0.2, 0, 0.09, TRAVERTINE)
+  m.quad([0, FRONT, 0], [south, FRONT, 0], [south, FRONT, -0.5], [0, FRONT, -0.5], TRAVERTINE)
+  m.quad([south, FRONT - 0.8, -0.5], [0, FRONT - 0.8, -0.5], [0, FRONT, -0.5], [south, FRONT, -0.5], TRAVERTINE)
+  clad(m, 0, m.at(LEDGE[0], SOUTH[0]), DECK - 1, FRONT, 0, TRAVERTINE)
+  m.slab([SOUTH[0], PROW[0], LEDGE[1], LEDGE[0]], FRONT - 0.8, ROOF)
   // The front over the avenue, lit from the canopy.
   const long = m.at(LONG[0], LONG[1])
   m.flood = { ...SODIUM, colour: [0.86, 0.4, 0.08] }
-  m.quad([CURTAIN, DECK, 0], [long, DECK, 0], [long, FRONT, 0], [CURTAIN, FRONT, 0], TRAVERTINE)
-  for (let u = CURTAIN + 1.4; u < long; u += 1.45) m.box(u - 0.05, u + 0.05, DECK, FRONT - 0.2, 0, 0.09, TRAVERTINE)
+  m.quad([PLAIN, DECK, 0], [long, DECK, 0], [long, FRONT, 0], [PLAIN, FRONT, 0], TRAVERTINE)
+  for (let u = PLAIN + 1.4; u < long; u += 1.45) m.box(u - 0.05, u + 0.05, DECK, FRONT - 0.2, 0, 0.09, TRAVERTINE)
   for (const u of [47, 56, 65]) { m.box(u, u + 1.5, 8, 17.4, 0.3, 0.36, paint(0x9c1a20, 'plaster')); m.box(u - 0.06, u, 7.4, 18, 0.1, 0.34, STEEL) }
   m.quad([0, FRONT, 0], [long, FRONT, 0], [long, FRONT, -0.6], [0, FRONT, -0.6], TRAVERTINE)
   m.quad([long, FRONT - 1, -0.6], [0, FRONT - 1, -0.6], [0, FRONT, -0.6], [long, FRONT, -0.6], TRAVERTINE)
-  bare(m, CURTAIN)
+  bare(m, PLAIN)
   // The end of that wall, that looks south, and the recess beside it.
   const turn = m.at(NOTCH, LONG[0])
   bare(m, turn)

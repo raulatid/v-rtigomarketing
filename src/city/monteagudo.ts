@@ -147,7 +147,7 @@ function plinth(m: Model): void {
     for (const [u, t, wide, tall, thick] of [[0, 0.82, 0.31, 0.075, 0.25], [0.02, 0.8, 0.17, 0.058, 0.62], [-0.02, 0.68, 0.3, 0.11, 0.6], [0.19, 0.7, 0.12, 0.06, 0.78], [-0.05, 0.58, 0.38, 0.07, 0.66], [-0.22, 0.5, 0.2, 0.05, 0.5], [0.2, 0.51, 0.22, 0.05, 0.55], [0, 0.47, 0.2, 0.045, 0.6]] as const) m.cloth(10, 4, (i, j) => {
       const b = (i / 10) * Math.PI * 2, r = (j / 4) * Math.PI * 0.5
       return at(u + Math.sin(b) * Math.sin(r) * wide, t + Math.cos(b) * Math.sin(r) * tall, 0.4 - Math.cos(r) * thick)
-    }, { kind: CONCRETE, wrap: true, flip: true, share: (_, j) => 1.35 - 0.2 * j })
+    }, { kind: CONCRETE, wrap: true, share: (_, j) => 1.35 - 0.2 * j })
     // The door, behind the wall.
     m.face4([at(-0.2, 0.02, 0.36), at(0.2, 0.02, 0.36), at(0.2, 0.22, 0.36), at(-0.2, 0.22, 0.36)], IRON, 0.2)
   }
@@ -231,7 +231,7 @@ function christ(m: Model): void {
   for (const lean of [-1.35, 0, 1.35]) for (const k of [-1, 0, 1]) {
     const a = lean + k * 0.34, long = k ? 0.75 : 1, sx = Math.sin(a), sy = Math.cos(a)
     const ray = (along: number, side: number): Vec => tilt(sx * along + sy * side, 11.7 + sy * along - sx * side, -0.15)
-    m.face4([ray(0.4, 0), ray(0.4 + long * 0.65, -0.12), ray(0.4 + long, 0), ray(0.4 + long * 0.65, 0.12)], IRON, 0.35)
+    m.face4([ray(0.4, 0), ray(0.4 + long * 0.65, 0.12), ray(0.4 + long, 0), ray(0.4 + long * 0.65, -0.12)], IRON, 0.35)
   }
 }
 
@@ -282,14 +282,16 @@ void main() {
   // What is finer than a pixel goes out, and leaves its mean behind.
   float close = 1.0 - smoothstep(0.25, 0.9, px), broad = 1.0 - smoothstep(0.5, 1.9, px);
   vec3 albedo, light = vLit.rgb, glow = vec3(0.0);
-  float rough = fbm(uv * 0.21) - 0.5, fine = (fbm(uv * 0.83 + 7.0) - 0.5) * close, white = 1.0, open = 1.0, bed = 0.0;
+  float rough = fbm(uv * 0.21) - 0.5, fine = 0.0, white = 1.0, open = 1.0, bed = 0.0;
+  if (close > 0.0 && kind != ${LAMP}) fine = (fbm(uv * 0.83 + 7.0) - 0.5) * close; // and from the city it is not even worked out
   if (kind == ${ROCK}) {
     // Limestone: grey where the weather has had it for ages, tan and a little rust where the cliff broke.
     open = vLit.w;
     float cliff = 1.0 - smoothstep(0.52, 0.76, N.y), fresh = smoothstep(0.40, 0.60, fbm(vec2(along * 0.055, y * 0.03) + 3.0));
     albedo = mix(vec3(0.26, 0.235, 0.20), mix(vec3(0.36, 0.305, 0.245), vec3(0.42, 0.30, 0.21), fresh), cliff) * (1.0 + 0.9 * rough * broad + 1.5 * fine);
     // Split from top to bottom, and what each facet turns to the light past what the smooth of it says.
-    float split = 1.0 - abs(fbm(uv * vec2(0.34, 0.075) + 3.0) * 2.0 - 1.0), chink = 1.0 - abs(fbm(uv * vec2(0.95, 0.24) + 11.0) * 2.0 - 1.0);
+    float split = 1.0 - abs(fbm(uv * vec2(0.34, 0.075) + 3.0) * 2.0 - 1.0), chink = 0.0;
+    if (close > 0.0) chink = 1.0 - abs(fbm(uv * vec2(0.95, 0.24) + 11.0) * 2.0 - 1.0);
     open *= (1.0 - 0.55 * smoothstep(0.88, 0.98, split) * broad * cliff) * (1.0 - 0.45 * smoothstep(0.86, 0.98, chink) * close * cliff);
     vec3 facet = normalize(cross(dFdx(vP), dFdy(vP)));
     light *= clamp(1.0 + 0.8 * close * (N.y - facet.y * sign(dot(facet, N))), 0.6, 1.5) * mix(1.0, open / max(vLit.w, 0.05), 0.8);
@@ -297,7 +299,8 @@ void main() {
     // Thorn and prickly pear on what is not a cliff, thicker here than there, and the banks of old terraces: they show through the snow.
     float thick = 0.28 + 0.56 * smoothstep(0.38, 0.62, fbm(vP.xz * 0.045 + 9.0)), tiny = 1.0 - smoothstep(0.4, 1.3, px);
     float bank = smoothstep(0.62, 0.86, abs(fract((y + 4.0 * fbm(vP.xz * 0.05)) / 4.6) - 0.5) * 2.0) * smoothstep(52.0, 40.0, y);
-    float scrub = mix(thick, smoothstep(-0.05, 0.05, thick - 0.5 + 1.5 * (fbm(vP.xz * 0.55) - 0.5)), tiny);
+    float scrub = thick;
+    if (tiny > 0.0) scrub = mix(thick, smoothstep(-0.05, 0.05, thick - 0.5 + 1.5 * (fbm(vP.xz * 0.55) - 0.5)), tiny);
     scrub = clamp(scrub + 0.35 * bank * broad, 0.0, 1.0) * smoothstep(1.0, 9.0, y);
     albedo = mix(albedo, vec3(0.080, 0.078, 0.052) * (1.0 + 1.6 * fine), scrub * (1.0 - cliff) * 0.85);
     // Snow lies where there is somewhere for it to lie: ledges, shelves and terraces.
@@ -306,7 +309,8 @@ void main() {
     // Rammed in courses, washed by nine centuries.
     float course = abs(fract(y / 0.88) - 0.5) * 2.0;
     light *= mix(1.2, 1.0, close); // smooth walls over broken rock: from afar only their light tells them apart
-    albedo = vec3(0.54, 0.425, 0.31) * (1.0 + 1.0 * (fbm(vec2(along * 0.55, y * 0.14)) - 0.5) * broad + 1.1 * fine) * (1.0 - 0.28 * smoothstep(0.75, 0.97, course) * smoothstep(0.36, 0.60, fbm(vec2(along * 0.33, y * 0.7 + 3.0))) * close);
+    albedo = vec3(0.54, 0.425, 0.31) * (1.0 + 1.0 * (fbm(vec2(along * 0.55, y * 0.14)) - 0.5) * broad + 1.1 * fine);
+    if (close > 0.0) albedo *= 1.0 - 0.28 * smoothstep(0.75, 0.97, course) * smoothstep(0.36, 0.60, fbm(vec2(along * 0.33, y * 0.7 + 3.0))) * close;
   } else if (kind == ${BRICK}) {
     albedo = vec3(0.45, 0.255, 0.16) * (1.0 + 0.4 * fine);
   } else if (kind == ${CONCRETE}) {
@@ -379,11 +383,11 @@ void main() {
 
 export function buildMonteagudo(shared: Shared): THREE.Group {
   const street = streetLamps(), model = new Model({ ...floods(), street })
-  crag(model)
   castle(model)
   plinth(model)
   christ(model)
   village(model, street)
+  crag(model) // the last one: it is what costs most to paint, and the rest hides a good part of it
 
   const { count, at, face, lit, index } = model
   const geometry = new THREE.BufferGeometry(), sheet = new THREE.BufferGeometry()
@@ -401,7 +405,7 @@ export function buildMonteagudo(shared: Shared): THREE.Group {
     mesh.renderOrder = order
     group.add(mesh)
   }
-  add(geometry, -20, new THREE.ShaderMaterial({ uniforms: { ...shared, uFoot }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide }))
+  add(geometry, -20, new THREE.ShaderMaterial({ uniforms: { ...shared, uFoot }, vertexShader: VERTEX, fragmentShader: FRAGMENT }))
   // Only where it was drawn is there anything nearer than this.
   add(sheet, -19, new THREE.ShaderMaterial({ uniforms: { uFoot }, vertexShader: SEAL_VERTEX, fragmentShader: SEAL_FRAGMENT, colorWrite: false, depthFunc: THREE.GreaterDepth }))
   add(sheet, 7.1, new THREE.ShaderMaterial({ uniforms: { uFoot }, vertexShader: HALO_VERTEX, fragmentShader: HALO_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }))

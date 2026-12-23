@@ -28,7 +28,7 @@ describe('a front', () => {
 })
 
 describe('the ride', () => {
-  const screens = [[1280, 800], [1920, 1080], [390, 844], [768, 1024], [844, 390], [2560, 1080]] as const
+  const screens = [[278, 817], [320, 568], [740, 360], [1280, 800], [1920, 1080], [390, 844], [768, 1024], [844, 390], [2560, 1080]] as const
   it.each(screens)('at %d by %d keeps every article on whole panes of the glass', (width, height) => {
     for (const count of [1, 2, 3, 6, 25, 80]) {
       const frame = frameFor(width, height, count, strips[0].wide)

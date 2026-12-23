@@ -5,12 +5,14 @@
  */
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
-import { farMaterial, kindsOf } from './crownsFar'
+import { card, farMaterial, kindsOf } from './crownsFar'
 import { CYPRESS, FIG, grow, JACARANDA, KEPT, LAUREL, ORANGE, PALM, PINE, PLANE, pole } from './crownsGrow'
 import { paintBoughs } from './crownsLeaves'
 import { CROWN_FRAGMENT, CROWN_VERTEX, TURNS } from './crownsShader'
+import { MAP_MIN, MAP_SIZE } from './format'
 import type { Materials, Shared } from './materials'
 import { setByHand } from './grounds'
+import { buildLawn } from './lawn'
 import { Places, Sight } from './nearField'
 import { along, readPaths, type Spot } from './paths'
 
@@ -29,8 +31,8 @@ const KNOWN: readonly { line: readonly [number, number, number, number]; aside: 
   { line: [-146, -570, -113, -388], aside: 13, kind: PLANE, radius: 4.6, height: 15.5 }, // Alfonso X
   { line: [-333, -228, -323, -158], aside: 7, kind: PLANE, radius: 5.8, height: 14.5 }, // Gran Vía by San Esteban
   { line: [-326, -420, -313, -230], aside: 14, kind: LAUREL, radius: 2.7, height: 8.2 }, // Gran Vía
-  { line: [-80, -323, -80, -322], aside: 4, kind: FIG, radius: 9.4, height: 15 }, // Santo Domingo
-  { line: [-66, -323, -64, -321], aside: 4, kind: FIG, radius: 5.5, height: 11 },
+  { line: [-80, -323, -80, -322], aside: 4, kind: FIG, radius: 7.8, height: 10.5 }, // Santo Domingo
+  { line: [-66, -323, -64, -321], aside: 4, kind: PLANE, radius: 4.6, height: 11 },
   { line: [-64, -315, -42, -303], aside: 5, kind: PALM, radius: 3.4, height: 11 },
   { line: [-83, -298, -80, -294], aside: 5, kind: PLANE, radius: 5, height: 9.5 },
   { line: [8, 221, 12, 221], aside: 5, kind: FIG, radius: 8.5, height: 13 },
@@ -38,13 +40,14 @@ const KNOWN: readonly { line: readonly [number, number, number, number]; aside: 
 ]
 /** Those the map lacks: from, to, metres between them, kind, radius, height; the last ones burn at Christmas. */
 const PLANTED: readonly (readonly [number, number, number, number, number, number, number, number, 0 | 1])[] = [
-  [-41, -330, -41, -330, 1, FIG, 14.5, 24, 1], // the fig of Santo Domingo, of 1893
+  [-37.2, -329.6, -37.2, -329.6, 1, FIG, 11.2, 23.5, 1], // the fig of Santo Domingo, of 1893
   [-154, 351, -154, 351, 1, FIG, 11, 17, 0], [-146, 370, -146, 370, 1, FIG, 13, 19, 0], [-133, 391, -133, 391, 1, FIG, 13, 19, 0], // the figs of Floridablanca
   [-127, 414, -127, 414, 1, FIG, 14, 20, 0], [-120, 436, -120, 436, 1, FIG, 13, 20, 0],
   [-111, 455, -111, 455, 1, FIG, 13, 19, 0], [-94, 459, -94, 459, 1, FIG, 11.5, 17, 0], [-103, 473, -103, 473, 1, FIG, 12.5, 18, 0], // one roof of forty metres, by the bandstand
   [-157, -633, -166.3, -692.5, 8.6, PLANE, 4.7, 15.5, 1], [-147, -633, -155.6, -692.5, 8.6, PLANE, 4.7, 15.5, 1], // the upper half of Alfonso X, broken by a street
   [-169, -709.5, -181, -786, 8.6, PLANE, 4.7, 15.5, 1], [-158, -709.5, -169, -786, 8.6, PLANE, 4.7, 15.5, 1],
   [-190, 117.4, -186, 117.6, 4, PALM, 2.7, 14, 1], [-133, 121.4, -121, 122.6, 5.5, PALM, 2.8, 14.5, 1],
+  [-110.4, 120.2, -107.5, 121.6, 2.9, CYPRESS, 1.25, 14, 0], // the two by the bishop's palace, clear of its wall
   // Plaza Circular, tree by tree: figs north-east, south-east, south-west and west
   [-178.2, -913.6, -178.2, -913.6, 1, FIG, 11, 16, 0], [-167.2, -905.6, -167.2, -905.6, 1, FIG, 9, 14.5, 0],
   [-165.2, -841.6, -165.2, -841.6, 1, FIG, 8, 13, 0], [-155.2, -842.6, -155.2, -842.6, 1, FIG, 8.5, 14, 0],
@@ -65,9 +68,11 @@ const PLANTED: readonly (readonly [number, number, number, number, number, numbe
 /** Numbers per tree: x z turn chance, radius height kind marks, lamp x y z strength. */
 const FIELDS = 12
 const GARLAND = 1, PAVED = 2
+/** What `data.mask` says of the river and the ponds. */
+const WATER = 2
 
 function survey(data: CityData): Float32Array {
-  const { trees, crowns, lamps } = data
+  const { trees, crowns, lamps, mask } = data
   const rows: number[] = []
   const nearLamps = new Places(lamps, 5)
   const route: number[] = [], spot: Spot = { x: 0, z: 0, dx: 0, dz: 0 }
@@ -110,6 +115,7 @@ function survey(data: CityData): Float32Array {
   for (let i = 0; i < trees.length; i += 4) {
     const x = trees[i]!, z = trees[i + 1]!, chance = trees[i + 3]! / 255, other = (chance * 7.13) % 1
     if (Math.hypot(x + 192.2, z + 874.6) < 66) continue // the island of the Plaza Circular is all in PLANTED
+    if (mask[Math.floor(z - MAP_MIN.z) * MAP_SIZE + Math.floor(x - MAP_MIN.x)] === WATER) continue // counted before the river had its true banks
     const crown = crowns[i / 4]!
     let kind = trees[i + 2]!, radius = 0, height = 0, hidden = false
     if (kind !== PALM && kind !== CYPRESS && setByHand(x, z)) continue
@@ -142,12 +148,17 @@ function survey(data: CityData): Float32Array {
 
 // --- The ones near enough to draw --------------------------------------------------------------
 
+/** Leaves go after the ground: each time one goes back to them, the card has to finish with all that is behind. */
+const LEAVES = 1.5
+
 /** A crowd whose instances are twelve numbers instead of a matrix. */
 class Grove {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>
+  readonly solid: THREE.Mesh<THREE.InstancedBufferGeometry> | null = null
   private readonly buffer: THREE.InstancedInterleavedBuffer
   private used = 0
-  constructor(source: THREE.BufferGeometry, material: THREE.Material, private readonly capacity: number) {
+  /** `solid`: the same trees again with another material, for what has no holes: a geometry of its own, or the first corners of the other. */
+  constructor(source: THREE.BufferGeometry, material: THREE.Material, private readonly capacity: number, solid?: { material: THREE.Material; part: THREE.BufferGeometry | number }) {
     const geometry = new THREE.InstancedBufferGeometry()
     geometry.index = source.index
     for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute)
@@ -157,6 +168,14 @@ class Grove {
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
+    this.mesh.renderOrder = LEAVES
+    if (!solid) return
+    const whole = new THREE.InstancedBufferGeometry(), { part } = solid
+    whole.index = typeof part === 'number' ? source.index : part.index
+    for (const [name, attribute] of Object.entries(geometry.attributes)) whole.setAttribute(name, attribute)
+    if (typeof part === 'number') whole.setDrawRange(0, part)
+    this.solid = new THREE.Mesh(whole, solid.material)
+    this.solid.frustumCulled = this.solid.matrixAutoUpdate = false
   }
   start(): void { this.used = 0 }
   add(rows: Float32Array, from: number): void {
@@ -166,8 +185,10 @@ class Grove {
     this.used += 1
   }
   finish(): void {
-    this.mesh.geometry.instanceCount = this.used
-    this.mesh.visible = this.used > 0
+    for (const mesh of this.solid ? [this.mesh, this.solid] : [this.mesh]) {
+      mesh.geometry.instanceCount = this.used
+      mesh.visible = this.used > 0
+    }
     this.buffer.clearUpdateRanges()
     this.buffer.addUpdateRange(0, this.used * FIELDS)
     this.buffer.needsUpdate = true
@@ -182,20 +203,22 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
   // opaque: its alpha adds up, and it is full already.
   const cut: THREE.ShaderMaterialParameters = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }
   const variant = (defines: Record<string, string>): THREE.ShaderMaterial => {
-    const material = new THREE.ShaderMaterial({ ...cut, side: THREE.DoubleSide, vertexShader: CROWN_VERTEX, fragmentShader: CROWN_FRAGMENT, defines })
+    const material = new THREE.ShaderMaterial({ ...('SOLID' in defines ? {} : cut), side: THREE.DoubleSide, vertexShader: CROWN_VERTEX, fragmentShader: CROWN_FRAGMENT, defines })
     material.uniforms = uniforms
     return material
   }
-  const close = variant({}), middle = variant({ MID: '' }), far = farMaterial(grown, uniforms, small, cut)
+  const close = variant({}), middle = variant({ MID: '' }), closeSolid = variant({ SOLID: '' }), middleSolid = variant({ MID: '', SOLID: '' }), far = farMaterial(grown, uniforms, small, cut), { rim, middle: core } = card()
   close.addEventListener('dispose', () => painted.boughs.dispose())
   const rows = survey(data), total = rows.length / FIELDS
-  const near = grown.map(({ near: whole }) => new Grove(whole, close, 160)), mid = grown.map(({ mid: some }) => new Grove(some, middle, 420))
+  const near = grown.map(({ near: whole, solid }) => new Grove(whole, close, 160, { material: closeSolid, part: solid[0] })), mid = grown.map(({ mid: some, solid }) => new Grove(some, middle, 420, { material: middleSolid, part: solid[1] }))
   const lights = grown.map(({ bulbs }) => bulbs && new Grove(bulbs, close, 160))
-  const pictures = new Grove(new THREE.PlaneGeometry(2, 2), far.material, total), poles = new Grove(pole(), variant({ MID: '', POLE: '' }), total)
+  const pictures = new Grove(rim, far.material, total, { material: far.solid, part: core }), poles = new Grove(pole(), variant({ MID: '', POLE: '' }), total)
   // The camera has them taken before it first draws one.
-  pictures.mesh.onBeforeRender = (renderer) => far.develop(renderer)
+  pictures.mesh.onBeforeRender = pictures.solid!.onBeforeRender = (renderer) => far.develop(renderer)
   const all = [...near, ...mid, ...lights.filter((one) => one !== null), poles, pictures]
-  for (const grove of all) group.add(grove.mesh)
+  for (const { mesh, solid } of all) group.add(mesh, ...(solid ? [solid] : []))
+  const lawn = buildLawn(data, uniforms)
+  group.add(lawn.group)
 
   const last = new THREE.Vector3(Infinity, 0, 0), sight = new Sight()
   const by = (a: readonly [number, number], b: readonly [number, number]): number => a[0] - b[0]
@@ -203,6 +226,7 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
   const ROOM = 7
   const update = (eye: THREE.Vector3, camera?: THREE.Camera): void => {
     const scale = camera ? (shared.uHeight.value * camera.projectionMatrix.elements[5]!) / 2 : 1700
+    lawn.update(eye, camera)
     if (eye.distanceToSquared(last) < ROOM * ROOM && !sight.turned(camera) && Math.abs(scale / zoom.value - 1) < 0.02) return
     last.copy(eye)
     zoom.value = scale
@@ -210,7 +234,7 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
     for (const grove of all) grove.start()
     // From the street, houses hide most of what is far; from the air, nothing does.
     const most = eye.y > 45 ? 1500 : small ? 300 : 420
-    const front: [number, number][] = [], back: [number, number][] = []
+    const front: [number, number][] = [], back: [number, number][] = [], off: [number, number][] = []
     for (let o = 0; o < rows.length; o += FIELDS) {
       const dx = rows[o]! - eye.x, dz = rows[o + 1]! - eye.z, flat = dx * dx + dz * dz
       if (flat > most * most) continue
@@ -218,7 +242,7 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
       if (!sight.sees(rows[o]!, height / 2, rows[o + 1]!, Math.max(radius, height / 2), d)) continue
       // Both measures as in `crownsShader.ts`: there the one fades as the other comes in.
       const turns = (scale * Math.max(height, 2 * radius)) / TURNS
-      if (d > turns * 0.86 - ROOM) { pictures.add(rows, o); if (kind === PALM) poles.add(rows, o) }
+      if (d > turns * 0.86 - ROOM) { off.push([d, o]); if (kind === PALM) poles.add(rows, o) }
       if (d > turns + ROOM) continue
       if (grown[kind]!.card * radius * scale > 46 * Math.sqrt(KEPT) * (d - ROOM)) front.push([d, o])
       else back.push([d, o])
@@ -229,6 +253,7 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
       groves[kind]!.add(rows, o)
       if (rows[o + 7]! % 2) lights[kind]?.add(rows, o)
     }
+    for (const [, o] of off.sort(by)) pictures.add(rows, o)
     for (const grove of all) grove.finish()
   }
   return { group, update }

@@ -47,6 +47,8 @@ export function along(path: Path, s: number, out: Spot): Spot {
 }
 
 export class Terrain {
+  /** Before the stalls of the markets, x z and which way whoever buys there looks. */
+  readonly counters: number[] = []
   constructor(private readonly mask: Uint8Array) {}
   /** 0 free, 1 wall, 2 water, 3 roadway; walls all round the map. */
   kind(x: number, z: number): number {

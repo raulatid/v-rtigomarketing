@@ -194,14 +194,14 @@ function shield(m: Mason, u: number, y: number, w: number, h: number, d: number,
   for (const [o, k] of [[0.25, 0.75], [-0.2, 0.33]] as const) { leaf(m, u + o * w, y + k * h, 1.1, h * 0.36, w * 0.24, e, out * 0.4, p); leaf(m, u + (o + 0.08) * w, y + (k - 0.03) * h, 2.4, h * 0.22, w * 0.1, e, out * 0.3, p) }
 }
 /** A flag on a leaning pole: its cloth in upright bands, the way it falls when there is no wind. */
-function flag(m: Mason, u: number, y: number, d: number, bands: readonly Paint[], h = 2.5, lean = 1.1): void {
+export function flag(m: Mason, u: number, y: number, d: number, bands: readonly Paint[], h = 2.5, lean = 1.1): void {
   const pole = paint(0xc4c4c0, 'iron'), n = bands.length
   m.quad([u - 0.03, y, d], [u + 0.03, y, d], [u + 0.03, y + h, d + lean], [u - 0.03, y + h, d + lean], pole)
   const at = (s: number, t: number): Spot => [u + 0.03 + s * 0.46, y + h * 0.97 - s * 0.55 - t * h * 0.58, d + lean * (0.97 - t * 0.55) + (s % 0.7) * 0.18]
   bands.forEach((p, i) => m.quad(at(i / n, 1), at((i + 1) / n, 1), at((i + 1) / n, 0), at(i / n, 0), p))
 }
 const RED = paint(0xb8141c, 'plaster'), YELLOW = paint(0xe8b21c, 'plaster'), CRIMSON = paint(0x86142c, 'plaster'), CRIMSON_FOLD = paint(0x6d0f22, 'plaster'), BLUE = paint(0x1f3c96, 'plaster'), BLUE_FOLD = paint(0x182f78, 'plaster')
-const SPAIN = [RED, YELLOW, RED] as const, REGION = [CRIMSON, CRIMSON_FOLD, CRIMSON] as const, EUROPE = [BLUE, BLUE_FOLD, BLUE] as const
+export const SPAIN = [RED, YELLOW, RED] as const, REGION = [CRIMSON, CRIMSON_FOLD, CRIMSON] as const, EUROPE = [BLUE, BLUE_FOLD, BLUE] as const
 
 // --- Banco de España, on the Gran Vía ---------------------------------------------------------------------
 const ASHLAR = paint(0xc9b48c), CUT = paint(0xcdb992, 'plaster'), JOINT = paint(0x857658, 'plaster'), MARBLE = paint(0xb9bbbb), BLIND = paint(0x6b4d3c, 'plaster'), LEAD = paint(0x6d747c, 'plaster')

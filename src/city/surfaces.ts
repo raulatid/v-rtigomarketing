@@ -12,7 +12,8 @@ const COLOURS = 16
 const LAYERS = 18
 const GREYS = [
   [16, 2, 3], // how high each tile stands
-  [17, 16, 0], [18, 16, 1], [19, 16, 2], [23, 16, 3], // where snow stays, its lit side, weather on walls, wear on roads
+  [17, 16, 0], [18, 16, 1], [19, 16, 2], // where snow stays, its lit side, weather on walls; the fourth is what was done to those walls, drawn here
+  [23, 0, 3], // wear on roads
   [20, 17, 0], [21, 17, 1], [22, 17, 2], // what flat roofs are laid with: painted tile, bitumen, gravel; the fourth is trodden snow, drawn here
 ] as const
 
@@ -61,6 +62,75 @@ function paintTracks(side: number): Uint8ClampedArray {
   return g.getImageData(0, 0, side, side).data
 }
 
+/**
+ * Fourteen metres of a wall's history, half of grey where nothing happened: coats of paint that do not match, patches of new
+ * render, places where it fell, and what ran down from sills and gutters. Its shapes are from half a metre to six, so they
+ * are still there when the grain of the wall is lost.
+ */
+function paintHistory(side: number): Uint8ClampedArray {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = side
+  const g = canvas.getContext('2d', { willReadFrequently: true })!, random = seeded(67), metre = side / 14
+  const between = (a: number, b: number): number => a + (b - a) * random()
+  g.fillStyle = 'rgb(128 128 128)'
+  g.fillRect(0, 0, side, side)
+  /** Drawn again over the edges it crosses. */
+  const lay = (x: number, y: number, reach: number, draw: () => void): void => {
+    for (const i of [-14, 0, 14]) for (const j of [-14, 0, 14]) {
+      if (x + i + reach < 0 || x + i - reach > 14 || y + j + reach < 0 || y + j - reach > 14) continue
+      g.save()
+      g.scale(metre, metre)
+      g.translate(x + i, y + j)
+      draw()
+      g.restore()
+    }
+  }
+  /** An outline that no hand drew: `rough` is how far it strays. */
+  const blot = (w: number, h: number, rough: number, n: number, square: number): Path2D => {
+    const path = new Path2D()
+    let stray = 0
+    for (let k = 0; k < n; k += 1) {
+      const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a)
+      stray = stray * 0.55 + (random() - 0.5) * rough
+      const q = 1 + stray
+      path.lineTo(Math.sign(c) * Math.abs(c) ** square * w * q, Math.sign(s) * Math.abs(s) ** square * h * q)
+    }
+    path.closePath()
+    return path
+  }
+  // Coats: whole stretches a shade lighter or darker, as far as the scaffold went that time.
+  for (let i = 0; i < 26; i += 1) {
+    const w = between(0.8, 3.2), h = between(0.5, 2.2), path = blot(w, h, 0.05, 40, 0.28), tone = random() < 0.5 ? 0 : 255, much = between(0.08, 0.2)
+    lay(random() * 14, random() * 14, 4, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone} / ${much})`; g.fill(path) })
+  }
+  // Runs, from a point down.
+  for (let i = 0; i < 90; i += 1) {
+    const long = between(0.7, 5), wide = between(0.05, 0.3), much = between(0.12, 0.42), lean = between(-0.03, 0.03)
+    lay(random() * 14, random() * 14, 5.2, () => {
+      const down = g.createLinearGradient(0, 0, 0, long)
+      down.addColorStop(0, `rgb(20 20 20 / ${much})`)
+      down.addColorStop(0.3, `rgb(20 20 20 / ${much * 0.62})`)
+      down.addColorStop(1, 'rgb(20 20 20 / 0)')
+      g.fillStyle = down
+      for (const k of [1, 0.55]) { g.beginPath(); g.moveTo(-wide * k * 0.35, 0); g.lineTo(wide * k * 0.35, 0); g.lineTo(wide * k + lean * long, long); g.lineTo(-wide * k + lean * long, long); g.fill() }
+    })
+  }
+  // Mended: new render, squared off with the float.
+  for (let i = 0; i < 9; i += 1) {
+    const w = between(0.22, 1), h = between(0.18, 0.7), path = blot(w, h, 0.09, 30, 0.45), tone = between(196, 226)
+    lay(random() * 14, random() * 14, 1.4, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone})`; g.fill(path) })
+  }
+  // Fallen: in clusters, a large one and its crumbs.
+  for (let i = 0; i < 11; i += 1) {
+    const x = random() * 14, y = random() * 14, size = between(0.16, 0.95)
+    for (let k = 0; k < 7; k += 1) {
+      const small = k ? size * between(0.08, 0.34) : size, path = blot(small * between(0.8, 1.5), small, 0.62, 46, 0.9), tone = between(14, 34)
+      lay(x + (k ? between(-1.5, 1.5) * size : 0), y + (k ? between(-1.3, 1.3) * size : 0), 2.2, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone})`; g.fill(path) })
+    }
+  }
+  return g.getImageData(0, 0, side, side).data
+}
+
 export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture> {
   const image = await loadImage(url)
   // A telephone has a third of the pixels to spend them on.
@@ -78,8 +148,7 @@ export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture>
     const grey = cell(from)
     for (let k = 0, o = layer * bytes + channel; k < bytes; k += 4) data[o + k] = grey[k]!
   }
-  const trodden = paintTracks(side)
-  for (let k = 0, o = (LAYERS - 1) * bytes + 3; k < bytes; k += 4) data[o + k] = trodden[k]!
+  for (const [drawn, layer] of [[paintTracks(side), 17], [paintHistory(side), 16]] as const) for (let k = 0, o = layer * bytes + 3; k < bytes; k += 4) data[o + k] = drawn[k]!
   const texture = new THREE.DataArrayTexture(data, side, side, LAYERS)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   texture.minFilter = THREE.LinearMipmapLinearFilter

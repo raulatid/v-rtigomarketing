@@ -444,6 +444,10 @@
   .site-menu-layer .site-nav a:nth-child(n) { clip-path: none; margin: 0; }
   .site-menu-layer .site-nav a + a { border-left: 4px solid #070a12; }
   .site-menu-layer .site-nav a:nth-child(n) .site-nav__words { left: 14px; right: 14px; bottom: 14px; }
+  .site-menu-layer .site-nav a:first-child .site-nav__words { left: max(14px, env(safe-area-inset-left)); }
+  .site-menu-layer .site-nav a:last-child .site-nav__words { right: max(14px, env(safe-area-inset-right)); }
+  /* Two lines each, whatever they say, so that the three names stand level. */
+  .site-menu-layer .site-nav__words span { min-height: 2.6em; }
   .site-menu-layer .site-nav__words strong { font-size: 26px; }
   .site-menu-layer .site-nav__arrow { display: none; }
 }

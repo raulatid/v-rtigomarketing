@@ -42,6 +42,8 @@
 .letter-mark { position: absolute; top: 14px; right: 46px; width: 52px; }
 .letter-mark svg { display: block; width: 100%; fill: #ece3d2; filter: drop-shadow(-0.7px -0.9px 0.5px rgba(96, 72, 40, 0.55)) drop-shadow(0.8px 1px 0.4px rgba(255, 255, 255, 0.95)); }
 @media (max-width: 767px) { .letter-mark { top: 0; right: 40px; width: 40px; } }
+/* No room for it beside the greeting. */
+@media (max-width: 340px) { .letter-sheet:not([data-sent]) .letter-mark { display: none; } }
 /* On the answer it heads the card. */
 [data-letter] .letter-sheet[data-sent] { padding-top: 104px; }
 [data-sent] .letter-mark { top: 16px; right: calc(50% - 29px); width: 58px; }

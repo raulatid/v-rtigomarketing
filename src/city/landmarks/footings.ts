@@ -2,7 +2,9 @@
 import { type CityIndex, MAP_SIZE } from '../format'
 import { raster } from '../raster'
 import { DYKE_LINE, DYKE_NORTH, DYKE_SOUTH } from '../grounds'
+import { ZARAICHE } from './dials'
 import type { Point } from './mason'
+import { SQUARE_SOLIDS } from './santoDomingoPlan'
 import { triangles } from './triangles'
 
 /** The feet of all of them, on the map of what cannot be ridden or walked through. */
@@ -14,6 +16,12 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   for (const [x, z, r] of [[-405.5, -27.6, 3.4], [-372.2, -64, 2.6]] as const) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
   // The orange trees before the porch of the Romea.
   stand([[-197.3, -293.2], [-184.6, -292.9], [-184.6, -291.7], [-197.3, -292]], mask)
+  // Of Santa Clara, the wing over the lane, that the cadastre does not draw, and the yard before the church.
+  stand([[-202.3, -383], [-187.4, -382.6], [-188.4, -445], [-203.9, -444.6]], mask)
+  stand([[-149, -379.3], [-134.2, -383], [-133.7, -391.2], [-135.5, -397], [-149.6, -392]], mask)
+  stand([ZARAICHE.west, ZARAICHE.east, ZARAICHE.back, ZARAICHE.home], mask)
+  // The planters, the stands and the fence of Santo Domingo.
+  for (const ring of SQUARE_SOLIDS) stand(ring, mask)
   // The Malecón is a wall as wide as a street.
   DYKE_LINE.forEach((b, i) => {
     const a = DYKE_LINE[i - 1]

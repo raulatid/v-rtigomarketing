@@ -54,7 +54,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
   await frame()
   // One plate for each client; its logo comes when it comes.
   const width = small || n > MOST ? 512 : 768, plates = items.map(() => new Board(width, Math.round((width * PLATE.h) / PLATE.w), renderer))
-  const logos: boolean[] = []
+  const logos: Awaited<ReturnType<typeof paintPlate>>[] = []
   for (const [i, one] of items.entries()) { logos.push(await paintPlate(plates[i]!, one, type)); if (i % 2) await frame() }
   const sheet = new THREE.PlaneGeometry(PLATE.w, PLATE.h)
   const places: Place[] = Array.from({ length: SLOTS }, () => ({
@@ -122,7 +122,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
       for (const plate of free.plates) {
         const { uMap, uTrue } = (plate.material as THREE.ShaderMaterial).uniforms
         uMap!.value = plates[i]!.texture
-        uTrue!.value = logos[i] ? 1 : 0
+        uTrue!.value = logos[i]!.logo ? 1 : 0
       }
     }
     born = true
@@ -145,15 +145,15 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
       place.up = h
       const near = item === pointed ? 1 : 0, ahead = Math.max(0, 1 - Math.abs(d) * 1.6)
       place.hot += (near - place.hot) * Math.min(1, elapsed * 10)
-      const x = RING.x + cos * (SLAB.ring + ahead * place.hot * 0.12), z = RING.z + sin * (SLAB.ring + ahead * place.hot * 0.12), top = RING.sand - 0.12 + (SLAB.h + 0.12) * h
+      const x = RING.x + cos * SLAB.ring, z = RING.z + sin * SLAB.ring, top = RING.sand - 0.12 + (SLAB.h + 0.12) * h
       matrix.makeRotationY(Math.PI / 2 - angle).setPosition(x, top - SLAB.h / 2, z)
       slabs.setMatrixAt(k, matrix)
       slab.set(x, z, cos, sin)
       const glow = smooth(0, 0.25, h) * (0.75 + 0.5 * place.hot + 0.35 * ahead) * (1 + 1.6 * Math.exp(-Math.max(0, now - place.born) * 3)) * (1 - sink)
       up.set(tint.r * glow, tint.g * glow, tint.b * glow, top)
       foot.setXYZW(k, tint.r * glow, tint.g * glow, tint.b * glow, place.hot)
-      // Its name lights up once it is out.
-      const lit = smooth(0.55, 1, h) * (2.1 + 1.2 * ahead + 1.6 * place.hot) * (1 - sink)
+      // Its name lights up once it is out; not behind the figures of the one in front, on a phone on its side.
+      const lit = smooth(0.55, 1, h) * (2.1 + 1.2 * ahead + 1.6 * place.hot) * (1 - sink) * (pose.aside ? 1 - smooth(0.3, 0.6, Math.abs(d)) : 1)
       place.plates.forEach((plate, side) => {
         plate.visible = lit > 0.01
         plate.matrix.multiplyMatrices(matrix, turned.makeRotationY(side * Math.PI).multiply(moved.makeTranslation(0, PLATE.y - RING.sand - SLAB.h / 2, SLAB.t / 2 + 0.012)))
@@ -207,7 +207,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
     if (Math.abs(camera.fov - fov) > 0.001) { camera.fov = fov; camera.updateProjectionMatrix() }
   }
   const home = (to: THREE.Vector3): THREE.Vector3 => {
-    const drift = still ? 0 : 1, right = (leaned.x * 0.55 + Math.sin(now * 0.31) * 0.12) * drift, up = (leaned.y * 0.16 + Math.sin(now * 0.23) * 0.04) * drift
+    const drift = still ? 0 : 1, right = pose.aside + (leaned.x * 0.55 + Math.sin(now * 0.31) * 0.12) * drift, up = (leaned.y * 0.16 + Math.sin(now * 0.23) * 0.04) * drift
     const cos = Math.cos(FRONT), sin = Math.sin(FRONT)
     return to.set(RING.x + cos * pose.away + sin * right, pose.eye + up, RING.z + sin * pose.away - cos * right)
   }
@@ -216,7 +216,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
     slope = Math.tan((angleHere() * Math.PI) / 360)
     const { canvas } = renderer.getContext()
     pose = stage.layout(camera.aspect, (canvas as HTMLCanvasElement).height / renderer.getPixelRatio(), slope)
-    const settled = foes.set(RING.x + Math.cos(FRONT) * 12, pose.eye, RING.z + Math.sin(FRONT) * 12)
+    const settled = foes.set(RING.x + Math.cos(FRONT) * 12 + Math.sin(FRONT) * pose.aside, pose.eye, RING.z + Math.sin(FRONT) * 12 - Math.cos(FRONT) * pose.aside)
     if (leaving >= 0) {
       const t = Math.min(1, leaving / OUT), e = t * t * (3 - 2 * t)
       open(1 - e)
@@ -306,7 +306,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
       shine()
       // The one in front speaks once it has all but stopped.
       const close = Math.abs(wrap(index - at)) < 0.24 && leaving < 0 && !held, ready = still || now > turnOf(0) + RISE * 0.6
-      if (close && ready && front !== index && stage.gone) { front = index; stage.set(items[front]!) }
+      if (close && ready && front !== index && stage.gone) { front = index; stage.set(items[front]!, logos[front]!.foot) }
       stage.step(elapsed, close && ready && front === index, front < 0 ? 0 : wrap(front - at) * gap, still, pointed >= 0 && pointed === front)
       if (still) {
         ;(curtain.material as THREE.ShaderMaterial).uniforms.uDark!.value = dark

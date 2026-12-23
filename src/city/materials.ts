@@ -6,6 +6,7 @@ import {
 } from './glsl'
 import { paintFolk } from './folk'
 import { MAP_MIN } from './format'
+import { rooftopMaterial } from './rooftops'
 import { VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './vehicleShader'
 
 /** One set of uniforms for the whole city: written once a frame, read by every material. */
@@ -44,12 +45,21 @@ export function createMaterials(shared: Shared) {
   }
   const wall = make(WALL_VERTEX, WALL_FRAGMENT, { side: THREE.DoubleSide })
   const farWall = make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide })
-  const farGround = make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide })
+  // Nobody ever sees a street or a roof from underneath: half of their triangles stop here.
+  const farGround = make(GROUND_VERTEX, GROUND_FRAGMENT)
   farGround.defines = { DISTANT: '' }
+  /** Stone without a hole in it: a single `discard`, or an alpha, and the graphics card gives up leaving out what is behind and draws it all. */
+  const monument = make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide, defines: { SOLID: '' } })
+  /** The same, for what stands too far off to tell its pores, what is behind a pane or who is in the hall. */
+  const monumentFar = make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } })
+  /** Railings, balusters and hedges: they cover as many samples of a pixel as they would. The blending keeps their alpha out of the canvas. */
+  const laced = (defines: Record<string, string>): THREE.ShaderMaterial => make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, {
+    side: THREE.DoubleSide, defines: { COVERED: '', ...defines }, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  })
   wall.addEventListener('dispose', () => shared.uFolk.value.dispose())
   return {
     prop: prop({}),
-    railing: prop({ RAILING: '' }),
+    railing: Object.assign(prop({ RAILING: '' }), { transparent: true }),
     /** Its sheet of paint is drawn with the fleet (`vehicles.ts`). */
     car: make(VEHICLE_VERTEX, VEHICLE_FRAGMENT, { uniforms: { uSheet: { value: null } } }),
     leaf: make(LEAF_VERTEX, LEAF_FRAGMENT, { side: THREE.DoubleSide }),
@@ -59,8 +69,9 @@ export function createMaterials(shared: Shared) {
     wall,
     /** The same walls, for the streets too far off to tell what is in a window (`scenery.ts` shares them out). */
     farWall,
-    roof: make(ROOF_VERTEX, ROOF_FRAGMENT, { side: THREE.DoubleSide }),
-    ground: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide }),
+    roof: make(ROOF_VERTEX, ROOF_FRAGMENT),
+    rooftop: rooftopMaterial({ ...shared }),
+    ground: make(GROUND_VERTEX, GROUND_FRAGMENT),
     farGround,
     /** Paint and iron, a hair over the asphalt. */
     mark: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
@@ -69,7 +80,7 @@ export function createMaterials(shared: Shared) {
       blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
     }),
     water: make(BANK_VERTEX, WATER_FRAGMENT, { side: THREE.DoubleSide }),
-    monument: make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide }),
+    monument, monumentFar, lace: laced({}), laceFar: laced({ DISTANT: '' }),
     sky: make(SKY_VERTEX, SKY_FRAGMENT, {
       uniforms: { uInverse: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
     }),

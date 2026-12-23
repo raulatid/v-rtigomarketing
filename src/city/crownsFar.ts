@@ -15,14 +15,31 @@ export const kindsOf = (grown: readonly Grown[]): Uniforms => ({
   uCard: { value: grown.map(({ card }) => card) },
   uBox: { value: grown.map(({ box, crowned }) => new THREE.Vector4(...box, crowned ? 1 : 0)) },
   uModel: { value: grown.map(({ radius, height }) => new THREE.Vector2(1 / radius, 1 / height)) },
+  uCore: { value: grown.map(({ core }) => new THREE.Vector3(...core)) },
 })
 
+/** The card of a tree, with its middle cut out of it: eight corners round it, and eight round the middle. */
+export function card(): { rim: THREE.BufferGeometry; middle: THREE.BufferGeometry } {
+  const corners: number[] = [], rim: number[] = [], middle: number[] = []
+  // Nothing of a tree is ever in the corners of its picture, and least of all in the lower ones.
+  const outline = [[1, -0.35], [1, 0.62], [0.72, 1], [-0.72, 1], [-1, 0.62], [-1, -0.35], [-0.55, -1], [0.55, -1]] as const
+  outline.forEach(([x, y], i) => {
+    const next = (i + 1) % 8
+    corners.push(x, y, 0, x, y, 1)
+    rim.push(i * 2, next * 2, i * 2 + 1, i * 2 + 1, next * 2, next * 2 + 1)
+    if (i > 1) middle.push(1, i * 2 - 1, i * 2 + 1)
+  })
+  const position = new THREE.Float32BufferAttribute(corners, 3)
+  return { rim: new THREE.BufferGeometry().setAttribute('position', position).setIndex(rim), middle: new THREE.BufferGeometry().setAttribute('position', position).setIndex(middle) }
+}
+
 /** `opaque`: how the cards are cut, by the samples of each pixel. */
-export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; develop: (renderer: THREE.WebGLRenderer) => void } {
+export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; develop: (renderer: THREE.WebGLRenderer) => void } {
   const side = small ? 96 : 160
   const album = new THREE.WebGLArrayRenderTarget(side, side, PICTURES * grown.length, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false })
   const material = new THREE.ShaderMaterial({ ...opaque, vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT })
-  material.uniforms = { ...uniforms, uPictures: { value: album.texture } }
+  const solid = new THREE.ShaderMaterial({ vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT, defines: { SOLID: '' } })
+  material.uniforms = solid.uniforms = { ...uniforms, uPictures: { value: album.texture } }
   material.addEventListener('dispose', () => album.dispose())
 
   let taken = false
@@ -65,5 +82,5 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
     cut.dispose()
     sheet.geometry.dispose()
   }
-  return { material, develop }
+  return { material, solid, develop }
 }

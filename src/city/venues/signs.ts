@@ -17,8 +17,16 @@ const SHARE = { wide: 0.032, tall: 0.0235 }
 const SMALLEST = 4.5, LARGEST = 60
 /** A finger needs this many pixels up and down. */
 const FINGER = 48
-/** In halves of the picture: how close to its edge a word may stand, and how far out of it a building still has one. An upright phone sees little to the sides. */
-const MARGIN = 0.05, REACH = { wide: 0.4, tall: 2.2 }
+/** In halves of the picture's width: how close to its edge a word may stand. */
+const MARGIN = 0.05
+/** In halves of its height: how far out of the picture a building still has its word. Where there is no room for the menu, all the way round the flight. */
+const REACH = { desk: 0.75, phone: 1.7 }
+/** Pixels at the top that belong to the header. */
+const HEADER = 84
+/** Of the way to its building, where a word stands: seen the same, and with no roof before it. */
+const NEARER = 0.2
+/** Halves of a word that its searchlights go along with it when the edge pushes it aside: further, they would lie down under the letters. */
+const FOLLOW = 0.35
 /** Seconds until the searchlights are up, and then for a word to be written. */
 const RAISED = 0.35, WRITTEN = 1.1
 
@@ -47,7 +55,7 @@ void main() {
   vec3 world = at.xyz + (across * p.x + up * p.y + ahead * p.z) * at.w;
   vNormal = normalize(across * normal.x + up * normal.y + ahead * normal.z);
   vTint = uTint[k];
-  vSpot = vec2(position.y, exp(-distance(cameraPosition, world) * uFogDensity * 0.1));
+  vSpot = vec2(position.y, exp(-distance(cameraPosition, world) * uFogDensity * ${(0.1 / NEARER).toFixed(2)}));
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `
@@ -125,26 +133,39 @@ function write(): { geometry: THREE.BufferGeometry; widths: number[] } {
 
 interface Box { x: number; y: number; w: number; h: number }
 /** Where one word is this frame: in the town, and on the picture (-1 to 1 both ways). */
-interface Placed { at: THREE.Vector4; across: THREE.Vector3; up: THREE.Vector3; wide: number; box: Box | null; lift: number }
+interface Placed { at: THREE.Vector4; lit: THREE.Vector4; across: THREE.Vector3; up: THREE.Vector3; wide: number; box: Box | null; lift: number; kept: number }
 
-/** How far up a word has to go to clear the ones in front of it, in the picture's own measure. */
-export function clearance(own: Box, front: readonly Box[]): number {
-  let up = 0
-  for (const one of front) {
-    if (Math.abs(one.x - own.x) > one.w + own.w + 0.03 || Math.abs(one.y - (own.y + up)) > one.h + own.h * 2.2) continue
-    up = one.y + one.h + own.h * 2.2 - own.y
+/** How far up a word has to go to clear the ones in front of it, in the picture's own measure; or down, if up there it would run into the header. */
+export function clearance(own: Box, front: readonly Box[], ceiling = Infinity): number {
+  const going = (way: 1 | -1): number => {
+    let off = 0
+    for (const one of front) {
+      if (Math.abs(one.x - own.x) > one.w + own.w + 0.03 || Math.abs(one.y - (own.y + off)) > one.h + own.h * 2.2) continue
+      off = one.y + way * (one.h + own.h * 2.2) - own.y
+    }
+    return off
   }
-  return up
+  const up = going(1)
+  return up && own.y + up + own.h > ceiling ? going(-1) : up
 }
+
+/** Where the middle of a word goes so that all of it is in the picture: a building at the side keeps it at the edge, as a signpost, and one that is too tall under the header. */
+export function whole({ x, y, w, h }: Box, margin: number, ceiling: number): [number, number] {
+  const edge = Math.max(0, 1 - w - margin)
+  return [Math.max(-edge, Math.min(edge, x)), Math.min(y, ceiling - h)]
+}
+
+/** The place of the town that is seen at a point of the picture, this far from the eye. */
+const through = (to: THREE.Vector3, camera: THREE.Camera, x: number, y: number, away: number): THREE.Vector3 => to.set(x, y, 0.5).unproject(camera).sub(camera.position).setLength(away).add(camera.position)
 
 export function buildSigns(shared: Shared, hot: THREE.Vector3, show: { value: number }, festive: boolean, still: boolean) {
   const { geometry, widths } = write(), written = new THREE.Vector3()
-  const placed: Placed[] = widths.map((wide) => ({ at: new THREE.Vector4(), across: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), wide, box: null, lift: 0 }))
-  const uniforms = { uAt: { value: placed.map(({ at }) => at) }, uAcross: { value: placed.map(({ across }) => across) } }
+  const placed: Placed[] = widths.map((wide) => ({ at: new THREE.Vector4(), lit: new THREE.Vector4(), across: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), wide, box: null, lift: 0, kept: 0 }))
+  const uAcross = { value: placed.map(({ across }) => across) }
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true,
     uniforms: {
-      ...uniforms, uTime: shared.uTime, uFogDensity: shared.uFogDensity, uHot: { value: hot }, uShow: show, uSnow: { value: festive ? 1 : 0 }, uWritten: { value: written },
+      uAt: { value: placed.map(({ at }) => at) }, uAcross, uTime: shared.uTime, uFogDensity: shared.uFogDensity, uHot: { value: hot }, uShow: show, uSnow: { value: festive ? 1 : 0 }, uWritten: { value: written },
       uUp: { value: placed.map(({ up }) => up) }, uTint: { value: SIGNS.map((id) => new THREE.Vector3(...GATES[id].sign)) },
     },
   })
@@ -152,47 +173,54 @@ export function buildSigns(shared: Shared, hot: THREE.Vector3, show: { value: nu
   mesh.name = 'signs'
   mesh.frustumCulled = false
   mesh.renderOrder = 11
-  const spot = new THREE.Vector3(), forward = new THREE.Vector3(), high = new THREE.Vector3(), flat = new THREE.Vector3()
+  const spot = new THREE.Vector3(), forward = new THREE.Vector3(), high = new THREE.Vector3(), flat = new THREE.Vector3(), end = new THREE.Vector3()
   const order = SIGNS.map((_, k) => k), far = [0, 0, 0]
   let clock = 0
   return {
-    mesh, widths, uniforms,
+    mesh, widths,
+    /** For the searchlights: where each word would be if the picture had no edges. */
+    uniforms: { uAt: { value: placed.map(({ lit }) => lit) }, uAcross },
     /** Once a frame, with the camera already where it is going to be. */
     update(elapsed: number, on: boolean, camera: THREE.PerspectiveCamera): void {
       mesh.visible = show.value > 0.01
       clock = mesh.visible ? Math.min(4, clock + (on ? elapsed : 0)) : 0
       if (!mesh.visible) return
-      written.fromArray(SIGNS.map((_, k) => (still ? 1 : Math.min(1, Math.max(0, clock - RAISED - k * 0.2) / WRITTEN))))
       camera.updateMatrixWorld()
       const tall = camera.aspect < 1, picture = 2 * Math.tan((camera.fov * Math.PI) / 360)
-      const reach = tall ? REACH.tall : REACH.wide, share = tall ? Math.min(SHARE.tall, (0.46 * camera.aspect) / Math.max(...widths)) : SHARE.wide
+      const reach = (innerWidth < 768 || tall ? REACH.phone : REACH.desk) / camera.aspect, ceiling = 1 - (2 * HEADER) / innerHeight, share = tall ? Math.min(SHARE.tall, (0.46 * camera.aspect) / Math.max(...widths)) : SHARE.wide
       SIGNS.forEach((id, k) => { const { x, z, height } = GATES[id].spot; far[k] = spot.set(x, height, z).distanceTo(camera.position) })
       order.sort((a, b) => far[a]! - far[b]!)
       const front: Box[] = []
       for (const k of order) {
-        const one = placed[k]!, { x, z, height } = GATES[SIGNS[k]!].spot, metres = far[k]! * picture
-        const size = Math.min(LARGEST, Math.max(SMALLEST, metres * share))
-        spot.set(x, height + 6 + size * 2.3, z)
-        // Turned to whoever looks, but still standing: from above, the snow on them shows.
-        forward.subVectors(camera.position, spot).normalize()
-        one.across.set(forward.z, 0, -forward.x).normalize()
+        const one = placed[k]!, { x, z, height } = GATES[SIGNS[k]!].spot, away = far[k]!, metres = away * picture
+        const size = Math.min(LARGEST, Math.max(SMALLEST, metres * share)), h = size / metres
+        flat.set(x, height + 6 + size * 2.3, z).project(camera)
+        const box = { x: flat.x, y: flat.y + h, w: (h * one.wide) / camera.aspect, h }, seen = flat.z < 1 && Math.abs(box.x) - 1 < reach && Math.abs(box.y) < 1.3
+        // Twice, since towards the sides of the picture everything is drawn wider.
+        for (let turn = 0; turn < 2; turn += 1) {
+          ;[box.x, box.y] = whole({ ...box, x: flat.x, y: flat.y + h }, MARGIN * Math.min(1, 1 / camera.aspect), ceiling)
+          through(spot, camera, box.x, box.y - h, away)
+          // Turned to whoever looks, but still standing: from above, the snow on them shows.
+          forward.subVectors(camera.position, spot).normalize()
+          one.across.set(forward.z, 0, -forward.x).normalize()
+          box.w = Math.max(...[-1, 1].map((side) => Math.abs(end.copy(spot).addScaledVector(one.across, (side * size * one.wide) / 2).project(camera).x - box.x)))
+        }
         high.crossVectors(forward, one.across)
         one.up.set(0, 1, 0).lerp(high, 0.72).normalize()
-        flat.copy(spot).project(camera)
-        const h = size / metres, w = (h * one.wide) / camera.aspect, box = { x: flat.x, y: flat.y + h, w, h }
-        const beyond = Math.abs(box.x) - 1, seen = flat.z < 1 && beyond < reach && Math.abs(box.y) < 1.3
-        // A building out of the picture keeps its word whole at the edge, as a signpost; far enough, it takes it along.
-        const edge = 1 - w - MARGIN * Math.min(1, 1 / camera.aspect) + Math.max(0, Math.min(1, beyond / reach / 0.3 - 7 / 3)) * (2 * w + 0.1)
-        box.x = Math.max(-edge, Math.min(edge, box.x))
-        spot.addScaledVector(one.across, ((box.x - flat.x) * camera.aspect * metres) / 2)
         // Two words never share a place: the one behind goes up until it clears the one in front.
-        const wanted = seen ? Math.min(0.5, clearance(box, front)) : 0
+        const wanted = seen ? Math.max(-0.5, Math.min(0.5, clearance(box, front, ceiling))) : 0
         one.lift += (wanted - one.lift) * Math.min(1, elapsed * 3)
         box.y += one.lift
-        one.at.set(spot.x, spot.y + (one.lift * metres) / 2, spot.z, size)
+        through(spot, camera, box.x, box.y - h, away * NEARER)
+        one.at.set(spot.x, spot.y, spot.z, size * NEARER)
+        through(spot, camera, flat.x + Math.max(-FOLLOW * box.w, Math.min(FOLLOW * box.w, box.x - flat.x)), box.y - h, away)
+        one.lit.set(spot.x, spot.y, spot.z, size)
+        // Too far round, it is unwritten where it stands: a word cut by the edge says nothing.
+        one.kept = still ? (seen ? 1 : 0) : Math.max(0, Math.min(1, one.kept + (seen ? elapsed : -elapsed) * 2.5))
         one.box = seen ? box : null
         if (seen) front.push(box)
       }
+      written.fromArray(placed.map(({ kept }, k) => kept * (still ? 1 : Math.min(1, Math.max(0, clock - RAISED - k * 0.2) / WRITTEN))))
     },
     /** The word under a point of a picture this many pixels tall. */
     under(right: number, up: number, pixels: number, aspect: number): VenueId | null {
