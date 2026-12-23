@@ -243,8 +243,9 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
       const power = this_.lights * dim
       lighting(elapsed, power, now)
 
+      // What shines on the stage reaches no further than the curtain: as it comes down it shuts that light in.
       const pane = now.place > 0 ? now.prop?.pane : undefined
-      if (pane) { air.uPaneAt.value.copy(pane.at); air.uPaneTo.value.copy(pane.to); air.uPaneHalf.value.copy(pane.half); air.uPaneColour.value.copy(pane.colour).multiplyScalar(this_.lights) } else air.uPaneColour.value.setScalar(0)
+      if (pane) { air.uPaneAt.value.copy(pane.at); air.uPaneTo.value.copy(pane.to); air.uPaneHalf.value.copy(pane.half); air.uPaneColour.value.copy(pane.colour).multiplyScalar(this_.lights * ease(rise.value / 0.32)) } else air.uPaneColour.value.setScalar(0)
       air.uTime.value = still ? 0 : seconds
       air.uHeight.value = renderer.domElement.height
       const glow = air.uPaneColour.value

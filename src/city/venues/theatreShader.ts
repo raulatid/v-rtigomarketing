@@ -215,7 +215,17 @@ void main() {
     float fine = 1.0 - smoothstep(0.0025, 0.011, px);
     lean = smoothstep(0.22, 0.74, fbm(q * 2.3 + floor(vP.z) * 1.7) + 0.16 * (noise(q * 11.0) - 0.5));
     albedo *= 1.0 + 0.55 * fine * (noise(q * vec2(230.0, 170.0)) - 0.5);
-    if (pattern == 24) dim = 1.0 - 0.62 * smoothstep(0.80, 1.0, vUv.x);
+    if (pattern == 24) {
+      dim = 1.0 - 0.62 * smoothstep(0.86, 1.0, vUv.x);
+      // Brass nails along the frame; from further off, the line they make.
+      vec2 nail = vec2((fract(vUv.y / 0.026) - 0.5) * 0.026, (0.925 - vUv.x) * 0.17);
+      float head = mix(smoothstep(0.0062, 0.0038, length(nail)), 0.30 * smoothstep(0.012, 0.002, abs(nail.y)), smoothstep(0.003, 0.007, px));
+      albedo = mix(albedo, vec3(0.46, 0.27, 0.075), head);
+      metal = 0.8 * head;
+      rough = mix(rough, 0.32, head);
+      sheen *= 1.0 - head;
+      N = normalize(N + head * fine * vec3(nail.x * 60.0, nail.y * 60.0, 0.0));
+    }
     if (vP.y < 1.1 && vP.z < -9.4) dim *= 0.34 + 0.66 * smoothstep(0.05, 0.78, vP.y);
   } else if (pattern == 25) {
     // Beech under old ivory paint: bare on the crown, where hands and coats go by, and what is left of a gilded fillet.

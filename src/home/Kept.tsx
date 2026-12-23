@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { isLeaving } from './newVersion'
+import { startAgain } from './newVersion'
 
 interface Props {
   children: ReactNode
@@ -13,7 +13,7 @@ export class Kept extends Component<Props, { missing: boolean }> {
   static getDerivedStateFromError(): { missing: boolean } { return { missing: true } }
   override componentDidCatch(error: Error): void {
     console.error('[home] a piece of the page did not come', error)
-    if (!isLeaving()) this.props.onMissing()
+    if (!startAgain()) this.props.onMissing()
   }
   override render(): ReactNode { return this.state.missing ? null : this.props.children }
 }

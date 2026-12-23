@@ -342,33 +342,46 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     }
   }
 
-  /** The back of a seat: a panel with a bowed head, velvet both sides in an ivory frame. */
-  const back = (c: Carver, w: number, y0: number, y1: number, z: number, lean: number, edge: number, n = 5): void => {
+  /**
+   * The back of a seat: a panel with a bowed head, velvet both sides in an ivory frame. The padded one swells from the
+   * frame and is flat only in the middle; `v` runs along the frame, for the nails.
+   */
+  const back = (c: Carver, w: number, y0: number, y1: number, z: number, lean: number, n: number, padded: boolean): void => {
     const rim: [number, number][] = [[-w, y0]]
-    for (let i = 0; i <= n; i += 1) { const a = Math.PI * (1 - i / n); rim.push([Math.cos(a) * w * (0.93 + 0.07 * Math.abs(Math.cos(a))), y1 - 0.13 + Math.sin(a) * 0.13]) }
+    // More of the steps go to the shoulders, where it bends most.
+    for (let i = 0; i <= n; i += 1) { const t = i / n, a = Math.PI * (1 - t + 0.1 * Math.sin(2 * Math.PI * t)); rim.push([Math.cos(a) * w * (0.93 + 0.07 * Math.abs(Math.cos(a))), y1 - 0.13 + Math.sin(a) * 0.13]) }
     rim.push([w, y0])
-    const deep = (y: number): number => z + (y - y0) * lean
-    for (const [s, n_] of [[0.03, 1], [-0.03, -1]] as const) {
-      const from = c.corners
-      c.vertex(0, (y0 + y1) / 2, deep((y0 + y1) / 2) + s * 1.6, 0, 0, n_, PAD, 0, 0)
-      for (const [x, y] of rim) c.vertex(x * (1 - edge * 0.5), y - (y > y0 ? edge * 0.12 : 0), deep(y) + s, x * 0.6, 0.15, n_ * 0.9, PAD, 1, y)
-      for (let i = 1; i <= rim.length; i += 1) c.face(from, from + i, from + (i % rim.length) + 1)
+    const deep = (y: number): number => z + (y - y0) * lean, mid = (y0 + y1) / 2, many = rim.length
+    let far = 0
+    const edge = rim.map(([x, y], i) => {
+      if (i) far += Math.hypot(x - rim[i - 1]![0], y - rim[i - 1]![1])
+      const [ax, ay] = rim[Math.max(0, i - 1)]!, [bx, by] = rim[Math.min(many - 1, i + 1)]!, l = Math.hypot(bx - ax, by - ay)
+      return { x, y, nx: -(by - ay) / l, ny: (bx - ax) / l, far }
+    })
+    for (const n_ of [1, -1]) {
+      const from = c.corners, rings = padded ? [[0.006, 0.021, 0.8, 1], [0.034, 0.044, 0.34, 0.8]] as const : [[0.016, 0.03, 0.5, 1]] as const
+      c.vertex(0, mid, deep(mid) + n_ * (padded ? 0.06 : 0.048), 0, 0.1, n_, PAD, 0, 0)
+      for (const [inset, out, turned, u] of rings) for (const { x, y, nx, ny, far: v } of edge) c.vertex(x - nx * inset, y - ny * inset, deep(y - ny * inset) + n_ * out, nx * turned, ny * turned + 0.1, n_ * Math.sqrt(1 - turned * turned), PAD, u, v)
+      const last = from + 1 + (rings.length - 1) * many
+      for (let i = 0; i < many; i += 1) {
+        const k = (i + 1) % many
+        c.face(from, last + i, last + k)
+        if (padded) { c.face(from + 1 + i, last + i, last + k); c.face(from + 1 + i, last + k, from + 1 + k) }
+      }
     }
     const from = c.corners
-    let far = 10
-    rim.forEach(([x, y], i) => {
-      if (i) far += Math.hypot(x - rim[i - 1]![0], y - rim[i - 1]![1])
-      const [ax, ay] = rim[Math.max(0, i - 1)]!, [bx, by] = rim[Math.min(rim.length - 1, i + 1)]!, l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l
-      for (const [j, [o, d, nz]] of ([[-0.012, 0.03, 0.8], [0.01, 0.02, 0.3], [0.01, -0.02, -0.3], [-0.012, -0.03, -0.8]] as const).entries()) c.vertex(x + nx * o, y + ny * o, deep(y) + d, nx, ny, nz, IVORY, far, j / 3)
-    })
-    for (let i = 0; i + 1 < rim.length; i += 1) for (let j = 0; j < 3; j += 1) { const k = from + i * 4 + j; c.face(k, k + 4, k + 5); c.face(k, k + 5, k + 1) }
+    for (const { x, y, nx, ny, far: v } of edge) for (const [j, [o, d, nz]] of ([[-0.012, 0.03, 0.8], [0.01, 0.02, 0.3], [0.01, -0.02, -0.3], [-0.012, -0.03, -0.8]] as const).entries()) c.vertex(x + nx * o, y + ny * o, deep(y) + d, nx, ny, nz, IVORY, 10 + v, j / 3)
+    for (let i = 0; i + 1 < many; i += 1) for (let j = 0; j < 3; j += 1) { const k = from + i * 4 + j; c.face(k, k + 4, k + 5); c.face(k, k + 5, k + 1) }
   }
-  const seat = new Carver(true)
-  back(seat, 0.265, 0.34, 1.0, 0.22, 0.14, 0.12, small ? 5 : 6)
-  seat.shade = 0.8
-  seat.add(new THREE.BoxGeometry(0.46, 0.13, 0.42), new THREE.Matrix4().makeTranslation(0, 0.42, -0.02), VELVET)
-  seat.shade = 0.9
-  for (const x of [-0.275, 0.275]) { seat.box(x - 0.022, x + 0.022, 0.02, 0.6, -0.12, 0.2, IVORY); seat.box(x - 0.03, x + 0.03, 0.6, 0.64, -0.2, 0.24, IVORY) }
+  const seatOf = (steps: number, padded: boolean): Carver => {
+    const seat = new Carver(true)
+    back(seat, 0.265, 0.34, 1.0, 0.22, 0.14, steps, padded)
+    seat.shade = 0.8
+    seat.add(new THREE.BoxGeometry(0.46, 0.13, 0.42), new THREE.Matrix4().makeTranslation(0, 0.42, -0.02), VELVET)
+    seat.shade = 0.9
+    for (const x of [-0.275, 0.275]) { seat.box(x - 0.022, x + 0.022, 0.02, 0.6, -0.12, 0.2, IVORY); seat.box(x - 0.03, x + 0.03, 0.6, 0.64, -0.2, 0.24, IVORY) }
+    return seat
+  }
   const seats: { x: number; y: number; z: number; yaw: number; tier: number }[] = []
   const wide = (z: number): number => { let w = 0; for (const p of line) if (Math.abs(p.z - z) < 0.5) w = Math.max(w, Math.abs(p.x)); return w }
   for (let row = 0; row < 16; row += 1) {
@@ -378,14 +391,18 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
       seats.push({ x, y: 0, z: z - x * x * 0.011, yaw: -x * 0.02, tier: -1 })
     }
   }
-  repeat(seat, seats, 1)
+  // The visitor goes by those of the aisle and stops behind the front rows: those are the ones upholstered in full.
+  const near = ({ x, z }: { x: number; z: number }): boolean => Math.abs(x) < 1.7 || (z < -24.4 && (!small || Math.abs(x) < 3.4))
+  repeat(seatOf(small ? 10 : 14, true), seats.filter(near), 1)
+  repeat(seatOf(small ? 7 : 10, false), seats.filter((spot) => !near(spot)), 1)
   await breathe()
 
   const chair = new Carver(true)
-  back(chair, 0.21, 0.42, 0.98, 0, 0.1, 0.16, 3)
+  back(chair, 0.21, 0.42, 0.98, 0, 0.1, small ? 3 : 6, false)
   const chairs: { x: number; y: number; z: number; yaw: number; tier: number }[] = []
   for (const [y, tier, rows] of [[0.98, 9, [0.5, 1.12]], [TIERS[0] + 0.5, 0, [0.42, 1]], [TIERS[1] + 0.5, 1, [0.42]], [TIERS[2] + 0.52, 2, [0.42]]] as const) {
-    for (const out of rows) for (let s = 0.95; s < long - 0.9; s += 0.62) {
+    // A telephone does not get to see the second row of a box.
+    for (const out of small ? rows.slice(0, 1) : rows) for (let s = 0.95; s < long - 0.9; s += 0.62) {
       if (y < 1.2 && Math.abs(s - middle) < GAP + 0.5) continue
       // None where a pier stands.
       if ((s > 1.9 && s < 3.1) || (s < long - 1.9 && s > long - 3.1)) continue

@@ -8,7 +8,9 @@ import { followVersions } from './newVersion'
 const reload = vi.fn()
 let stop: () => void
 const fail = (): void => { window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: new Error('Unable to preload CSS for /old/BlogSurface.css') })) }
-const page = (version: string, rest = ''): void => { document.body.innerHTML = `<script type="module" src="/${version}/index.js"></script>${rest}` }
+/** A building on the way in: somebody is waiting for the piece. */
+const GOING = '<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="cases" data-away="true"></div></div>'
+const page = (version: string, rest = GOING): void => { document.body.innerHTML = `<script type="module" src="/${version}/index.js"></script>${rest}` }
 /** The same tab, loaded again. */
 const again = (): void => { stop(); stop = followVersions(reload) }
 
@@ -34,7 +36,7 @@ describe('a page whose version is gone', () => {
   })
 
   it.each([['services', '#servicios'], ['cases', '#casos'], ['blog', '#blog']])('goes back into %s', (id, hash) => {
-    page('one', `<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="${id}"></div></div>`)
+    page('one', `<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="${id}" data-away="true"></div></div>`)
     fail()
     expect(location.hash).toBe(hash)
   })
@@ -48,7 +50,7 @@ describe('a page whose version is gone', () => {
   })
 
   it('does not lose what was being written', () => {
-    page('one', '<form><input /><textarea></textarea></form>')
+    page('one', `${GOING}<form><input /><textarea></textarea></form>`)
     const field = document.querySelector('textarea')!
     field.value = 'Hola'
     field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -58,6 +60,26 @@ describe('a page whose version is gone', () => {
     field.dispatchEvent(new Event('input', { bubbles: true }))
     fail()
     expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not start again for what the city fetches on its own', () => {
+    page('one', '<div class="app__scene" data-hidden="false"><div class="home-city" data-ready="true"></div></div>')
+    fail()
+    page('one', '<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="services" data-away="false"></div></div>')
+    fail()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('starts again if it was the city that did not come', () => {
+    page('one', '<div class="app__scene" data-hidden="false"><div class="home-city" data-ready="false"></div></div>')
+    fail()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays where it is without a network', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    fail()
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('stays as it is where nothing can be noted', () => {
@@ -73,6 +95,19 @@ describe('a page whose version is gone', () => {
     await act(async () => { root.render(<><p>Murcia</p><Kept onMissing={onMissing}><Suspense fallback={null}><Gone /></Suspense></Kept></>) })
     expect(box.textContent).toBe('Murcia')
     expect(onMissing).toHaveBeenCalledTimes(1)
+    act(() => root.unmount())
+  })
+
+  it('starts again for a letter that did not come', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    page('one', '')
+    fail()
+    expect(reload).not.toHaveBeenCalled()
+    const Gone = lazy(() => Promise.reject(new Error('404'))), onMissing = vi.fn(), root = createRoot(document.createElement('div'))
+    await act(async () => { root.render(<Kept onMissing={onMissing}><Suspense fallback={null}><Gone /></Suspense></Kept>) })
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(onMissing).not.toHaveBeenCalled()
     act(() => root.unmount())
   })
 })

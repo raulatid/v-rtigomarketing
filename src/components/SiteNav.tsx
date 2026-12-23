@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import { type MouseEvent, useEffect, useState } from 'react'
 import { isPlainClick } from '../app/plainClick'
 
 export type SectionId = 'services' | 'cases' | 'blog'
@@ -28,7 +28,17 @@ interface Props {
   onPoint?: (id: SectionId | null) => void
 }
 
+/** Milliseconds the menu's pictures let the page's own go first. The first touch calls them sooner. */
+const MANNERS = 6000
+
 export function SiteNav({ current = null, pictured = false, onGo, onPoint }: Props) {
+  const [called, setCalled] = useState(false)
+  useEffect(() => {
+    if (!pictured || called) return
+    const call = (): void => setCalled(true), wait = setTimeout(call, MANNERS)
+    addEventListener('pointerdown', call, { once: true, capture: true, passive: true })
+    return () => { clearTimeout(wait); removeEventListener('pointerdown', call, { capture: true }) }
+  }, [pictured, called])
   return (
     <nav className="site-nav" data-pictured={pictured || undefined} aria-label="Secciones">
       {SECTIONS.map(({ id, label, href, full, says, shot }) => (
@@ -48,7 +58,7 @@ export function SiteNav({ current = null, pictured = false, onGo, onPoint }: Pro
         >
           {pictured ? (
             <>
-              <img className="site-nav__shot" src={shot} alt="" width={900} height={645} decoding="async" fetchPriority="low" draggable={false} />
+              <img className="site-nav__shot" src={called ? shot : undefined} alt="" width={900} height={645} decoding="async" fetchPriority="low" draggable={false} />
               <span className="site-nav__words"><strong>{full}</strong><span>{says}</span></span>
               <svg className="site-nav__arrow" viewBox="0 0 32 24" aria-hidden="true"><path d="M1 12h28M19 2l10 10-10 10" /></svg>
             </>
