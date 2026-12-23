@@ -176,7 +176,6 @@ void main() {
     // Slate in long slabs, worn smooth: it gives back the ceiling, the glass and, further out, the night.
     vec2 q = vec2(dot(vP.xz, vWay.xy), dot(vP.xz, N.xz)); vec2 f = fwidth(q) + 0.0005, thin = min(vec2(1.0), 0.016 / f); float row = floor(q.y / 0.32); q.x += hash1(row) * 0.9; vec2 slab = vec2(floor(q.x / 0.9), row), at = vec2(fract(q.x / 0.9) * 0.9, fract(q.y / 0.32) * 0.32);
     float n = hash2(slab), joint = max(smoothstep(0.012 + f.x, 0.006, min(at.x, 0.9 - at.x)) * thin.x, smoothstep(0.012 + f.y, 0.006, min(at.y, 0.32 - at.y)) * thin.y), edge = vSpot.z;
-    if (edge > 0.15 + 1.1 * noise(vP.xz * 0.9) * noise(vP.xz * 3.1 + 7.0) * 2.0) discard;
     vec3 stone = vec3(0.075, 0.068, 0.060) * (0.72 + 0.5 * n) * (0.8 + 0.4 * fbm(vP.xz * 2.3)) * (1.0 - 0.55 * joint);
     float under = smoothstep(0.9, -1.2, edge);
     vec3 lit = vec3(1.0, 0.68, 0.34) * 0.48 * under * (0.7 + 0.5 * noise(vP.xz * 0.6)) + vec3(1.0, 0.75, 0.46) * 0.8 * exp(-(edge + vSpot.y) * 0.6) + streetLight(vP.xz).rgb;
@@ -186,6 +185,11 @@ void main() {
     else if (hit < -vSpot.y) back = vec3(0.55, 0.36, 0.18) * (0.35 + 0.7 * noise(vec2(dot(vP.xz + R.xz * (edge + vSpot.y) / max(-out_, 0.02), vWay.xy) * 0.7, 3.0)));
     else back = ceiling(vP.xz + R.xz * t, px * 2.0 + 0.10 + 0.02 * t) * 1.5;
     color = stone * lit + back * F * (1.0 - 0.7 * joint) * (0.55 + 0.45 * noise(vP.xz * 1.3));
+    // Out from under the canopy the snow of the pavement goes on over it, in the same patches, and the slate ends in a line.
+    float far = length(vP - cameraPosition) * 0.001;
+    vec4 lie = lain(vP.xz * 0.62, 0.62 - 1.7 * (fbm(vP.xz * 0.085 + 3.0) - 0.5) + 1.2 * smoothstep(0.7, -0.5, edge), far);
+    vec4 m = streetLight(vP.xz);
+    color = mix(color, vec3(0.72, 0.76, 0.84) * 0.9 * lie.z * (m.rgb * 0.95 + uSkyLight * m.a * 0.95), smoothstep(-0.09, 0.24, lie.w) * 0.90 * uSnow);
   } else if (kind < 2.5) color = granite(vec2(u, y), N, ray, px);
   else if (kind < 3.5) {
     // Brushed steel, gold in the light of its own lamps.

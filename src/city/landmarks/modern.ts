@@ -70,6 +70,13 @@ export function departmentStore(m: Mason, plan: readonly Point[]): void {
   m.quad([0, FRONT, 0], [long, FRONT, 0], [long, FRONT, -0.6], [0, FRONT, -0.6], TRAVERTINE)
   m.quad([long, FRONT - 1, -0.6], [0, FRONT - 1, -0.6], [0, FRONT, -0.6], [long, FRONT, -0.6], TRAVERTINE)
   bare(m, PLAIN)
+  // Its other end, that looks away from the Gran Vía, with its parapet: without it the roof of the front has nothing under it.
+  const end = m.at(LONG[1], REAR[0])
+  m.flood = { ...SODIUM, colour: [0.24, 0.2, 0.15] }
+  clad(m, 0, end, DECK - 1, FRONT, 0, TRAVERTINE)
+  m.quad([0, FRONT, 0], [end, FRONT, 0], [end, FRONT, -0.4], [0, FRONT, -0.4], TRAVERTINE)
+  m.quad([end, FRONT - 1, -0.4], [0, FRONT - 1, -0.4], [0, FRONT, -0.4], [end, FRONT, -0.4], TRAVERTINE, 0.5, 0.7)
+  joints(m, LONG[1], REAR[0], DECK, FRONT, 6)
   // The end of that wall, that looks south, and the recess beside it.
   const turn = m.at(NOTCH, LONG[0])
   bare(m, turn)
@@ -107,7 +114,7 @@ function street(m: Mason): void {
   const warm: Flood = { colour: [1.0, 0.74, 0.44], from: [0], reach: 9 }
   const { north, east, south, west } = EDGE
   // Fascias, from left to right as they are seen.
-  for (const [a, b] of [[west, south], [south, east], [east, north]] as const) {
+  for (const [a, b] of [[SOUTH[0], west], [west, south], [south, east], [east, north], [north, LONG[1]]] as const) {
     const l = m.at(a, b)
     m.flood = { ...warm, colour: [0.2, 0.15, 0.1] }
     m.panel(0, l, EAVES, DECK, 0, BRONZE)
