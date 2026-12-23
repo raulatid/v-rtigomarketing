@@ -80,6 +80,7 @@ Los documentos sustituidos por completo se mueven a [`archivo/`](archivo/), cons
 - [Cada fachada, la suya](decisiones/murcia/fachadas-del-catastro.md): una ficha por edificio leída de las fotos del Catastro; las fotos no se guardan; el sombreador y los balcones leen los mismos bytes.
 - [Murcia desde el aire](decisiones/murcia/murcia-desde-el-aire.md): la primera vista se gira, se acerca y se recorre con la mano; horizonte real; la calle se descarga sólo al bajar a ella.
 - [Tres edificios que se abren](decisiones/murcia/tres-edificios-que-se-abren.md): casos en la plaza de toros, servicios en el escenario del Romea y blog en las Torres Fuertes; un contrato común y descarga al pulsar.
+- [Rótulos y relojes](decisiones/murcia/rotulos-y-relojes.md): una palabra sobre cada edificio que se abre, del color de sus focos y siempre entera; los relojes de la Catedral y del Ayuntamiento dan la hora de Murcia.
 - [Pose de reposo](decisiones/murcia/pose-de-reposo.md): todos los hitos en plano al aterrizar.
 - [Modelo de entrada](decisiones/murcia/modelo-de-entrada.md): un puntero mueve giro y avance; el mundo sigue al dedo; ganancia e inercia propias para el dedo.
 - [Sensación de cámara](decisiones/murcia/sensacion-de-camara.md): muelles que aterrizan, zoom críticamente amortiguado, inclinación hacia el cursor.
