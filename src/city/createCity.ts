@@ -332,7 +332,7 @@ export async function createCity(options: CityOptions) {
   }
 
   // --- The three buildings that open ----------------------------------------------------
-  const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small }, {
+  const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small, warm: arrivals.sendAll }, {
     onVisit: (state) => options.onVisit?.(state),
     onChoose: (id, index) => options.onChoose?.(id, index),
     onOut(x, z) {

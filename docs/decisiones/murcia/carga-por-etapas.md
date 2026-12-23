@@ -72,3 +72,10 @@ tanto como compilarlo. Con todo listo, la primera imagen se quedaba entre 1,5 y 
 Ahora cada malla se dibuja en una esquina de 8 × 8 píxeles en cuanto su programa está escrito (`createVanguard`, en
 `arrivals.ts`), mientras se escriben los demás: la primera imagen baja a unos 115 ms y el total, medido en el motor de
 Safari con programas nunca vistos, de 7,8-10,7 s a unos 3 s en este Mac.
+
+Lo que solo sale de cerca (barandillas, copas de los árboles, el brillo de los faros en el asfalto) tiene cero copias o
+está invisible desde lejos, y por eso no se dibujaba nunca en esa esquina: se pagaba entero al bajar hacia un edificio,
+hasta un segundo parado por programa. `send` pone una copia de lo que no tenga ninguna y lo deja como estaba. Las salas
+pasan sus piezas por la misma cola (`host.warm`), y las que llegan tarde entran en la ciudad ya enviadas. Medido en el
+motor de Safari con programas nunca vistos y tamaño de móvil: los primeros trazos al entrar en el Romea bajan de unos 4,5 s a
+0,7, y entrar, de 4,5-5,4 s a 3,7-3,9. La carga no cambia.

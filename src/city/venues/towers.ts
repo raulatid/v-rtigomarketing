@@ -208,6 +208,7 @@ export const openTowers: OpenVenue<Post> = async (host) => {
   for (const one of stretches.slice(0, 3)) { deal(); renderer.initTexture(one.board.texture); await nextFrame() }
   body.group.add(group)
   await renderer.compileAsync(body.group, camera, scene)
+  await host.warm(body.group)
   body.stand()
   onShow(0)
 

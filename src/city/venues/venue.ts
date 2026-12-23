@@ -27,6 +27,8 @@ export interface VenueHost<T> {
   still: boolean
   /** A phone. */
   small: boolean
+  /** Sends every piece of this to the card, a little in each picture. After its shaders are written and before anybody sees it. */
+  warm(object: THREE.Object3D): Promise<void>
   /** Another item is now the one in front. */
   onShow(index: number): void
   /** The one in front was pressed. */

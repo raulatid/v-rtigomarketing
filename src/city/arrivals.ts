@@ -16,17 +16,44 @@ interface Stage {
   joined(extra: Extra): void
 }
 
-/** Draws something on a corner that the next picture paints over, wherever it is and whether it is seen or not: only to have it on the card. */
+/**
+ * Draws something on a corner that the next picture paints over, wherever it is and whether it is seen or not: only to have
+ * it on the card. One of whatever there are none of yet: what is only put out near the visitor (a hand rail, the leaves of a
+ * tree) would otherwise be met for the first time on the way down to it.
+ */
 export function send(renderer: THREE.WebGLRenderer, camera: THREE.Camera, object: THREE.Object3D): void {
-  const culled: THREE.Object3D[] = [], { visible } = object
-  object.visible = true
-  object.traverse((one) => { if (one.frustumCulled) { one.frustumCulled = false; culled.push(one) } })
+  const undo: (() => void)[] = []
+  object.traverse((one) => {
+    const { visible, frustumCulled, onBeforeRender } = one, mesh = one as THREE.InstancedMesh<THREE.InstancedBufferGeometry>, { geometry, count } = mesh
+    one.visible = true
+    one.frustumCulled = false
+    // It may be there to say how many are near.
+    one.onBeforeRender = () => {}
+    undo.push(() => Object.assign(one, { visible, frustumCulled, onBeforeRender }))
+    if (mesh.isInstancedMesh && !count) { mesh.count = 1; undo.push(() => { mesh.count = count }) }
+    if (geometry?.isInstancedBufferGeometry && !geometry.instanceCount) { geometry.instanceCount = 1; undo.push(() => { geometry.instanceCount = 0 }) }
+  })
   renderer.setScissor(0, 0, 8, 8)
   renderer.setScissorTest(true)
-  renderer.render(object, camera)
-  renderer.setScissorTest(false)
-  for (const one of culled) one.frustumCulled = true
-  object.visible = visible
+  try { renderer.render(object, camera) } finally {
+    renderer.setScissorTest(false)
+    for (const one of undo) one()
+  }
+}
+
+/** On its own: what hangs from it has shaders of its own. */
+function sendAlone(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: THREE.Object3D): void {
+  const { children } = mesh
+  mesh.children = []
+  try { send(renderer, camera, mesh) } finally { mesh.children = children }
+}
+
+type Programs = { currentProgram?: { isReady(): boolean } }
+const programsOf = (renderer: THREE.WebGLRenderer, { material }: THREE.Mesh) => [material].flat().map((one) => (renderer.properties.get(one) as Programs).currentProgram)
+const drawn = (root: THREE.Object3D): THREE.Mesh[] => {
+  const all: THREE.Mesh[] = []
+  root.traverse((one) => { if ((one as THREE.Mesh).material) all.push(one as THREE.Mesh) })
+  return all
 }
 
 /**
@@ -35,24 +62,18 @@ export function send(renderer: THREE.WebGLRenderer, camera: THREE.Camera, object
  * nothing moving.
  */
 export function createVanguard(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene) {
-  const left: THREE.Mesh[] = []
-  scene.traverse((one) => { if ((one as THREE.Mesh).material) left.push(one as THREE.Mesh) })
-  const written = ({ material }: THREE.Mesh): boolean => [material].flat().every((one) =>
-    (renderer.properties.get(one) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady())
+  const left = drawn(scene)
   /** Sends the next one that can go. False if there is none. */
   return (): boolean => {
-    const i = left.findIndex(written)
+    const i = left.findIndex((mesh) => programsOf(renderer, mesh).every((one) => one?.isReady()))
     if (i < 0) return false
-    const [mesh] = left.splice(i, 1) as [THREE.Mesh], { children } = mesh
-    // Those that hang from it have shaders of their own.
-    mesh.children = []
-    try { send(renderer, camera, mesh) } finally { mesh.children = children }
+    sendAlone(renderer, camera, left.splice(i, 1)[0]!)
     return true
   }
 }
 
 export function createArrivals({ renderer, scene, camera, pause, joined }: Stage, builders: readonly (() => Extra | Promise<Extra>)[]) {
-  const waiting: Extra[] = [], fresh: THREE.Object3D[] = []
+  const waiting: Extra[] = [], line: THREE.Mesh[] = [], known = new WeakSet<object>()
   let next = 0, all: Promise<void> | null = null
   /** Builds the next one. False when there are none left. */
   const ahead = async (): Promise<boolean> => {
@@ -62,14 +83,35 @@ export function createArrivals({ renderer, scene, camera, pause, joined }: Stage
     try { waiting.push(await build()) } catch (error) { console.error('[city] a piece was left out', error) }
     return true
   }
+  /** Before a picture, on a corner of it that it will paint over: a few of those in line, and no more than one that the card has to get ready for. */
+  const warm = (): void => {
+    for (let few = 0; few < 4 && line.length; few += 1) {
+      const mesh = line[0]!, fresh = programsOf(renderer, mesh).filter((one) => one && !known.has(one)) as object[]
+      if (fresh.length && few) return
+      line.shift()
+      for (const one of fresh) known.add(one)
+      sendAlone(renderer, camera, mesh)
+      if (fresh.length) return
+    }
+  }
+  /** Sends every piece of this to the card, a little in each picture, whether it is in the city yet or not. Its shaders are written. */
+  const sendAll = async (object: THREE.Object3D): Promise<void> => {
+    line.push(...drawn(object))
+    while (line.length) {
+      const before = line.length
+      await pause()
+      // Nobody is drawing.
+      if (line.length === before) warm()
+    }
+  }
   const bring = async (): Promise<void> => {
     while (waiting.length || await ahead()) {
       const extra = waiting.shift()
       await pause()
       if (!extra) continue
       await renderer.compileAsync(extra.object, camera, scene)
+      await sendAll(extra.object)
       scene.add(extra.object)
-      fresh.push(extra.object)
       joined(extra)
       await pause()
     }
@@ -77,13 +119,6 @@ export function createArrivals({ renderer, scene, camera, pause, joined }: Stage
   return {
     ahead,
     all: (): Promise<void> => (all ??= bring()),
-    /**
-     * Before a picture, on a corner of it that it will paint over: sends the last one that joined to the card, the part behind
-     * the visitor too, or the first turn of the head would stop to wait for it.
-     */
-    warm(): void {
-      const object = fresh.shift()
-      if (object) send(renderer, camera, object)
-    },
+    warm, sendAll,
   }
 }

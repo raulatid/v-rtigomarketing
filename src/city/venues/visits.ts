@@ -5,7 +5,7 @@ import { GATES, type Items, type Venue, type VenueHost, type VenueId } from './v
 /** What the page needs to know: where the visitor is, and what is in front of them. */
 export interface VisitState { id: VenueId; index: number; count: number; /** Past the gate, with the show running. */ inside: boolean }
 
-type Shared = Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' | 'materials' | 'shared' | 'data' | 'still' | 'small'>
+type Shared = Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' | 'materials' | 'shared' | 'data' | 'still' | 'small' | 'warm'>
 interface Handlers { onVisit(state: VisitState | null): void; onChoose(id: VenueId, index: number): void; /** Back in the air, over this point of the ground. */ onOut(x: number, z: number): void }
 
 const OPENERS: { [K in VenueId]: () => Promise<(host: VenueHost<Items[K][number]>) => Promise<Venue>> } = {

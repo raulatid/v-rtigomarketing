@@ -173,7 +173,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const tastes: THREE.Mesh[] = [], known = new Set<string>()
   inside.traverse((one) => {
     const mesh = one as THREE.Mesh, key = `${mesh.geometry?.id} ${(mesh.material as THREE.Material)?.id}`
-    if (!mesh.isMesh || mesh.geometry === pane || known.has(key)) return
+    if (!mesh.material || mesh.geometry === pane || known.has(key)) return
     known.add(key)
     tastes.push(mesh)
   })

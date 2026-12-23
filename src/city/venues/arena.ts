@@ -76,6 +76,8 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
   const trial = new THREE.Group()
   trial.add(twin, glass)
   await Promise.all([renderer.compileAsync(group, camera, scene), renderer.compileAsync(trial, camera, scene)])
+  await host.warm(group)
+  await host.warm(trial)
   glass.material.dispose()
   for (const texture of [...plates.map((board) => board.texture), ...stage.textures]) { renderer.initTexture(texture); await frame() }
   scene.add(group)
