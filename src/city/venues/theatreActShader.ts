@@ -356,7 +356,10 @@ void main() {
   if (round_(vAt - vec2(0.0, tall), vec2(uGlass.x, tall), uScreen.y + (uGlass.x - uScreen.x)) > 0.0) discard;
   float edge = round_(vAt - vec2(0.0, tall), vec2(uScreen.x, tall - uScreen.z), uScreen.y), lit = smoothstep(px, -px, edge);
   vec2 pixel = vec2(vAt.x + uScreen.x, vAt.y - uScreen.z) / uScreen.w;
-  vec3 shown = texture2D(uShot, vec2(pixel.x, uShotSize.y - pixel.y) / uShotSize).rgb, paper = vec3(0.973);
+  // Four looks for each pixel, from the finer picture: one alone, from the halved ones the card keeps, smears the small print.
+  vec2 at = vec2(pixel.x, uShotSize.y - pixel.y) / uShotSize, ax = dFdx(at), ay = dFdy(at);
+  vec3 shown = 0.25 * (texture2D(uShot, at + 0.125 * ax + 0.375 * ay, -1.0).rgb + texture2D(uShot, at - 0.375 * ax + 0.125 * ay, -1.0).rgb
+    + texture2D(uShot, at - 0.125 * ax - 0.375 * ay, -1.0).rgb + texture2D(uShot, at + 0.375 * ax - 0.125 * ay, -1.0).rgb), paper = vec3(0.973);
   if (pixel.y > uShotSize.y - 2.0) shown = paper;
   for (int i = 0; i < ${LINES}; i++) {
     vec4 l = uLine[i];

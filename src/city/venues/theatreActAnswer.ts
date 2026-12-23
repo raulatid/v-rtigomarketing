@@ -1,7 +1,8 @@
 /**
  * GEO: a telephone as tall as the set comes up through the trap, and on it the
  * answer that ChatGPT gave on 22 December 2026 is written again. It is the
- * capture itself, uncovered a line at a time, and cut before the next agency.
+ * capture, set again word for word at twice its size so that it can be read,
+ * uncovered a line at a time, and cut before the next agency.
  */
 import * as THREE from 'three'
 import { type Builder, ease, land } from './theatreActKit'
@@ -11,8 +12,8 @@ import { rounded, section } from './theatreForm'
 /** Metres: the width of the lit screen, the black round it, the metal, and how thick it all is. */
 const SCREEN = 4, BLACK = 0.075, METAL = 0.06, THICK = 0.5, CORNER = 0.56
 const WIDE = SCREEN + (BLACK + METAL) * 2, HIGH = WIDE * 2.08
-/** Pixels: the capture, and the telephone's own bar over it. */
-const SHOT = { w: 760, h: 1176 }, BAR = 104
+/** Pixels: the capture, and the telephone's own bar over it. The picture has two for each of them; a telephone upright does not get to show them all. */
+const SHOT = { w: 760, h: 1176 }, BAR = 104, FINE = { upright: 1.25, wide: 2 }
 /** What is seen of it: down to the last line. */
 const SEEN = METAL + BLACK + ((SHOT.h + BAR - 8) * SCREEN) / SHOT.w
 /** The pieces of the answer on the capture, in the order they are written: from and to, across and down. */
@@ -29,11 +30,14 @@ const written = (t: number): number => (t < 1.15 ? ease((t - 0.35) / 0.3) : 1 + 
 
 export const answer: Builder = async (kit, _act, plan, breathe) => {
   const shot = await kit.image('/textures/theatre/answer.webp'), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!
-  canvas.width = SHOT.w
-  canvas.height = SHOT.h + BAR
-  pen.fillStyle = '#fcfcfc'
-  pen.fillRect(0, 0, canvas.width, canvas.height)
-  pen.drawImage(shot, 0, BAR)
+  const fine = plan.upright ? FINE.upright : FINE.wide
+  canvas.width = SHOT.w * fine
+  canvas.height = (SHOT.h + BAR) * fine
+  pen.scale(fine, fine)
+  pen.imageSmoothingQuality = 'high'
+  pen.fillStyle = '#fdfdfd'
+  pen.fillRect(0, 0, SHOT.w, SHOT.h + BAR)
+  pen.drawImage(shot, 0, BAR, SHOT.w, SHOT.h)
   // The telephone's own: the hour, its signal and what is left of the battery.
   pen.fillStyle = '#0d0d0d'
   pen.font = `600 34px ${kit.type.display}`
@@ -53,7 +57,7 @@ export const answer: Builder = async (kit, _act, plan, breathe) => {
 
   const uWritten = { value: 0 }, uLit = { value: 1 }
   const front = kit.phone({
-    uShot: { value: map }, uShotSize: { value: new THREE.Vector2(canvas.width, canvas.height) }, uWritten, uLit,
+    uShot: { value: map }, uShotSize: { value: new THREE.Vector2(SHOT.w, SHOT.h + BAR) }, uWritten, uLit,
     uGlass: { value: new THREE.Vector2(SCREEN / 2 + BLACK, HIGH - METAL * 2) }, uScreen: { value: new THREE.Vector4(SCREEN / 2, CORNER, BLACK, SCREEN / SHOT.w) },
     uLine: { value: Array.from({ length: 18 }, (_, i) => { const [x0, y0, x1, y1] = LINE[i] ?? [0, -9, 0, -9]; return new THREE.Vector4(x0, y0 + BAR, x1, y1 + BAR) }) },
   })

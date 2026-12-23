@@ -14,7 +14,7 @@ import { refine, stand, trimTo } from './landmarks/raise'
 import type { Order } from './landmarksWorker'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
-import { createQuality } from './quality'
+import { createQuality, type Quality } from './quality'
 import { nextPicture, writeShaders } from './shaders'
 import { Orbit } from './orbit'
 import { createNamer, PLACES, type Place } from './places'
@@ -62,8 +62,13 @@ export interface CityOptions {
  * with how many it begins, until it is known what they cost here. It flows first, and then it is as sharp as it can be.
  */
 const PIXELS = { full: [3_400_000, 1_000_000, 2_200_000], light: [2_600_000, 700_000, 1_300_000], phone: [2_300_000, 420_000, 1_300_000] } as const
-/** No screen shows more than this many of them for each of its CSS pixels, however fine it is. */
-const FINEST = { phone: 2.6, desk: 2 } as const
+/**
+ * The same inside a building, which is a room and not a city: it costs far less, and there is small print to be read. It has
+ * its own count, or whoever arrives from a city that had to be drawn coarse would read it coarse too.
+ */
+const INDOORS = { full: [4_200_000, 1_400_000, 3_000_000], light: [3_200_000, 1_100_000, 2_100_000], phone: [3_000_000, 1_000_000, 2_300_000] } as const
+/** No screen shows more than this many of them for each of its CSS pixels, however fine it is: in the city, and indoors. */
+const FINEST = { phone: [2.6, 3], desk: [2, 2] } as const
 /** Metres from which a telephone is spared what is painted on the roads. */
 const LANES = 230
 const EYE = 1.76
@@ -287,8 +292,9 @@ export async function createCity(options: CityOptions) {
   })().catch((error: unknown) => { fetching = null; throw error }))
 
   // --- The picture's size ---------------------------------------------------------------
-  const [most, least, start] = PIXELS[phone ? 'phone' : strength], quality = createQuality(most, least, start), finest = FINEST[phone ? 'phone' : 'desk']
-  let ratio = 0, spared = 0
+  const counted = ([most, least, start]: readonly [number, number, number]): Quality => createQuality(most, least, start), sort = phone ? 'phone' : strength
+  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort]), finest = FINEST[phone ? 'phone' : 'desk']
+  let ratio = 0, spared = 0, inside = false
   /** What is left out when with the least pixels it was still too much: first what falls and what goes about, and then what is told from close by. */
   const spare = (): void => {
     spared = quality.spared
@@ -300,7 +306,7 @@ export async function createCity(options: CityOptions) {
   const resize = (): void => {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
     // Under one of each, on a slow computer with a large screen, before going at jolts.
-    ratio = Math.max(0.6, Math.min(devicePixelRatio, finest, Math.sqrt(quality.pixels / (width * height))))
+    ratio = Math.max(0.6, Math.min(devicePixelRatio, finest[inside ? 1 : 0], Math.sqrt((inside ? room : quality).pixels / (width * height))))
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
@@ -516,9 +522,15 @@ export async function createCity(options: CityOptions) {
     before = seconds
     step(seconds, Math.min(0.05, Math.max(0.001, gap)))
     arrivals.warm()
+    if (inside !== (visits.indoors !== null)) {
+      inside = !inside
+      resize()
+      // The pictures of the change say nothing of either place.
+      for (const one of [quality, room]) one.frame(Infinity)
+    }
     draw()
     // While things are still coming, a late picture says nothing of what this computer can do.
-    if (complete && !visits.coming && quality.frame(gap * 1000)) resize()
+    if (complete && !visits.coming && (inside ? room : quality).frame(gap * 1000)) resize()
     if (quality.spared !== spared) spare()
   }
   resize()
@@ -577,7 +589,7 @@ export async function createCity(options: CityOptions) {
     /** Has a building made ready while nobody touches anything, so that going in is only flying there. */
     expect: <K extends VenueId>(id: K, items: Items[K]): Promise<void> => gather().then(() => visits.expect(id, items)),
     /** Pixels drawn, for whoever measures. */
-    get pixels(): number { return quality.pixels },
+    get pixels(): number { return (inside ? room : quality).pixels },
     run(on: boolean): void {
       if (on === running) return
       running = on
