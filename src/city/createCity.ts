@@ -217,7 +217,7 @@ export async function createCity(options: CityOptions) {
   const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
     () => ({ object: beacons.group }),
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
-    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks'] as const).map((build) => async () => (await afterwards)[build](host)),
+    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer'] as const).map((build) => async () => (await afterwards)[build](host)),
     async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials)) } })() },
     async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
     async () => (await afterwards).buildCourts(host),

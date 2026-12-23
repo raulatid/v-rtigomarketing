@@ -1,5 +1,6 @@
 import { PLANTS } from './lawnPlants'
 import { TURF } from './lawnTurf'
+import { MIDDLE } from './playerWindow'
 
 /**
  * What every surface of the city shares: the light it stands in, the snow on
@@ -306,7 +307,8 @@ float carved(vec4 pixel, vec2 per, float fade_, float l, float r, float t, float
 /** What people hang outside: awnings, the machine that cools the bedroom, the washing. The answer is how much of the window it hides. */
 float hung(vec4 pixel, vec2 per, float fade_, inout vec3 albedo, inout float dark, inout float snow, vec3 lot, float x, float fy, float l, float r, float b, float t, bool beside, float seed, bool street, bool tall, bool shaded, bool fond, float px) {
   float own = fract(lot.x * 17.31 + lot.y * 5.7), other = fract(lot.z * 23.7), hid = 0.0;
-  if (shaded && own < 0.72 && near_by(l - 0.16, r + 0.16, t - 1.6, t + 0.21)) {
+  // The one who plays with his window open (player.ts) has no awning down before it: this is the middle of it, and no other comes this near.
+  if (shaded && own < 0.72 && distance(vP, vec3(${MIDDLE.map((v) => v.toFixed(2)).join(', ')})) > 1.5 && near_by(l - 0.16, r + 0.16, t - 1.6, t + 0.21)) {
     vec4 told = fact(6);
     if (told.a > 0.5 || fond) {
     float pick = fract(seed * 0.1931);
