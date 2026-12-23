@@ -139,11 +139,11 @@ export function MurciaHome() {
   // The clock stops whenever nobody can see the city.
   useEffect(() => {
     if (!city) return
-    const decide = (): void => city.run(!document.hidden && !blogOpen && !covered)
+    const decide = (): void => city.run(!document.hidden && !blogOpen && !covered && menu !== 'open')
     decide()
     document.addEventListener('visibilitychange', decide)
     return () => { document.removeEventListener('visibilitychange', decide); city.run(false) }
-  }, [city, blogOpen, covered])
+  }, [city, blogOpen, covered, menu])
   useEffect(() => {
     if (!city || !canvas) return
     const observer = new ResizeObserver(() => city.resize())
@@ -204,7 +204,7 @@ export function MurciaHome() {
   const shortcut = (which: Exclude<Open, null>) => (): void => setOpen(which)
   const before = visit && content[visit.id][visit.index]
   const sections = (
-    <SiteNav current={visit?.id} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
+    <SiteNav current={visit?.id} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
   )
 
   return (

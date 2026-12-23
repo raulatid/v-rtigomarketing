@@ -15,7 +15,7 @@
   }
   const { createCity } = await import('/src/city/createCity.ts'), { takePlates } = await import('./plates.js')
   const canvas = document.querySelector('canvas')
-  canvas.style.cssText = 'width: 1152px; height: 480px'
+  canvas.style.cssText = tall ? 'width: 590px; height: 788px' : 'width: 1152px; height: 480px'
   const city = await createCity({ checked: true,  canvas, base: '/city/', still: false, festive: !plain, onProgress() {} })
   const { lost } = await takePlates(city, tall ? 'tall' : 'wide')
   if (lost.length) document.title = `These lights are still on in the dark plate: ${lost.join(' · ')}`

@@ -12,6 +12,8 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   for (const basin of index.fountains) stand(basin, mask)
   // The fountain of Las Flores and the column of the Inmaculada.
   for (const [x, z, r] of [[-405.5, -27.6, 3.4], [-372.2, -64, 2.6]] as const) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
+  // The orange trees before the porch of the Romea.
+  stand([[-197.3, -293.2], [-184.6, -292.9], [-184.6, -291.7], [-197.3, -292]], mask)
   // The Malecón is a wall as wide as a street.
   DYKE_LINE.forEach((b, i) => {
     const a = DYKE_LINE[i - 1]

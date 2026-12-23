@@ -97,9 +97,9 @@ function starField(): THREE.BufferGeometry {
 /** Light added over what is there. With no `transparent`, so that it is drawn with the sky and the sierras hide it. */
 export const ADDED = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false } as const
 
-export function hangSky({ shared, materials, still, small }: ExtraHost) {
-  // Where the full moon of late December does come up. A phone sees more sky, and has it higher.
-  const moon = towards(54, small ? 6.2 : 3.45), right = new THREE.Vector3().crossVectors(moon, new THREE.Vector3(0, 1, 0)).normalize(), north = new THREE.Vector3().crossVectors(right, moon)
+export function hangSky({ shared, materials, still, tall }: ExtraHost) {
+  // Where the full moon of late December does come up. An upright picture has more sky, and has it higher.
+  const moon = towards(54, tall ? 6.2 : 3.45), right = new THREE.Vector3().crossVectors(moon, new THREE.Vector3(0, 1, 0)).normalize(), north = new THREE.Vector3().crossVectors(right, moon)
   // Coming up it still lies on its side.
   const lean = 46 * RAD, east = right.clone().multiplyScalar(Math.cos(lean)).addScaledVector(north, Math.sin(lean))
   north.multiplyScalar(Math.cos(lean)).addScaledVector(right, -Math.sin(lean))

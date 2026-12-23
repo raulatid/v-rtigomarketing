@@ -149,6 +149,8 @@ void main() {
   N = normalize(N + vec3(0.0, 0.0, grain * 0.10) * (1.0 - face));
   rough += grain * 0.08;
 #endif
+  // An edge thinner than a pixel would sparkle: the more it turns inside one, the duller it is.
+  rough = min(1.0, rough + 0.45 * length(fwidth(N)));
   vec3 f0 = mix(vec3(0.045), albedo, metal), diffuse = albedo * (1.0 - metal), color = vec3(0.0);
   float nv = max(dot(N, V), 0.001), open = mix(0.35, 1.0, smoothstep(0.0, 0.6, vP.y - FLOOR + 0.25 * max(N.y, 0.0)));
   color += diffuse * (uTop * (0.5 + 0.5 * N.y) * 0.12 + uLeft * max(-N.x, 0.0) * 0.10 + uRight * max(N.x, 0.0) * 0.10 + uHall * 0.6) * open;
@@ -160,7 +162,7 @@ void main() {
   color += diffuse * paneOn(vP, N) * 0.6;
   vec3 fres = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
   // Cloth gives nothing back.
-  color += fres * studio(vP, reflect(-V, N), rough) * open * smoothstep(1.0, 0.9, rough);
+  color += fres * studio(vP, reflect(-V, N), rough) * open * smoothstep(1.0, 0.9, skin.x);
 #ifndef LETTERS
   color += albedo * skin.z;
 #else

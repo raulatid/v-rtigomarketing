@@ -82,6 +82,38 @@ float stageSeen(vec3 p, vec3 R, float soft) {
   vec2 d = abs(q.xy - vec2(0.0, 4.6)) - vec2(5.2, 3.4);
   return smoothstep(soft * 5.0, -soft * 2.0, max(d.x, d.y));
 }
+/** The lobby in whatever is polished there: its own walls, its ceiling, the crown of globes and the lamps on both sides. */
+vec3 lobbySeen(vec3 p, vec3 R, float soft) {
+  vec3 far = vec3((3.5 - p.x * sign(R.x)) / max(abs(R.x), 0.001), (R.y > 0.0 ? 4.5 - p.y : p.y - 0.06) / max(abs(R.y), 0.001), (R.z > 0.0 ? -1.7 - p.z : p.z + 9.15) / max(abs(R.z), 0.001));
+  float t = max(min(far.x, min(far.y, far.z)), 0.0), edge = 0.02 + soft * 0.5;
+  vec3 q = p + R * t, to = vec3(0.0, 3.5, -5.43) - q, c;
+  if (t == far.y) c = R.y > 0.0 ? vec3(0.62, 0.57, 0.47) : vec3(0.16, 0.14, 0.12);
+  else {
+    float along = t == far.x ? q.z + 5.43 : q.x;
+    c = mix(vec3(0.42, 0.20, 0.115), vec3(0.055, 0.060, 0.052), smoothstep(edge, -edge, abs(abs(along) - (t == far.x ? 1.55 : 2.9)) - 0.19));
+    c = mix(vec3(0.045, 0.046, 0.040), c, smoothstep(0.94 - edge, 0.94 + edge, q.y));
+    c = mix(c, vec3(0.62, 0.56, 0.45), smoothstep(3.5 - edge, 3.5 + edge, q.y));
+    // The way to the stalls, or that to the street.
+    if (t == far.z) c = mix(c, R.z > 0.0 ? vec3(0.035, 0.045, 0.07) : vec3(0.16, 0.006, 0.010), smoothstep(edge, -edge, max(abs(q.x) - 1.05, q.y - 2.7)));
+  }
+  c *= 0.16 + 1.1 / (1.0 + 0.30 * dot(to, to));
+  vec3 o = vec3(0.0, 3.5, -5.43) - p;
+  float ahead = dot(o, R), wide = 0.09 + soft * 0.9, ring = length(o - R * ahead) - 0.62;
+  c += step(0.0, ahead) * exp(-ring * ring / (wide * wide)) * 0.24 / wide;
+  for (int i = 0; i < 4; i++) {
+    o = vec3(i < 2 ? -3.2 : 3.2, 2.3, (i & 1) == 0 ? -3.88 : -6.98) - p;
+    ahead = dot(o, R);
+    vec3 miss = o - R * ahead;
+    c += step(0.0, ahead) * exp(-dot(miss, miss) / (wide * wide * 1.6)) * 0.20 / wide;
+  }
+  return c;
+}
+/** Veins as marble has them: a few long ones that fork, and a cloud of thin ones round them. */
+float veins(vec2 p) {
+  vec2 q = p + 0.9 * vec2(noise(p * 1.3), noise(p * 1.3 + 9.0));
+  float a = abs(noise(q * 1.9) - 0.5), b = abs(noise(q * 5.3 + 3.0) - 0.5);
+  return max(smoothstep(0.045, 0.0, a), 0.5 * smoothstep(0.05, 0.0, b) * smoothstep(0.30, 0.0, a));
+}
 void main() {
   vec3 N = normalize(vN), V = normalize(uEye - vP), albedo = vPaint.rgb, glow = vec3(0.0);
   float rough = vSkin.x / 255.0, metal = vSkin.y / 255.0, sheen = vSkin.z / 255.0, open = vLight.b;
@@ -129,14 +161,48 @@ void main() {
     float id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453), w = fwidth(q.x);
     float joint = smoothstep(0.42 - w, 0.5, abs(fract(q.x) - 0.5)) * (1.0 - smoothstep(0.2, 0.7, w));
     albedo *= (0.72 + 0.4 * id) * (0.8 + 0.4 * noise(vec2(vUv.x * 40.0, vUv.y * 2.0))) * (1.0 - 0.5 * joint);
-  } else if (pattern == 13) {
-    albedo *= 0.75 + 0.5 * noise(vUv * 38.0) * (1.0 - smoothstep(0.02, 0.1, fwidth(vUv.x)));
+  } else if (pattern == 13 || pattern == 23) {
+    // Wool: tufts that stand and tufts that feet have laid down.
+    float w = fwidth(vUv.x), fine = 1.0 - smoothstep(0.004, 0.018, w), laid = fbm(vUv * vec2(2.6, 1.7));
+    if (pattern == 23) {
+      // A border between two threads of gold, with a flower and a leaf by turns.
+      float e = 0.78 - abs(vUv.x - 0.78), k = vUv.y / 0.26, turn_ = mod(floor(k), 2.0);
+      vec2 f = vec2(e - 0.135, (fract(k) - 0.5) * 0.26);
+      float bloom = length(f) - 0.040 * (0.72 + 0.28 * cos(atan(f.y, f.x) * (5.0 - turn_))), thread = min(abs(e - 0.055), abs(e - 0.215)) - 0.007;
+      float gilt = smoothstep(w + 0.002, -w, min(bloom, thread)), field = smoothstep(0.0, 0.01 + w, abs(e - 0.135) - 0.08);
+      albedo = mix(mix(albedo * vec3(0.45, 0.30, 0.35), albedo, field), vec3(0.42, 0.24, 0.06), gilt * 0.85);
+    }
+    albedo *= (0.72 + 0.56 * laid) * (1.0 + fine * 0.9 * (noise(vUv * 210.0) - 0.5) + (1.0 - fine) * 0.25 * (noise(vUv * 38.0) - 0.5));
+    N = normalize(N + vec3(noise(vUv * 150.0) - 0.5, 0.0, noise(vUv * 150.0 + 7.0) - 0.5) * 0.7 * fine);
+    sheen *= 0.6 + 0.9 * laid;
   } else if (pattern == 14) {
     albedo = texture2D(uPainting, vUv).rgb;
   } else if (pattern == 15) {
-    vec2 f = floor(vUv / 0.6);
-    float dark = mod(f.x + f.y, 2.0), vein = abs(noise(vUv * 1.7 + 6.0 * noise(vUv * 0.9)) - 0.5);
-    albedo = mix(vec3(0.70, 0.66, 0.58), vec3(0.20, 0.05, 0.04), dark) * (0.8 + 0.5 * smoothstep(0.0, 0.12, vein));
+    // Ivory and black by turns, each slab from another part of the quarry.
+    vec2 cell = vUv / 0.5, f = 0.5 - abs(fract(cell) - 0.5);
+    float black = mod(floor(cell.x) + floor(cell.y), 2.0), own = fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453), w = max(fwidth(vUv.x), fwidth(vUv.y));
+    float vein = veins(vUv * (own < 0.5 ? 1.0 : -1.0) + own * 31.0) * (1.0 - smoothstep(0.01, 0.05, w)), cloud = fbm(vUv * 2.2 + own * 19.0);
+    albedo = mix(vec3(0.58, 0.53, 0.45) * (0.78 + 0.44 * cloud) * (1.0 - 0.42 * vein), vec3(0.020, 0.019, 0.020) + vec3(0.20, 0.19, 0.17) * vein * (0.4 + 0.6 * cloud), black);
+    float joint = smoothstep(0.004 + w * 0.5, 0.001, min(f.x, f.y) * 0.5) * (1.0 - smoothstep(0.01, 0.04, w));
+    albedo = mix(albedo, vec3(0.12, 0.11, 0.095), joint * 0.7);
+    // Polished, but for the way everybody takes.
+    rough = 0.10 + 0.16 * fbm(vUv * 1.1 + 4.0) + 0.5 * joint;
+  } else if (pattern == 16) {
+    float vein = veins(vUv * 0.9 + vPaint.r * 40.0), cloud = fbm(vUv * vec2(1.5, 1.1) + vPaint.g * 60.0);
+    albedo = mix(albedo * (0.70 + 0.62 * cloud), albedo * 0.5 + vec3(0.30, 0.27, 0.22), vein * (vPaint.g < 0.09 ? 0.55 : 0.28));
+  } else if (pattern == 0 && metal > 0.5) {
+    // Leaf laid by hand: a square here and there duller than the next, and the red ground where cloths have rubbed.
+    vec2 q = vec2(vP.x + vP.z, vP.y + (abs(vN.y) > 0.6 ? vP.z : 0.0));
+    float fine = 1.0 - smoothstep(0.004, 0.02, px), old = fbm(q * 5.0), rubbed = smoothstep(0.56, 0.70, 0.6 * noise(q * 31.0) + 0.4 * old) * fine;
+    albedo = mix(albedo * (0.62 + 0.70 * old), vec3(0.20, 0.050, 0.018), 0.42 * rubbed);
+    rough = clamp(rough + 0.34 * (old - 0.5) + 0.25 * rubbed, 0.12, 1.0);
+    N = normalize(N + 0.10 * (vec3(noise(q * 13.0), noise(q * 13.0 + 5.0), noise(q * 13.0 + 11.0)) - 0.5) * (0.4 + 0.6 * fine));
+  } else if (pattern == 0 && sheen > 0.5) {
+    // Velvet keeps the mark of every back and every hand.
+    sheen *= 0.55 + 0.9 * fbm(vP.xy * 2.7 + vP.z * 1.9);
+  } else if (pattern == 0) {
+    // Stucco, by the hand of whoever laid it.
+    albedo *= 0.93 + 0.14 * fbm(vec2(vP.x + vP.z, vP.y) * 1.6) + 0.05 * (noise(vec2(vP.x + vP.z, vP.y) * 40.0) - 0.5) * (1.0 - smoothstep(0.004, 0.02, px));
   }
 
   // Where the light comes from, for what stands in relief: the lamps round the hall, and the stage.
@@ -154,8 +220,12 @@ void main() {
   vec3 R = reflect(-V, N), f0 = mix(vec3(0.035), albedo * 1.35, metal);
   vec3 fres = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8;
   float soft = 0.05 + rough * rough * 1.8 + px * 2.0;
-  vec3 seen = LAMP * uHouse * lampsSeen(vP, R, soft) * 1.7 + uStage * stageSeen(vP, R, 0.12 + rough) * (1.0 - rough * 0.55);
-  seen += (LAMP * uHouse * 0.10 + uStage * 0.04) * (0.4 + 0.6 * R.y * R.y);
+  vec3 seen;
+  if (vP.z > -9.24) seen = LAMP * uHouse * lobbySeen(vP, R, soft);
+  else {
+    seen = LAMP * uHouse * lampsSeen(vP, R, soft) * 1.7 + uStage * stageSeen(vP, R, 0.12 + rough) * (1.0 - rough * 0.55);
+    seen += (LAMP * uHouse * 0.10 + uStage * 0.04) * (0.4 + 0.6 * R.y * R.y);
+  }
   color += fres * seen * open;
   glow += vPaint.rgb * vPaint.a * 9.0 * (0.05 + uHouse);
   color += glow;

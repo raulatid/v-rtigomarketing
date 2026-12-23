@@ -130,9 +130,9 @@ function cycad(m: Mason, u: number, d: number, size: number): void {
   const y = 0.35 + size * 0.95, long = 1.2 + size * 0.6
   m.turned(u, d, 0.3, [[0.26, 0], [0.2, y * 0.6], [0.24, y - 0.3], [0, y - 0.1]], paint(0x4a3826, 'plaster'), 6)
   for (let i = 0; i < 38; i += 1) {
-    const a = i * 2.4, c = Math.cos(a), s = Math.sin(a), lift = 0.3 + 0.75 * ((i * 0.618) % 1), p = CYCAD[i % 2]!, n: Local = [c * 0.9, 0.42, s * 0.9]
+    const a = i * 2.4, c = Math.cos(a), s = Math.sin(a), lift = 0.3 + 0.75 * ((i * 0.618) % 1), p = CYCAD[i % 2]!, n: Local = [c * 0.95, 0.3, s * 0.95] // steep enough to shed the snow
     const at = (t: number, w: number): Local => { const r = long * t; return [u + c * r - s * w, y + lift * long * (1.7 * t - 1.9 * t * t), d + s * r + c * w] }
-    for (const [t0, t1, w0, w1] of [[0.05, 0.4, 0.02, 0.055], [0.4, 0.75, 0.055, 0.05], [0.75, 1.05, 0.05, 0.006]] as const) m.quad(at(t0, w0), at(t0, -w0), at(t1, -w1), at(t1, w1), p, 0.5, 0.9, [n, n, n, n])
+    for (const [t0, t1, w0, w1] of [[0.05, 0.4, 0.02, 0.055], [0.4, 0.75, 0.055, 0.05], [0.75, 1.05, 0.05, 0.006]] as const) m.quad(at(t0, w0), at(t0, -w0), at(t1, -w1), at(t1, w1), p, 0.5, 0.5 + 0.45 * t1, [n, n, n, n])
   }
 }
 
@@ -172,7 +172,7 @@ function bench(m: Mason, u: number, d: number): void {
 /** The round basin, low and rosy, with its crown of upright jets, in a bed edged with dark timber. */
 function fountain(m: Mason): void {
   const centre = glorietaAt(FOUNTAIN[0], FOUNTAIN[1]), round = (profile: readonly Point[], p: Paint, n = 26): void => sweep(m, centre, 0, Math.PI * 2, n, profile, p, true, 1, 0.5, 0.6)
-  bed(m, -3, 5.8, -1.9, 6.6, TIMBER, 0.42)
+  bed(m, -3, 5.8, -1.9, 6.6, KERB, 0.4)
   // Clumps by colour, the tall yellow shrubs among them, as they stood in 2019.
   const colours = [BLOOM[0]!, BLOOM[3]!, BLOOM[3]!, BLOOM[1]!, BLOOM[0]!, LEMON[0]!, BLOOM[4]!, BLOOM[3]!]
   for (const [u0, u1, d0, d1] of [[-2.7, 5.5, -1.6, -0.5], [-2.7, 5.5, 5.5, 6.3], [-2.7, -1.6, -0.5, 5.5], [4.6, 5.5, -0.5, 5.5]] as const) mounds(m, u0, u1, d0, d1, (u, d) => colours[Math.floor(Math.abs(u * 1.9 + d * 2.7 + 9)) % 8]!, 0.95, 0.72)

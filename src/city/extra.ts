@@ -12,6 +12,8 @@ export interface ExtraHost {
   /** Whoever asked for less motion gets none. */
   still: boolean
   small: boolean
+  /** An upright window, as `src/home/loading/plates.ts` chooses its picture: the city comes out from behind it and has to match. */
+  tall: boolean
 }
 
 export interface Extra {

@@ -199,6 +199,13 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
   const start = Math.atan2(gate.z - RING.z, gate.x - RING.x), sweep = ((FRONT - start) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2)
   const lean = new THREE.Vector2(), leaned = new THREE.Vector2()
   let slope = 0, pose: Pose = stage.pose
+  /** The narrowest picture that still sees a whole slab from the sand; a narrower one opens its angle instead of stepping back behind the boards. */
+  const NARROW = 0.45, outside = (): number => camera.aspect < 1 ? 62 : 46
+  const angleHere = (): number => camera.aspect >= NARROW ? outside() : (Math.atan((Math.tan((outside() * Math.PI) / 360) * NARROW) / camera.aspect) * 360) / Math.PI
+  const open = (share: number): void => {
+    const fov = outside() + (angleHere() - outside()) * share
+    if (Math.abs(camera.fov - fov) > 0.001) { camera.fov = fov; camera.updateProjectionMatrix() }
+  }
   const home = (to: THREE.Vector3): THREE.Vector3 => {
     const drift = still ? 0 : 1, right = (leaned.x * 0.55 + Math.sin(now * 0.31) * 0.12) * drift, up = (leaned.y * 0.16 + Math.sin(now * 0.23) * 0.04) * drift
     const cos = Math.cos(FRONT), sin = Math.sin(FRONT)
@@ -206,12 +213,13 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
   }
   const see = (elapsed: number): void => {
     leaned.lerp(lean, Math.min(1, elapsed * 3))
-    slope = Math.tan((camera.fov * Math.PI) / 360)
+    slope = Math.tan((angleHere() * Math.PI) / 360)
     const { canvas } = renderer.getContext()
     pose = stage.layout(camera.aspect, (canvas as HTMLCanvasElement).height / renderer.getPixelRatio(), slope)
     const settled = foes.set(RING.x + Math.cos(FRONT) * 12, pose.eye, RING.z + Math.sin(FRONT) * 12)
     if (leaving >= 0) {
       const t = Math.min(1, leaving / OUT), e = t * t * (3 - 2 * t)
+      open(1 - e)
       // Straight up out of the ring, then back to the gate.
       const a = (1 - e) ** 3, b = 3 * (1 - e) ** 2 * e, c = 3 * (1 - e) * e * e, d = e ** 3
       camera.position.set(last.x * a + last.x * b + (gate.x * 0.4 + RING.x * 0.6) * c + gate.x * d, last.y * a + (last.y + 34) * b + 66 * c + gate.y * d, last.z * a + last.z * b + (gate.z * 0.4 + RING.z * 0.6) * c + gate.z * d)
@@ -221,6 +229,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
     home(eye)
     look.copy(settled)
     const t = Math.min(1, now / DOWN)
+    open(still ? 1 : smooth(0.3, 1, t))
     if (still || t >= 1) { camera.position.copy(eye); camera.lookAt(look); return }
     // Off at once, long to settle.
     const e = 1 - (1 - t) ** 2.3 * (1 - 0.35 * t * (1 - t)), p = way.getPoint(Math.min(1, smooth(0, 0.35, t) * e)), angle = start + sweep * p.x
@@ -306,6 +315,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
       if (leaving >= (still ? 0.3 : OUT)) {
         camera.position.copy(gate)
         camera.lookAt(first)
+        open(0)
         left = true
       }
     },
@@ -350,6 +360,7 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
     dispose() {
       if (bull && daylight) bull.material = daylight
       renderer.toneMappingExposure = daily
+      open(0)
       scene.remove(group)
       stage.dispose()
       for (const board of plates) board.texture.dispose()

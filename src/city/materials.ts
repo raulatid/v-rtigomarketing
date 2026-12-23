@@ -44,6 +44,8 @@ export function createMaterials(shared: Shared) {
   }
   const wall = make(WALL_VERTEX, WALL_FRAGMENT, { side: THREE.DoubleSide })
   const farWall = make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide })
+  const farGround = make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide })
+  farGround.defines = { DISTANT: '' }
   wall.addEventListener('dispose', () => shared.uFolk.value.dispose())
   return {
     prop: prop({}),
@@ -59,6 +61,7 @@ export function createMaterials(shared: Shared) {
     farWall,
     roof: make(ROOF_VERTEX, ROOF_FRAGMENT, { side: THREE.DoubleSide }),
     ground: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide }),
+    farGround,
     /** Paint and iron, a hair over the asphalt. */
     mark: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     track: make(TRACK_VERTEX, TRACK_FRAGMENT, {

@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import type { Bush } from './circularHedge'
 import { box, type Colour, lathe, type Paint, part, seeded } from './shape'
+import { WIRE } from './tramWay'
 
 export type At = readonly [number, number, number]
 const UP = new THREE.Vector3(0, 1, 0), DEG = Math.PI / 180
@@ -79,9 +80,10 @@ export function masts(): THREE.BufferGeometry[] {
     parts.push(bar(around(r, a, 8.7), around(r, next, 8.7), 0.03, wire, 3))
     if (!tracks(deg)) continue
     for (const s of [-1, 1]) {
-      const end = r + s * 2.7
-      parts.push(bar(around(r, a, 7.5), around(end, a, 6.9), 0.09, IRON, 4), bar(around(r, a, 8.45), around(end - s * 0.35, a, 7.05), 0.06, IRON, 4), bar(around(end, a, 6.9), around(end, a, 6.3), 0.05, IRON, 4))
-      if (tracks(deg + 360 / many)) parts.push(bar(around(end, a, 6.3), around(end, next, 6.3), 0.026, wire, 3), bar(around(end, a, 7.4), around(end, next, 7.4), 0.026, wire, 3))
+      // The same wire as the rest of the line's (`tramWay.ts`), over the middle of each track.
+      const end = r + s * 1.9
+      parts.push(bar(around(r, a, 7.0), around(end, a, 6.3), 0.09, IRON, 4), bar(around(r, a, 8.1), around(end - s * 0.3, a, 6.45), 0.06, IRON, 4), bar(around(end, a, 6.3), around(end, a, WIRE), 0.05, IRON, 4))
+      if (tracks(deg + 360 / many)) parts.push(bar(around(end, a, WIRE), around(end, next, WIRE), 0.026, wire, 3), bar(around(end, a, WIRE + 1.1), around(end, next, WIRE + 1.1), 0.026, wire, 3))
     }
   }
   return parts

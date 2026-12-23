@@ -4,6 +4,7 @@ import { BlogHeaderLogo } from './BlogHeaderLogo'
 import { SiteMenuLayer, SiteMenuStage } from '../components/SiteMenu'
 import type { HeaderMenuState } from '../corner-logo/headerMenuTiming'
 import { SiteHeader } from '../components/SiteHeader'
+import { usePhone } from '../platform/usePhone'
 import { SiteNav } from '../components/SiteNav'
 import { ContactSection } from '../components/ContactSection'
 import { LegalPanel } from '../components/LazyLegalPanel'
@@ -98,6 +99,7 @@ function TopBar({
   const [actionsHost, setActionsHost] = useState<HTMLElement | null>(null)
   const [contactOpen, setContactOpen] = useState(false)
   const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null)
+  const phone = usePhone()
 
   return (
     <>
@@ -147,7 +149,7 @@ function TopBar({
       />
 
       {/* The sections first: portals append in mount order. */}
-      {actionsHost && createPortal(<SiteNav current="blog" />, actionsHost)}
+      {actionsHost && createPortal(<SiteNav current="blog" pictured={phone} />, actionsHost)}
       <ContactSection
         ready
         triggerHost={actionsHost}

@@ -15,7 +15,7 @@
 .home-act > :not(.home-act__proof) { left: calc(50% - 66.6 * var(--u)); }
 .home-act :is(h2, p, blockquote, button, img) { pointer-events: auto; }
 
-.home-act__words { top: calc(50% - 36.5 * var(--u)); width: calc(64 * var(--u)); }
+.home-act__say { top: calc(50% - 37.2 * var(--u)); width: calc(64 * var(--u)); }
 .home-act h2 {
   font-family: var(--font-display);
   font-size: calc(7.3 * var(--u));
@@ -33,7 +33,7 @@
   text-wrap: pretty;
 }
 .home-act__ask {
-  top: calc(50% + 0.4 * var(--u));
+  margin-top: calc(3.4 * var(--u));
   min-height: max(44px, calc(5.8 * var(--u)));
   padding: 0 calc(4 * var(--u));
   border: 0;
@@ -52,13 +52,14 @@
 
 /* Read next to the object. */
 .home-act__proof { left: calc(50% + 54.4 * var(--u)); top: calc(50% + 21 * var(--u)); width: calc(17 * var(--u)); font-family: var(--font-display); font-size: max(14px, calc(2.1 * var(--u))); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.home-act[data-set='page'] .home-act__proof { left: calc(50% + 35.6 * var(--u)); top: calc(50% + 31.4 * var(--u)); width: calc(32 * var(--u)); translate: -50% -50%; text-align: center; }
 .home-act__label { bottom: calc(50% - 44.4 * var(--u)); translate: 0 50%; font-family: var(--font-display); font-size: max(15px, calc(2.6 * var(--u))); font-weight: 600; line-height: 1; letter-spacing: -0.02em; animation: home-act-in 420ms ease 420ms backwards; }
 .home-act__label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.home-act__win { bottom: calc(50% - 17.4 * var(--u)); width: calc(64 * var(--u)); }
+.home-act__win { bottom: calc(50% - 18.8 * var(--u)); width: calc(64 * var(--u)); }
 .home-act__client { display: flex; align-items: center; gap: calc(2.6 * var(--u)); animation: home-act-in 420ms ease 120ms backwards; }
 @keyframes home-act-in { from { opacity: 0; } }
 .home-act__client img { flex: none; width: auto; height: calc(4.2 * var(--u)); max-width: calc(17 * var(--u)); object-fit: contain; }
-.home-act__line, .home-act blockquote { max-width: calc(44 * var(--u)); color: rgba(255, 255, 255, 0.8); font-size: max(14px, calc(1.9 * var(--u))); line-height: 1.38; text-wrap: pretty; }
+.home-act__line, .home-act blockquote { max-width: calc(48 * var(--u)); color: rgba(255, 255, 255, 0.8); font-size: max(14px, calc(1.9 * var(--u))); line-height: 1.38; text-wrap: pretty; }
 .home-act__line strong { display: block; color: #fff; font-family: var(--font-display); font-weight: 600; }
 .home-act__names { display: flex; gap: calc(3 * var(--u)); margin-top: calc(1.6 * var(--u)); list-style: none; }
 .home-act__names button {
@@ -81,30 +82,46 @@
 /* The way out keeps to the arrows: the middle of the boards is taken. */
 .home-visit[data-show='services'] .home-visit__leave { left: auto; right: max(36px, calc(env(safe-area-inset-right) + 8px)); bottom: auto; top: calc(50% + 52px); translate: none; }
 
-/* Upright, the seat keeps the width of the stage: the measure is a hundredth of that of the window. What is said goes
-   over the stage, who it worked for under it, and nothing on what is seen. */
+/* Upright, the seat keeps the width of the stage, or its height where the window is no telephone: the measure is a
+   hundredth of that width. What is said goes over the stage, who it worked for under it, and nothing on what is seen. */
 @media (max-aspect-ratio: 11/10) {
-  .home-act { --u: 1vw; text-align: center; }
-  .home-act > :not(.home-act__proof) { left: 50%; translate: -50% 0; }
-  .home-act__words { top: auto; bottom: calc(50% + 52.5 * var(--u)); width: 91vw; }
-  .home-act h2 { font-size: min(8.2vw, 5.2vh); line-height: 1; }
-  .home-act__words p { max-width: none; margin-top: 1.4vh; font-size: min(3.75vw, 2.1vh); line-height: 1.36; text-wrap: balance; }
-  .home-act__proof { left: calc(50% + 27.5 * var(--u)); top: calc(50% - 19 * var(--u)); width: 21vw; font-size: 3.4vw; text-align: left; }
-  .home-act > .home-act__label { top: calc(50% + 48.4 * var(--u)); bottom: auto; translate: -50% -50%; font-size: 4.3vw; white-space: nowrap; }
-  .home-act__win { top: calc(50% + 55.5 * var(--u)); bottom: auto; width: 91vw; }
-  .home-act__client { justify-content: center; gap: 4vw; text-align: left; }
-  .home-act__client img { height: min(9vw, 44px); max-width: 26vw; }
-  .home-act__line, .home-act blockquote { max-width: 58vw; font-size: min(3.7vw, 2.1vh); line-height: 1.32; }
-  .home-act__names { justify-content: center; gap: 3.4vw; margin-top: 0.4vh; }
-  .home-act__names button { font-size: 3.3vw; }
-  .home-act__ask { top: auto; bottom: calc(max(52px, 6vh) + env(safe-area-inset-bottom)); min-height: 60px; padding: 0 clamp(30px, 11vw, 80px); font-size: 17px; }
+  .home-act, .home-visit[data-show='services'] { --u: min(1vw, 0.5vh); }
+  .home-act { text-align: center; }
+  .home-act__say { display: contents; }
+  .home-act__say > * { position: absolute; }
+  .home-act > :not(.home-act__proof), .home-act__say > * { left: 50%; translate: -50% 0; }
+  .home-act__words { bottom: calc(50% + 52.5 * var(--u)); width: min(91vw, calc(130 * var(--u))); }
+  .home-act h2 { font-size: min(calc(8.2 * var(--u)), 5.2vh); line-height: 1; }
+  .home-act__words p { max-width: none; margin-top: 1.4vh; font-size: min(calc(3.75 * var(--u)), 2.1vh); line-height: 1.36; text-wrap: balance; }
+  .home-act__proof { left: calc(50% + 27.5 * var(--u)); top: calc(50% - 19 * var(--u)); width: calc(21 * var(--u)); font-size: calc(3.4 * var(--u)); text-align: left; }
+  .home-act[data-set='page'] .home-act__proof { left: 50%; top: calc(50% - 40 * var(--u)); width: calc(52 * var(--u)); font-size: calc(3.7 * var(--u)); }
+  .home-act > .home-act__label { top: calc(50% + 48.4 * var(--u)); bottom: auto; translate: -50% -50%; font-size: calc(4.3 * var(--u)); white-space: nowrap; }
+  .home-act__win { top: calc(50% + 55.5 * var(--u)); bottom: auto; width: calc(91 * var(--u)); }
+  .home-act__client { justify-content: center; gap: calc(4 * var(--u)); text-align: left; }
+  .home-act__client img { height: calc(9 * var(--u)); max-width: calc(26 * var(--u)); }
+  .home-act__line, .home-act blockquote { max-width: calc(58 * var(--u)); font-size: min(calc(3.7 * var(--u)), 2.1vh); line-height: 1.32; }
+  .home-act__names { justify-content: center; gap: calc(3.4 * var(--u)); margin-top: 0.4vh; }
+  .home-act__names button { font-size: calc(3.3 * var(--u)); }
+  .home-act__ask { margin: 0; bottom: calc(max(52px, 6vh) + env(safe-area-inset-bottom)); min-height: 60px; padding: 0 clamp(30px, 11vw, 80px); font-size: 17px; }
   .home-visit[data-show='services'] .home-visit__turn { top: auto; bottom: calc(max(52px, 6vh) + env(safe-area-inset-bottom)); width: 60px; height: 60px; translate: none; }
   .home-visit[data-show='services'] .home-visit__turn .home-icon { padding: 16px; }
-  .home-visit[data-show='services'] .home-visit__leave { top: calc(50% - 50 * 1vw); bottom: auto; right: 10px; width: 46px; height: 46px; }
+  .home-visit[data-show='services'] .home-visit__leave { top: calc(50% - 50 * var(--u)); bottom: auto; right: 10px; width: 46px; height: 46px; }
   .home-visit[data-show='services'] .home-visit__leave .home-icon { padding: 13px; }
 }
 /* A telephone too short for all of it: the headline says it alone. */
 @media (max-aspect-ratio: 11/10) and (max-height: 720px) { .home-act__words p { display: none; } }
+/* Lying down, the letters stop shrinking before the stage does: what is said gives way in turn, and nothing meets. */
+@media (min-aspect-ratio: 11/10) and (max-height: 719px), (min-aspect-ratio: 11/10) and (max-width: 1151px) {
+  .home-act h2 { font-size: calc(6.4 * var(--u)); }
+  .home-act__words p { max-width: none; font-size: 14px; }
+  .home-act__ask { margin-top: calc(2.6 * var(--u)); }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 590px), (min-aspect-ratio: 11/10) and (max-width: 945px) { .home-act__words p { display: none; } }
+@media (min-aspect-ratio: 11/10) and (max-height: 480px), (min-aspect-ratio: 11/10) and (max-width: 768px) {
+  .home-act__line { font-size: 0; }
+  .home-act__line strong { font-size: 14px; }
+  .home-act__names { margin-top: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .home-act__client, .home-act__label, .home-act__names i { animation: none; }
 }

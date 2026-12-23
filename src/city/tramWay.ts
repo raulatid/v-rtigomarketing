@@ -15,9 +15,9 @@ export interface Stop { name: 'juan-carlos' | 'circular' | 'marina'; from: numbe
 const RAMP = 4.5
 /** Clear of the plaza, whose masts belong to it (`circular.ts`). */
 const PLAZA = { x: -192.2, z: -874.6, radius: 75 } as const
-/** The masts that `circularGarden.ts` stands between the tracks round the island: how many to the turn, where they begin, and the arms' ends. */
-const RING = { many: 26, first: 3, radius: 63.2, arm: 2.7, height: 6.3 } as const
 export const WIRE = 5.62
+/** The masts that `circularGarden.ts` stands between the tracks round the island: how many to the turn, where they begin, and the arms' ends. */
+const RING = { many: 26, first: 3, radius: 63.2, arm: 1.9, height: WIRE } as const
 
 type Point = readonly [number, number, number]
 const spot = (): TrackSpot => ({ x: 0, z: 0, dx: 0, dz: 1, y: 0 })

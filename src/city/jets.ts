@@ -47,12 +47,16 @@ void main() {
     float thread = 1.0 - smoothstep(0.35, 1.0, abs(s));
     water = thread * mix(0.75, smoothstep(0.42, 0.62, drops(vec2(s * 1.5 + seed, m * 9.0 - uTime * 11.0))), smoothstep(0.25, 0.75, t));
   } else {
-    float climb = drops(vec2(s * 3.0 + seed, m * 3.4 - uTime * 6.5)), top = 1.0 - smoothstep(0.78, 1.0, t + 0.16 * (climb - 0.5));
-    float core = (1.0 - smoothstep(0.05 + 0.16 * t, 0.16 + 0.42 * t * t, abs(s))) * (0.45 + 0.55 * climb) * mix(1.0, 0.7, t);
-    // What comes down: finer, wider the lower, and never a curtain.
-    float fall = drops(vec2(s * 7.0 + seed * 1.7, m * 4.2 + uTime * (7.0 - 4.0 * t))) * drops(vec2(s * 15.0 - seed, m * 9.0 + uTime * 12.0));
-    float veil = smoothstep(0.26, 0.55, fall) * (1.0 - smoothstep(0.95 - 0.55 * t, 1.0 - 0.45 * t, abs(s))) * smoothstep(0.0, 0.12, t);
-    water = max(core, veil * 0.62) * top;
+    // A cord at the nozzle that opens as it climbs; at the top it is only drops, and its edge is nowhere. The eye sees them drawn out by their speed.
+    float w = 0.10 + 0.34 * t * t, blow = 0.16 * t * (drops(vec2(seed, m * 1.7 - uTime * 3.0)) - 0.5), x = (s - blow) / w;
+    float climb = drops(vec2(s * 10.0 + seed, m * 1.9 - uTime * 7.0)), fine = drops(vec2(s * 24.0 - seed, m * 4.5 - uTime * 9.0));
+    float loose = smoothstep(0.15, 0.85, t), grain = 0.55 * climb + 0.45 * fine;
+    float core = exp(-x * x * 1.6) * mix(0.62 + 0.5 * climb, 1.5 * smoothstep(0.36, 0.92, grain), loose) * mix(1.0, 0.42, loose);
+    float crest = (1.0 - smoothstep(0.55, 1.0, t + 0.42 * (climb - 0.5) + 0.22 * abs(s))) * smoothstep(0.0, 0.05, t + 0.05 * climb);
+    // What comes down: a thin rain round it, thrown wider the lower it is.
+    float low = drops(vec2(s * 15.0 + seed * 1.7, m * 1.5 + uTime * (6.0 - 3.0 * t))), tiny = drops(vec2(s * 33.0 - seed, m * 5.0 + uTime * 9.0));
+    float veil = smoothstep(0.46, 0.95, 0.5 * low + 0.6 * tiny) * exp(-3.0 * s * s / (1.0 - 0.6 * t)) * smoothstep(1.0, 0.75, abs(s));
+    water = (core + veil * 0.5) * crest;
   }
   float a = clamp(water * vShare, 0.0, 1.0) * 0.62;
   if (a < 0.012) discard;

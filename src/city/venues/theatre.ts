@@ -93,12 +93,17 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const acts = items.map((item): Act => ('set' in item ? item as Act : { ...item, set: 'plain', headline: item.title, lead: item.body, proof: null, wins: [] }))
   /** The same shaders again, for the target where the boards see the stage. */
   const forBoards = (whose: Stage): Promise<unknown> => {
+    // What they never show needs no shader for them.
+    const away: THREE.Object3D[] = [], from = new Map<THREE.Object3D, THREE.Object3D>()
+    whose.group.traverse((one) => { if (one.userData.alone && one.parent && !one.parent.userData.alone) { away.push(one); from.set(one, one.parent) } })
+    for (const one of away) one.removeFromParent()
     renderer.setRenderTarget(whose.mirror)
     const ready = renderer.compileAsync(whose.group, camera)
     renderer.setRenderTarget(null)
+    for (const one of away) from.get(one)!.add(one)
     return ready
   }
-  const mount = (): Stage => buildStage({ items: acts, type, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide })
+  const mount = (): Stage => buildStage({ items: acts, type, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide, city: { scene, materials } })
   let tall = upright(), stage = mount()
   await breathe()
   await stage.prepare(0, breathe)
@@ -155,7 +160,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const trial = stage.trial()
   stage.group.add(trial)
   await Promise.all([renderer.compileAsync(inside, camera), renderer.compileAsync(city, camera, scene), forBoards(stage)])
-  for (const texture of [relief, pictures]) { renderer.initTexture(texture); await frame() }
+  for (const texture of [relief, pictures, ...stage.prints]) { renderer.initTexture(texture); await frame() }
   // One triangle of each solid under the pavement, in the city's own frame: the card takes the whole of it, and makes
   // ready to draw it. Without this the first steps inside stumble.
   const tastes: THREE.Mesh[] = [], known = new Set<string>()
@@ -167,7 +172,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   })
   for (let i = 0; i < tastes.length; i += 4) {
     const few = tastes.slice(i, i + 4).map((mesh) => {
-      const taste = mesh.clone(false)
+      const taste = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
+      taste.userData = { start, many }
       taste.geometry.setDrawRange(0, 3)
       taste.matrixAutoUpdate = taste.frustumCulled = false
       taste.matrix.makeTranslation(FACADE.x, -60, FACADE.z)
@@ -176,9 +182,10 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       return taste
     })
     await frame()
-    for (const taste of few) { scene.remove(taste); taste.geometry.setDrawRange(0, Infinity); if (taste instanceof THREE.InstancedMesh) taste.dispose() }
+    for (const taste of few) { scene.remove(taste); taste.geometry.setDrawRange(taste.userData.start as number, taste.userData.many as number); if (taste instanceof THREE.InstancedMesh) taste.dispose() }
   }
   stage.group.remove(trial)
+  await stage.rehearse(camera, inside, frame)
 
   scene.add(city)
 
@@ -206,7 +213,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     const { aspect } = camera, near = still ? 1 : smooth(IN - 0.55, IN + 1.35, clock)
     const back = { fov: tall ? 62 : 52, high: tall ? 10.9 / aspect : Math.max(16, 10.9 / aspect), y: tall ? 3 : 3.2, at: tall ? 5.3 : 5.55 }
     // The front one is high up, over the stalls: from there the boards are seen, and what is in them.
-    const front = tall ? { fov: 50, high: 6.85 / aspect, y: 7, at: 4.37 } : { fov: 34, high: Math.max(8, 12.8 / aspect), y: 5.6, at: 4.7 }
+    const front = tall ? { fov: 50, high: Math.max(13.7, 6.85 / aspect), y: 7, at: 4.37 } : { fov: 34, high: Math.max(8, 12.8 / aspect), y: 5.6, at: 4.7 }
     const mix = (key: 'fov' | 'high' | 'y' | 'at'): number => lerp(back[key], front[key], near), high = mix('high'), wanted = mix('fov'), y = mix('y')
     // There is a wall behind the last row: whoever would need to sit beyond it sees wider.
     const away = Math.min(-11.5 - ARCH, high / (2 * Math.tan((wanted * Math.PI) / 360))), z = ARCH + away, fov = (Math.atan(high / 2 / away) * 360) / Math.PI

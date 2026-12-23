@@ -1035,7 +1035,12 @@ void main() {
   float layer = road || kind == 4 ? 0.0 : kind == 1 ? 1.0 : kind == 2 ? 7.0 : kind == 3 ? 3.0 : 4.0;
   float size = road || kind == 4 ? 0.42 : kind == 1 ? 0.4167 : kind == 2 ? 0.3333 : 0.5;
   vec3 tint = road ? vec3(0.058, 0.060, 0.064) : kind == 1 ? vec3(0.27, 0.245, 0.22) : kind == 2 ? vec3(0.34, 0.295, 0.25) : kind == 3 ? vec3(0.055, 0.085, 0.03) : kind == 4 ? vec3(0.20, 0.055, 0.035) : vec3(0.34, 0.325, 0.30);
-  float near = 1.0 - smoothstep(12.0, 60.0, far), px = far * 0.001;
+#ifdef DISTANT
+  const float near = 0.0; // what is only for whoever walks on it stays out of the program (scenery.ts shares the tiles out)
+#else
+  float near = 1.0 - smoothstep(12.0, 60.0, far);
+#endif
+  float px = far * 0.001;
   vec3 photo = px < 0.05 ? texture(uSurface, vec3(g * size, layer)).rgb * 2.0 : px < 0.20 ? mix(textureLod(uSurface, vec3(g * size, layer), max(log2(px * size * 512.0) - 0.5, 0.0)).rgb * 2.0, vec3(1.0), smoothstep(0.12, 0.20, px)) : vec3(1.0);
   vec3 relief = near > 0.0 ? texture(uSurface, vec3(g * size, layer + 8.0)).rgb : vec3(0.5);
   vec3 albedo = tint * photo;
@@ -1144,8 +1149,12 @@ void main() {
   float fres = 0.03 + 0.05 * pool + 0.92 * pow(1.0 - max(dot(-V, vec3(0.0, 1.0, 0.0)), 0.0), 5.0);
   vec3 mirrored = vec3(0.0);
   vec2 away = R.xz / max(R.y, 0.09);
+#ifdef DISTANT
+  mirrored = streetLight(p + away * 2.5).rgb;
+#else
   if (far > 90.0 || wet * fres < 0.02) mirrored = streetLight(p + away * 2.5).rgb;
   else for (int i = 1; i <= 4; i++) mirrored += streetLight(p + away * float(i) * 1.25).rgb * 0.25;
+#endif
   mirrored = mirrored * mirrored * 1.5 + mirrored * 0.4;
   color += wet * fres * (mirrored * 1.4 + uSkyLight * m.a * 1.1);
   if (near > 0.3 && cover > 0.5) {
@@ -1377,17 +1386,56 @@ float blocks(vec2 uv, vec2 size, float px, out float id) {
   float t = max(0.006, px * 0.6);
   return max(smoothstep(edge.x - t * 2.0, edge.x - t * 0.6, f.x), smoothstep(edge.y - t * 2.0, edge.y - t * 0.6, f.y));
 }
+// Cells the size of a leaf: how far the middle of the nearest is, how far that of the next, and its number.
+vec3 sprig(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec3 best = vec3(9.0, 9.0, 0.0);
+  for (int k = 0; k < 9; k++) {
+    vec2 g = vec2(float(k % 3), float(k / 3)) - 1.0, c = i + g;
+    float d = length(g + 0.1 + 0.8 * vec2(hash2(c), hash2(c + 17.0)) - f);
+    if (d < best.x) best = vec3(d, best.x, hash2(c + 31.0));
+    else best.y = min(best.y, d);
+  }
+  return best;
+}
+/** What the street leaves on something polished: its paving, the fronts across the way with their windows, and the dusk over them. */
+vec3 across(vec3 p, vec3 R, float soft) {
+  vec3 q = p + R * (17.0 / max(length(R.xz), 0.2));
+  vec2 w = vec2((q.x + q.z) * 0.36, q.y / 3.2), f = abs(fract(w) - 0.5);
+  float lit = step(0.6, hash2(floor(w) + 7.0)) * smoothstep(0.30 + soft, 0.22 - soft * 0.5, f.x) * smoothstep(0.42 + soft, 0.34 - soft * 0.5, f.y);
+  vec3 front = vec3(0.040, 0.034, 0.034) + vec3(0.9, 0.58, 0.30) * mix(lit, 0.12, min(1.0, soft * 2.0));
+  vec3 dusk = mix(vec3(0.17, 0.16, 0.20), vec3(0.05, 0.085, 0.17), smoothstep(0.1, 0.8, R.y));
+  float blur = 0.3 + soft * 6.0;
+  return mix(vec3(0.17, 0.12, 0.075), mix(front, dusk, smoothstep(12.0 - blur, 12.6 + blur, q.y + 3.0 * hash1(floor((q.x + q.z) * 0.07)))), smoothstep(-blur, blur, q.y));
+}
+/** The hall behind the doors of a theatre, as its glass gives it: marble and a red carpet, cream walls on a dado, and a crown of globes. at: from the middle of the door and the pavement; d: the look, inwards along z. */
+vec3 foyer(vec2 at, vec3 d) {
+  float back = 7.4 / max(d.z, 0.05), flat_ = d.y < 0.0 ? at.y / -d.y : 99.0, top = d.y > 0.0 ? (4.5 - at.y) / d.y : 99.0, side = (3.4 - at.x * sign(d.x)) / max(abs(d.x), 0.001);
+  float t = min(min(back, side), min(flat_, top));
+  vec3 q = vec3(at, 0.0) + d * t, lamp = vec3(0.0, 3.55, 3.8), to = lamp - q;
+  vec3 c = vec3(0.80, 0.58, 0.34);
+  if (t == flat_) c = abs(q.x) < 0.78 ? vec3(0.34, 0.012, 0.016) : mix(vec3(0.66, 0.52, 0.36), vec3(0.16, 0.035, 0.022), mod(floor(q.x / 0.6) + floor(q.z / 0.6), 2.0));
+  else if (t == back && abs(q.x) < 1.1 && q.y < 2.75) c = abs(q.x) > 0.95 || q.y > 2.6 ? vec3(0.62, 0.38, 0.09) : vec3(0.22, 0.008, 0.014) * (0.55 + 0.6 * abs(sin(q.x * 13.0)));
+  else if (t != top) c = q.y < 0.92 ? vec3(0.20, 0.018, 0.018) : q.y < 0.99 || abs(q.y - 3.9) < 0.18 ? vec3(0.66, 0.42, 0.12) : c;
+  c *= 0.07 + 0.72 / (1.0 + 0.30 * dot(to, to));
+  vec3 o = lamp - vec3(at, 0.0);
+  float miss = length(cross(d, o)), ring = abs(miss - 0.55);
+  return c + vec3(1.0, 0.74, 0.42) * (1.3 * smoothstep(0.15, 0.04, ring) + 0.13 * exp(-miss * 1.3));
+}
 void main() {
   vec3 N = normalize(vN), V = normalize(vP - cameraPosition);
   int kind = int(vKind + 0.5);
   float upright = 1.0 - smoothstep(0.35, 0.7, abs(N.y)), ridge = 0.45;
-  float s = dot(vP.xz, normalize(vec2(-N.z, N.x) + vec2(0.0001, 0.0))), y = vP.y;
+  // Along a normal that turns, what is measured from the middle of the city leaps: round pieces take the axis that faces them.
+  bool turned = dot(fwidth(N), vec3(1.0)) > 0.0004;
+  float s = turned ? (abs(N.x) > abs(N.z) ? vP.z : vP.x) : dot(vP.xz, normalize(vec2(-N.z, N.x) + vec2(0.0001, 0.0))), y = vP.y;
   vec2 uv = mix(vP.xz, vec2(s, y), upright);
-  float px = max(length(dFdx(uv)), length(dFdy(uv)));
+  float px = max(length(dFdx(vP)), length(dFdy(vP)));
   float near = 1.0 - smoothstep(0.02, 0.09, px);
   vec3 albedo = vPaint.rgb, glow = vec3(0.0);
   vec2 bump = vec2(0.0);
-  float id;
+  float id, gloss = 0.0, soft = 0.3; // how much it shines, and how blurred
+  vec3 shine = vec3(1.0);
   if (kind == 5) {
     // Iron. Its tone says how it is worked: 0 solid, up to 0.35 upright bars and nothing else, over it bars with scrolls.
     float worked = fract(vPaint.a), bar = 1.0 - smoothstep(0.011, 0.011 + px, abs(fract(s / 0.125) - 0.5) * 0.125);
@@ -1406,6 +1454,14 @@ void main() {
     vec3 R = reflect(V, N);
     float fres = 0.06 + 0.9 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
     glow = mix(vec3(1.0, 0.60, 0.26), vec3(1.0, 0.82, 0.58), warm) * lit * (0.42 + 0.30 * noise(uv * 1.7 + warm * 20.0));
+    if (px < 0.05) {
+      // Close by: net curtains drawn to both sides, the lamp that shines through them, and the street on the glass.
+      vec2 at = vWash.b > 0.95 ? vec2((vWash.r - 0.5) * 4.0, vWash.g * 5.0) : (fract(uv / vec2(1.5, 3.3)) - vec2(0.5, 0.0)) * vec2(1.5, 3.3);
+      float close = 1.0 - smoothstep(0.025, 0.05, px), fold = 0.5 + 0.5 * sin(at.x * 41.0 + 1.6 * sin(at.x * 9.0 + warm * 30.0) + 0.5 * sin(at.y * 1.7)), drawn = smoothstep(0.02, 0.09, abs(at.x) - 0.42 * fract(warm * 7.7) * (0.35 + 0.65 * smoothstep(0.2, 2.2, at.y)));
+      vec2 off = at - vec2(0.0, 1.9);
+      glow *= mix(1.0, (0.62 + 0.75 * exp(-dot(off, off) * 0.55)) * mix(0.80, 0.70 + 0.42 * fold, drawn), close * lit);
+      glow += close * ((1.0 - lit) * vec3(0.040, 0.047, 0.066) * drawn * (0.45 + 0.75 * fold) + across(vP, R, 0.03) * (0.10 + 0.55 * fres));
+    }
     if (vWash.b > 0.95 && lit > 0.5 && px < 0.20 && fract(vPaint.a * 7.31) < 0.30) {
       // Where the pane knows its window, somebody stands at it: on a balcony's threshold, or behind the sill.
       vec2 at = vec2((vWash.r - 0.5) * 4.0, vWash.g * 5.0 + 0.5), slide = vec2(dot(V.xz, vec2(N.z, -N.x)), V.y) / max(-dot(V, N), 0.12);
@@ -1427,6 +1483,68 @@ void main() {
     albedo *= 0.6;
   } else if (kind == 9) {
     glow = vPaint.rgb * 1.5;
+    // Close by, a lamp is a round thing with its light inside.
+    glow *= mix(1.0, 0.55 + 0.85 * pow(max(dot(N, -V), 0.0), 1.7), 1.0 - smoothstep(0.006, 0.014, px));
+  } else if (kind == 4) {
+    // Forged and painted many times over.
+    albedo *= 0.75 + 0.5 * mix(0.5, sharp(uv * 60.0 + vP.z * 9.0), near);
+    gloss = 0.9; soft = 0.35;
+  } else if (kind == 13) {
+    // Zinc with its bloom, and brass that is bright where hands go by.
+    bool brass = vPaint.r > vPaint.b * 1.6;
+    float bloom = fbm(uv * 2.3 + vP.z * 0.7), fine = 1.0 - smoothstep(0.008, 0.035, px);
+    albedo *= brass ? 0.22 + 0.26 * bloom : 0.62 + 0.62 * bloom + 0.12 * fine * (sharp(uv * 40.0) - 0.5);
+    if (!brass && N.y < -0.5) {
+      // From below, the sheet is corrugated.
+      float wave = sin(s * 82.673), flat_ = 1.0 - smoothstep(0.012, 0.035, px);
+      albedo *= 0.92 + 0.42 * wave * flat_;
+      N = normalize(N + vec3(0.55 * cos(s * 82.673) * flat_, 0.0, 0.0));
+    }
+    shine = brass ? vec3(1.0, 0.66, 0.26) : vec3(0.72, 0.78, 0.86);
+    gloss = brass ? 8.0 : 2.0; soft = brass ? 0.16 : 0.45;
+  } else if (kind == 14) {
+    // Joinery under its coats of paint: the brush along it, rubbed at the foot, chipped here and there.
+    float fine = 1.0 - smoothstep(0.004, 0.016, px), chip = smoothstep(0.88, 0.92, sharp(uv * 63.0) * 0.55 + 0.45 * noise(uv * 4.0)) * fine;
+    albedo *= 0.95 + 0.07 * (noise(vec2(s * 90.0, y * 2.0)) - 0.5) * fine + 0.10 * (fbm(uv * 1.9) - 0.5);
+    albedo *= mix(vec3(1.0), vec3(0.62, 0.55, 0.46), smoothstep(0.5, 0.0, y - 0.3 * noise(vec2(s * 5.0, 1.0))) * 0.7);
+    albedo = mix(albedo, vec3(0.22, 0.15, 0.09), chip * 0.6);
+    gloss = 0.55; soft = 0.28;
+  } else if (kind == 15) {
+    // Glass with its edges cut on the slant: there the look bends, and takes another piece of the street.
+    float t = vPaint.a;
+    vec2 cut = t < 0.2 ? vec2(-1.0, 0.0) : t < 0.4 ? vec2(1.0, 0.0) : t < 0.6 ? vec2(0.0) : t < 0.8 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+    vec3 along = vec3(N.z, 0.0, -N.x), d = normalize(vec3(dot(V, along) - cut.x * 0.30, V.y - cut.y * 0.30, max(-dot(V, N), 0.02)));
+    glow = foyer(vec2((vWash.r - 0.5) * 4.0, vWash.g * 5.0), d) * vPaint.rgb * (0.90 + 0.16 * fbm(uv * 3.1));
+    N = normalize(N + (along * cut.x + vec3(0.0, cut.y, 0.0)) * 0.24 + 0.012 * vec3(sharp(uv * 1.7) - 0.5, sharp(uv * 1.3 + 4.0) - 0.5, 0.0));
+    albedo *= 0.03; gloss = 1.6; soft = 0.02;
+  } else if (kind == 16) {
+    // Slabs of slate and quartzite laid across, each split by hand and of its own colour.
+    vec2 q = mat2(0.7071, 0.7071, -0.7071, 0.7071) * vP.xz / vec2(0.66, 0.42);
+    q.x += 0.5 * mod(floor(q.y), 2.0) + 0.16 * hash1(floor(q.y));
+    float own = hash2(floor(q)), fine = 1.0 - smoothstep(0.010, 0.045, px), seen = 1.0 - smoothstep(0.05, 0.14, px);
+    vec2 f = (0.5 - abs(fract(q) - 0.5)) * vec2(0.66, 0.42);
+    vec3 slab = own < 0.34 ? vec3(0.20, 0.215, 0.235) : own < 0.58 ? vec3(0.30, 0.235, 0.165) : own < 0.76 ? vec3(0.27, 0.165, 0.115) : own < 0.9 ? vec3(0.215, 0.235, 0.20) : vec3(0.36, 0.33, 0.285);
+    albedo = mix(vec3(0.255, 0.225, 0.195), slab * (1.05 + 0.5 * fract(own * 17.0)), seen);
+    float split = sharp(vP.xz * 3.1 + own * 9.0), grain = sharp(vP.xz * 24.0);
+    albedo *= 1.0 + fine * (0.42 * (split - 0.5) + 0.34 * (grain - 0.5));
+    albedo = mix(albedo, vec3(0.30, 0.27, 0.235) * (0.8 + 0.4 * grain), smoothstep(0.011 + px * 0.5, 0.005, min(f.x, f.y)) * seen * 0.8);
+    N = normalize(N + fine * 0.35 * vec3(split - 0.5, 0.0, grain - 0.5));
+    // Damp with melted snow and with everybody's shoes.
+    gloss = 0.35 + 1.1 * smoothstep(0.42, 0.62, fbm(vP.xz * 0.6 + 5.0)); soft = 0.4;
+  } else if (kind == 11) {
+    // Low planting: a skin of leaves and blooms, as many of these as its tone says. With no bloom, the paint is the green of the leaf.
+    vec3 A = abs(N), leaf = vPaint.a < 0.02 ? vPaint.rgb : vec3(0.036, 0.066, 0.016);
+    vec2 at = A.y > max(A.x, A.z) ? vP.xz : A.x > A.z ? vP.zy : vP.xy;
+    float drift = 0.72 + 0.56 * fbm(vP.xz * 2.3 + vP.y * 1.9), close = 1.0 - smoothstep(0.012, 0.04, px);
+    albedo = mix(leaf, vPaint.rgb, 0.72 * vPaint.a) * drift * 0.85;
+    if (close > 0.0) {
+      vec3 c = sprig(at / 0.04);
+      float edge = c.y - c.x, own = fract(c.z * 7.31);
+      if (edge < 0.16 && abs(dot(N, V)) < 0.34 && px < 0.014) discard; // what sticks out has a ragged rim
+      vec3 skin = (c.z < vPaint.a * 0.9 ? vPaint.rgb * (0.62 + 0.75 * own) * mix(0.7, 1.12, smoothstep(0.05, 0.4, c.x)) : leaf * (0.55 + 1.1 * own)) * mix(0.24, 1.0, smoothstep(0.0, 0.4, edge)) * (1.4 - 0.6 * smoothstep(0.2, 0.7, c.x)) * drift;
+      albedo = mix(albedo, skin, close);
+      N = normalize(N + close * 0.9 * (vec3(own, fract(c.z * 13.7), fract(c.z * 29.3)) - 0.5));
+    }
   } else {
     vec3 over;
     if (kind == 8) {
@@ -1441,17 +1559,25 @@ void main() {
       over = vec3(0.60 + 0.80 * texture(uSurface, vec3(mat2(0.921, 0.39, -0.39, 0.921) * vP.xz / 12.8, 17.0)).r);
     } else {
       // Rain leaves its marks under every ledge; but whoever pays for floodlights pays for paint too.
-      float wear = 1.0 - smoothstep(0.0, 0.12, max(vWash.r, max(vWash.g, vWash.b)));
+      float wear = (1.0 - smoothstep(0.0, 0.12, max(vWash.r, max(vWash.g, vWash.b)))) * (0.25 + 0.75 * smoothstep(0.2, 0.45, vWash.a)); // under a roof there is no rain to leave them
       float aged = texture(uSurface, vec3(vec2(s + N.x * 5.0, -y) / 14.0, 16.0)).b * 2.0;
       if (kind == 0) {
-        over = mix(vec3(1.0), texture(uSurface, vec3(vec2(s, -y) / 7.52, 10.0)).rgb * 2.0, 0.85) * mix(1.0, aged, mix(0.38, 0.7, wear));
+        over = mix(vec3(1.0), texture(uSurface, vec3(vec2(s, -y) / 7.52, 10.0), 1.8 - 1.8 * smoothstep(0.004, 0.012, px)).rgb * 2.0, turned || vPaint.a < 0.05 ? 0.0 : mix(0.42, 0.85, wear)) * mix(1.0, aged, mix(0.38, 0.7, wear));
         // Close by, the pores of the stone and the moss at its foot.
-        if (near > 0.0) over *= 1.0 + near * (0.34 * (sharp(uv * 90.0) - 0.5) + 0.40 * (fbm(uv * 1.7) - 0.5)) - near * 0.30 * smoothstep(0.7, 0.0, y - 0.4 * noise(vec2(s * 1.3, 2.0))) * step(-0.1, y);
+        if (near > 0.0) over *= 1.0 + near * (0.34 * (sharp(uv * 90.0) - 0.5) + 0.26 * (sharp(uv * 23.0) - 0.5) + 0.40 * (fbm(uv * 1.7) - 0.5)) - near * 0.30 * smoothstep(0.7, 0.0, y - 0.4 * noise(vec2(s * 1.3, 2.0))) * step(-0.1, y);
       }
       else {
         over = vec3(mix(1.0, aged, mix(0.12, 0.62, wear)));
+        // Between arm's length and the far side of a square, the float of whoever laid it: paint alone looks like plastic.
+        if (kind == 1 || kind == 12) over *= 1.0 + smoothstep(0.006, 0.02, px) * (1.0 - smoothstep(0.10, 0.22, px)) * (0.22 * (fbm(vec2(s, y) * 0.7 + 3.0) - 0.5) + 0.16 * (sharp(vec2(s * 1.6, y * 2.6)) - 0.5) + 0.12 * (sharp(vec2(s, y) * 6.0) - 0.5) * (1.0 - smoothstep(0.03, 0.06, px)));
         if (kind == 10) over = boards(vec2(s, y), 0.14, px);
         else if (kind != 2 && px < 0.022) albedo = render(albedo, vec2(s, y), y, px, wear, bump);
+        if (kind == 12) {
+          // Render drawn out in courses: deep joints, the lip under each in the light and the one over it in shadow.
+          float row = y / 0.46, line = s / 1.18 + 0.5 * mod(floor(row), 2.0), up = (fract(row) - 0.5) * 0.46, aside = (fract(line) - 0.5) * 1.18, t = max(0.012, px * 0.7), seen = 1.0 - smoothstep(0.05, 0.18, px);
+          float joint = max(smoothstep(0.23 - t * 1.7, 0.23 - t * 0.5, abs(up)), 0.45 * smoothstep(0.59 - t * 1.7, 0.59 - t * 0.5, abs(aside)));
+          albedo *= mix(1.0, (0.94 + 0.12 * hash2(floor(vec2(line, row)))) * (1.0 + 0.16 * smoothstep(0.23 - t * 4.0, 0.23 - t * 1.7, up) - 0.12 * smoothstep(0.23 - t * 4.0, 0.23 - t * 1.7, -up)) * (1.0 - 0.52 * joint), seen);
+        }
         if (kind == 2) {
           over *= mix(1.0, texture(uSurface, vec3(uv * 0.21, 4.0)).r * 2.0, near);
           albedo *= 0.90 + 0.20 * noise(vec2(s * 0.21, y * 0.4));
@@ -1466,19 +1592,23 @@ void main() {
     }
     albedo *= over;
   }
-  float solid = kind == 3 || kind == 7 || kind == 9 ? 0.0 : 1.0;
+  float solid = kind == 3 || kind == 7 || kind == 9 || kind == 15 ? 0.0 : 1.0;
   if (N.y > 0.34 && solid > 0.5) {
     // Thinner the steeper; and on a roof, over whatever the photograph sees on it.
     vec3 photo = texture2D(uAerial, (vP.xz - uMapMin) / 3072.0).rgb;
     float lum = mix(0.25, dot(photo * photo, vec3(0.3, 0.6, 0.1)), smoothstep(6.0, 9.0, y));
-    vec4 snow = lain(vP.xz * 0.72, -0.05 + 1.3 * max(0.93 - N.y, 0.0) + 0.9 * (fbm(vP.xz * 0.045) - 0.5) - 0.5 * (lum - 0.25) + (kind == 8 ? 0.36 * (ridge - 0.42) : 0.0) - (vPaint.g > 1.15 * max(vPaint.r, vPaint.b) && y < 3.0 ? 0.32 : 0.0), px); // a football pitch is as white as a garden
-    albedo = mix(albedo, vec3(0.74, 0.80, 0.90) * snow.z * (0.84 + 0.90 * lum), mix(mix(0.05, 0.26, smoothstep(0.07, 0.25, px)), 1.0, snow.x) * uSnow * smoothstep(0.34, 0.50, N.y));
+    vec4 snow = lain(vP.xz * 0.72, -0.05 + 1.3 * max(0.93 - N.y, 0.0) + 0.9 * (fbm(vP.xz * 0.045) - 0.5) - 0.5 * (lum - 0.25) + (kind == 8 ? 0.36 * (ridge - 0.42) : 0.0) - (kind == 16 ? 0.42 : vPaint.g > 1.15 * max(vPaint.r, vPaint.b) && y < 3.0 ? 0.32 : 0.0), px); // a football pitch is as white as a garden
+    albedo = mix(albedo, vec3(0.74, 0.80, 0.90) * snow.z * (0.84 + 0.90 * lum), mix(mix(0.05, 0.26, smoothstep(0.07, 0.25, px)), 1.0, snow.x) * uSnow * smoothstep(0.34, 0.50, N.y) * smoothstep(0.26, 0.38, vWash.a)); // under a roof it does not snow
   }
   // A lamp grazes the wall from the side and from above.
   albedo *= 1.0 + clamp(bump.x * 0.9 - bump.y * 1.1, -0.35, 0.45);
   vec4 m = streetLight(vP.xz + N.xz * 2.4);
   vec3 wash = vWash.rgb * vWash.rgb * 2.0;
-  if (kind == 3) wash = vec3(0.0); // on glass it says where the window is (mason.ts)
+  if (kind == 3 || kind == 15) wash = vec3(0.0); // on glass it says where the window is (mason.ts)
+  if (gloss > 0.0) {
+    float edge = pow(1.0 - max(dot(-V, N), 0.0), 5.0);
+    glow += across(vP, reflect(V, N), soft) * shine * gloss * (0.06 + 0.8 * edge) * mix(1.0, vWash.a, 0.6) + (kind == 15 ? vec3(0.0) : wash * shine * gloss * (0.02 + 0.10 * edge));
+  }
   vec3 light = wash + (uSkyLight * (0.75 + 0.35 * N.y + 0.32 * dot(N.xz, vec2(-0.86, 0.51))) + m.rgb * upWall(y) * 0.62) * vWash.a + beam(vP) * max(0.25, dot(N, -V)) * 0.7;
   gl_FragColor = vec4(air(albedo * light + glow, vP), 1.0);
 ${OUTPUT}

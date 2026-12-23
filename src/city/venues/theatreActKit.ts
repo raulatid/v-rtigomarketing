@@ -1,5 +1,6 @@
 /** What the acts are made with: their materials, the light that all of them share, and what the stage asks of each. */
 import * as THREE from 'three'
+import type { Materials } from '../materials'
 import type { Colour } from '../shape'
 import type { Type } from './board'
 import { LINES, PHONE_FRAGMENT, PHONE_VERTEX, RIG, SOLID_FRAGMENT, SOLID_VERTEX } from './theatreActShader'
@@ -47,7 +48,10 @@ export interface Prop {
 export interface Plan { upright: boolean; /** The middle of the object, and its share of its full size. */ x: number; size: number }
 export interface Skin { colour: number; rough: number; metal?: number; glow?: number }
 
-export function createKit(renderer: THREE.WebGLRenderer, noise: { value: THREE.Texture | null }, type: Type) {
+/** The city outside, for whoever wants a piece of it. */
+export interface City { scene: THREE.Scene; materials: Materials }
+
+export function createKit(renderer: THREE.WebGLRenderer, noise: { value: THREE.Texture | null }, type: Type, city: City) {
   const vectors = (): THREE.Vector3[] => Array.from({ length: RIG }, () => new THREE.Vector3())
   const air = {
     uTime: { value: 0 }, uBelow: { value: 0 }, uNoise: noise, uHeight: { value: 900 }, uHouse: { value: 0 },
@@ -56,12 +60,14 @@ export function createKit(renderer: THREE.WebGLRenderer, noise: { value: THREE.T
     uPaneAt: { value: new THREE.Vector3(0, 4, -36) }, uPaneTo: { value: new THREE.Vector3(0, 0, 1) }, uPaneHalf: { value: new THREE.Vector2(1, 1) }, uPaneColour: { value: new THREE.Vector3() },
     uWash: { value: new THREE.Vector3() }, uWashAt: { value: new THREE.Vector4(0, 4, 4, 4) },
   }
-  const made: { dispose(): void }[] = []
+  const made: { dispose(): void }[] = [], prints: THREE.Texture[] = []
   const keep = <T extends { dispose(): void }>(one: T): T => { made.push(one); return one }
   const linear = (hex: number): THREE.Vector3 => { const { r, g, b } = new THREE.Color(hex); return new THREE.Vector3(r, g, b) }
   const own = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more: THREE.ShaderMaterialParameters = {}): THREE.ShaderMaterial => keep(new THREE.ShaderMaterial({ ...more, uniforms: { ...air, ...uniforms }, vertexShader, fragmentShader }))
   return {
-    air, renderer, type, own, keep,
+    air, renderer, type, city, own, keep,
+    /** Every picture made for the acts: the card takes them before anybody looks. */
+    prints,
     /** A solid finish, and another for the faces of what is cut out of a plate. */
     solid(side: Skin, face: Skin = side, { brushed = false, ...uniforms }: { brushed?: boolean } & Record<string, unknown> = {}): THREE.ShaderMaterial {
       const letters = 'uRise' in uniforms
@@ -90,6 +96,7 @@ export function createKit(renderer: THREE.WebGLRenderer, noise: { value: THREE.T
       const texture = keep(new THREE.CanvasTexture(source))
       texture.colorSpace = THREE.SRGBColorSpace
       texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+      prints.push(texture)
       return texture
     },
     dispose(): void { made.forEach((one) => one.dispose()) },

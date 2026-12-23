@@ -4,12 +4,13 @@
  * street, `y` up and `d` out towards whoever looks. The floodlights are fixed,
  * so their light is worked out here once and kept with each vertex.
  */
+import * as carving from './carving'
 import { triangles } from './triangles'
 
 export type Point = readonly [number, number]
 type Local = readonly [number, number, number]
 
-const KINDS = { stone: 0, plaster: 1, brick: 2, glass: 3, iron: 4, rail: 5, baluster: 6, curtain: 7, tile: 8, glow: 9, wood: 10, leaf: 11 } as const
+const KINDS = { stone: 0, plaster: 1, brick: 2, glass: 3, iron: 4, rail: 5, baluster: 6, curtain: 7, tile: 8, glow: 9, wood: 10, leaf: 11, ashlar: 12, metal: 13, lacquer: 14, pane: 15, slate: 16 } as const
 export type Kind = keyof typeof KINDS
 export interface Paint { rgb: readonly [number, number, number]; kind: number }
 
@@ -38,7 +39,7 @@ export interface Opening {
 }
 
 /** What a wall has gone through at one spot: its share of the floodlights, how much dirt and shade lie on it, and how far its paint has faded (or, under nought, not). */
-export interface Wear { light: number; shade: number; faded: number }
+export interface Wear { light: number; shade: number; faded: number; /** What a lantern hung close by leaves there, whichever way it faces. */ lamp?: number }
 
 /** How many of a landmark's indices to draw from afar, from the middle distance and from its foot. */
 export type DrawnUpTo = [number, number, number]
@@ -60,6 +61,8 @@ export class Mason {
   flood: Flood = DARK
   /** Set, flat walls are laid in pieces no wider than this and every corner answers for its own spot. */
   weather: { cell: number; at(u: number, y: number, d: number): Wear } | null = null
+  /** What follows is drawn from no further than this: 0 wherever it is, 1 from 420 metres, 2 from 150. */
+  least: 0 | 1 | 2 = 0
 
   /** Stands before the wall from `a` to `b`, `a` on the left. Answers its length. */
   at(a: Point, b: Point): number {
@@ -79,13 +82,13 @@ export class Mason {
   private vertex([u, y, d]: Local, [nu, ny, nd]: Local, p: Paint, tone: number, shade: number): number {
     const { ux, uz, flood } = this
     const x = this.ox + ux * u - uz * d, z = this.oz + uz * u + ux * d
-    const i = this.position.length / 3, worn = this.weather && p.kind !== KINDS.glass ? this.weather.at(u, y, d) : null
+    const i = this.position.length / 3, pane = p.kind === KINDS.glass || p.kind === KINDS.pane, worn = this.weather && !pane ? this.weather.at(u, y, d) : null
     if (worn) shade = Math.min(1, shade * worn.shade)
     else if (shade > 1) shade = 1
     this.position.push(x, y, z)
     this.face.push(Math.round((ux * nu - uz * nd) * 127), Math.round(ny * 127), Math.round((uz * nu + ux * nd) * 127), p.kind)
     this.paints.push(...p.rgb.map((c) => Math.round(Math.sqrt(Math.min(1, worn ? c + (worn.faded > 0 ? (0.8 - c) : c) * worn.faded : c)) * 255)), Math.round(tone * 255))
-    if (p.kind === KINDS.glass) {
+    if (pane) {
       // Glass shines with what is behind it, so instead of floodlights it carries how far it is from the middle and the sill of its window.
       const w = this.window, byte = (v: number): number => Math.round(Math.max(0, Math.min(1, v)) * 255)
       this.wash.push(w ? byte((u - w.u) / 4 + 0.5) : 0, w ? byte((y - w.y0) / 5) : 0, w ? 255 : 0, Math.round(shade * 255))
@@ -96,7 +99,7 @@ export class Mason {
     // The lamp stands five metres off: undersides catch it, tops do not.
     const h = Math.max(0, y - level) + 0.6, far = Math.hypot(5, h)
     const facing = Math.max(0, (nd * 5 - ny * h) / far) * 0.85 + 0.15 * Math.max(0, 1 - ny)
-    const strength = (facing * shade * (worn?.light ?? 1)) / (1 + (h / flood.reach) ** 2)
+    const strength = (facing * shade * (worn?.light ?? 1)) / (1 + (h / flood.reach) ** 2) + (worn?.lamp ?? 0)
     this.wash.push(...flood.colour.map((c) => Math.round(Math.sqrt(Math.min(1, (c * strength) / 2)) * 255)), Math.round(shade * 255))
     return i
   }
@@ -119,7 +122,7 @@ export class Mason {
     const [i, j, k, l] = [a, b, c, d].map((q, o) => this.vertex(q, normals ? normals[o]! : n, p, tone, typeof shade === 'number' ? shade : shade[o]!)) as [number, number, number, number]
     const across = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), up = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2])
     const size = Math.max(across, up), thin = Math.min(across, up)
-    this.index[size < 0.22 || thin < 0.045 ? 2 : size < 0.45 || thin < 0.1 ? 1 : 0].push(i, j, k, i, k, l)
+    this.index[Math.max(this.least, size < 0.22 || thin < 0.045 ? 2 : size < 0.45 || thin < 0.1 ? 1 : 0) as 0 | 1 | 2].push(i, j, k, i, k, l)
   }
 
   /** A flat piece of wall in `nu` by `nv` pieces that share their corners. */
@@ -128,8 +131,15 @@ export class Mason {
       const s = (k % (nu + 1)) / nu, t = Math.floor(k / (nu + 1)) / nv
       return this.vertex([a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2]], [0, 0, 1], p, tone, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
     })
-    const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[thin < 0.045 ? 2 : thin < 0.1 ? 1 : 0]
+    const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[Math.max(this.least, thin < 0.045 ? 2 : thin < 0.1 ? 1 : 0) as 0 | 1 | 2]
     for (let j = 0; j < nv; j += 1) for (let i = 0; i < nu; i += 1) { const k = j * (nu + 1) + i; into.push(at[k]!, at[k + 1]!, at[k + nu + 2]!, at[k]!, at[k + nu + 2]!, at[k + nu + 1]!) }
+  }
+
+  /** All that `draw` lays is glass of this window, and knows its place in it. */
+  glaze(o: Opening, draw: () => void): void {
+    this.window = o
+    draw()
+    this.window = null
   }
 
   panel(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, tone = 0.5, shade = 1): void {
@@ -149,7 +159,7 @@ export class Mason {
   mould(u0: number, u1: number, y: number, profile: readonly Point[], p: Paint, base = 0): void {
     for (let i = 0; i + 1 < profile.length; i += 1) {
       const [d0, h0] = profile[i]!, [d1, h1] = profile[i + 1]!
-      this.quad([u0, y + h0, base + d0], [u1, y + h0, base + d0], [u1, y + h1, base + d1], [u0, y + h1, base + d1], p)
+      this.quad([u0, y + h0, base + d0], [u1, y + h0, base + d0], [u1, y + h1, base + d1], [u0, y + h1, base + d1], p, p.kind === KINDS.stone ? 0 : 0.5)
       this.quad([u0, y + h0, base], [u0, y + h0, base + d0], [u0, y + h1, base + d1], [u0, y + h1, base], p)
       this.quad([u1, y + h0, base + d0], [u1, y + h0, base], [u1, y + h1, base], [u1, y + h1, base + d1], p)
     }
@@ -256,13 +266,15 @@ export class Mason {
       const a = (k / sides) * Math.PI * 2, s = r * (1 - (k % 2 ? f : 0))
       return [u + Math.cos(a) * s, y + h, d + Math.sin(a) * s * squash]
     }
+    // Stone of no tone is one piece: whatever is turned has no courses in it.
+    const tone = p.kind === KINDS.stone ? 0 : 0.5
     for (let i = 0; i + 1 < profile.length; i += 1) {
       const low = profile[i]!, high = profile[i + 1]!
       const slope = Math.atan2(low[0] - high[0], high[1] - low[1]), ny = Math.sin(slope), nr = Math.cos(slope)
       for (let k = 0; k < sides; k += 1) {
         const normal = (at: number): Local => { const a = (at / sides) * Math.PI * 2; return [Math.cos(a) * nr, ny, Math.sin(a) * nr] }
         // Anticlockwise from outside: the angle grows to the left.
-        this.quad(put(k + 1, low, flutes), put(k, low, flutes), put(k, high, flutes), put(k + 1, high, flutes), p, 0.5, 1,
+        this.quad(put(k + 1, low, flutes), put(k, low, flutes), put(k, high, flutes), put(k + 1, high, flutes), p, tone, 1,
           flutes ? undefined : [normal(k + 1), normal(k), normal(k), normal(k + 1)])
       }
     }
@@ -277,6 +289,11 @@ export class Mason {
     this.turned(u, d, y0 + foot, this.weather ? [[r, 0], [r, shaft * 0.1], [r * 0.99, shaft * 0.25], [r * 0.975, shaft * 0.45], [r * 0.93, shaft * 0.7], [r * 0.86, shaft]] : [[r, 0], [r * 0.98, h * 0.4], [r * 0.86, shaft]], p, sides, flutes)
     this.turned(u, d, y1 - cap, [[r * 0.88, 0], [r * 1.0, 0.02], [r * 0.95, cap * 0.3], [r * 1.16, cap * 0.38], [r * 1.0, cap * 0.62], [r * 1.42, cap * 0.86]], p, 8, 0.16)
     this.box(u - r * 1.4, u + r * 1.4, y1 - cap * 0.14, y1, d - r * 1.4, d + r * 1.4, p)
+    // Its leaves are for those who stand under it.
+    const least = this.least
+    this.least = 2
+    carving.acanthus(this, u, d, y1 - cap, r, cap, p)
+    this.least = least
   }
   pilaster(u: number, w: number, y0: number, y1: number, d: number, out: number, p: Paint, capital = 0.6): void {
     this.box(u - w * 0.58, u + w * 0.58, y0, y0 + w * 0.5, d, d + out * 1.4, p)
@@ -320,36 +337,16 @@ export class Mason {
     }
   }
   /** A robed figure: from the square nobody sees more than its folds and its gesture. */
-  statue(u: number, y: number, d: number, h: number, p: Paint): void {
-    const lean = (this.random() - 0.5) * 0.16 * h
-    this.turned(u, d, y, [[h * 0.19, 0], [h * 0.17, h * 0.12], [h * 0.15, h * 0.42], [h * 0.17, h * 0.62], [h * 0.15, h * 0.78], [h * 0.06, h * 0.84]], p, 9, 0.18, 0.75)
-    this.turned(u + lean * 0.3, d + h * 0.02, y + h * 0.83, [[0, 0], [h * 0.06, h * 0.03], [h * 0.075, h * 0.09], [h * 0.05, h * 0.15], [0, h * 0.17]], p, 7)
-    const side = lean > 0 ? 1 : -1
-    this.box(u + side * h * 0.1, u + side * h * 0.1 + h * 0.09, y + h * 0.5, y + h * 0.66, d, d + h * 0.2, p)
-  }
-  /** Carving, as a crowd of small lobes round a boss. */
-  relief(u: number, y: number, w: number, h: number, d: number, p: Paint, lobes = 14): void {
-    const lobe = (cu: number, cy: number, r: number, k: number): void => {
-      this.turned(cu, d, cy - r * k, [[0, 0], [r * 0.7, r * k * 0.35], [r, r * k], [r * 0.7, r * k * 1.65], [0, r * k * 2]], p, 6, 0, 0.7)
-    }
-    lobe(u, y, Math.min(w, h) * 0.24, 1.15)
-    for (let i = 0; i < lobes; i += 1) {
-      const a = (i / lobes) * Math.PI * 2, s = 0.72 + 0.28 * this.random()
-      lobe(u + Math.cos(a) * w * 0.42 * s, y + Math.sin(a) * h * 0.42 * s, Math.min(w, h) * (0.07 + 0.07 * this.random()), 0.8 + this.random() * 0.6)
-    }
-  }
+  statue(u: number, y: number, d: number, h: number, p: Paint): void { carving.statue(this, u, y, d, h, p) }
+  /** Carving: leaves round an oval, or along a stem. */
+  relief(u: number, y: number, w: number, h: number, d: number, p: Paint, lobes = 14): void { carving.relief(this, u, y, w, h, d, p, lobes) }
+
 
   /** A fan of leaves that stands on a ledge, `h` high, the way they crown a window. */
   palmette(u: number, y: number, h: number, d: number, p: Paint, leaves = 7): void {
     for (let i = 0; i < leaves; i += 1) {
-      const a = Math.PI * (0.04 + (0.92 * i) / (leaves - 1)), c = Math.cos(a), s = Math.sin(a), long = h * (0.62 + 0.38 * s * s), w = (h * 1.5) / leaves
-      const at = (r: number, side: number, out: number): Local => [u + c * r - s * side, y + s * r + c * side, d + out]
-      // Each leaf is a ridge: one half looks to its left, the other to its right.
-      for (const e of [-1, 1]) {
-        const n: Local = [-s * e * 0.62, c * e * 0.62 + 0.1, 0.77], spine0 = at(0.02, 0, 0.09), spine1 = at(long, 0, 0.12), edge0 = at(0.02, e * w * 0.12, 0.03), edge1 = at(long * 0.82, e * w * 0.42, 0.03)
-        if (e > 0) this.quad(spine0, spine1, edge1, edge0, p, 0.5, 1, [n, n, n, n])
-        else this.quad(spine0, edge0, edge1, spine1, p, 0.5, 1, [n, n, n, n])
-      }
+      const a = Math.PI * (0.04 + (0.92 * i) / (leaves - 1)), c = Math.cos(a), long = h * (0.62 + 0.38 * Math.sin(a) ** 2)
+      carving.leaf(this, u + c * h * 0.04, y, a, long, (h * 2.1) / leaves, d, p, c > 0.05 ? -0.5 : c < -0.05 ? 0.5 : 0)
     }
   }
   /** A coat of arms: the shield on its cartouche, a crown over it and leaves that fall at both sides. */
@@ -390,6 +387,15 @@ export class Mason {
       upTo: [bulk.length, bulk.length + trim.length, bulk.length + trim.length + fine.length],
     }
   }
+}
+
+/** Without the corners that make no corner. */
+export function tidy(ring: readonly Point[]): Point[] {
+  return ring.filter((p, i) => {
+    const a = ring[(i + ring.length - 1) % ring.length]!, b = ring[(i + 1) % ring.length]!
+    const area = Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]))
+    return area / Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5
+  })
 }
 
 /** The polygon's sides, each with its left end first as seen from the street. */

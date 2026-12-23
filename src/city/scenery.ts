@@ -22,9 +22,14 @@ export function buildTiles(data: CityData, materials: Materials): THREE.Group {
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
     if (tile.ground) {
-      const { kerbs = 0, index } = tile.ground, mesh = meshOf(tile.ground, materials.ground, 1), { boundingBox } = mesh.geometry
-      // From this far a kerb is less than half a pixel.
-      mesh.onBeforeRender = (_, __, camera) => { mesh.geometry.setDrawRange(0, boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld)) > 300 ? kerbs : index.length) }
+      const { kerbs = 0, index } = tile.ground, mesh = meshOf(tile.ground, materials.farGround, 1), { boundingBox } = mesh.geometry
+      mesh.onBeforeRender = (_, __, camera) => {
+        const off = boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld))
+        // From this far a kerb is less than half a pixel.
+        mesh.geometry.setDrawRange(0, off > 300 ? kerbs : index.length)
+        // And from this far nothing of what the short half of the shader leaves out was being drawn.
+        mesh.material = off > 90 ? materials.farGround : materials.ground
+      }
       group.add(mesh)
     }
   }

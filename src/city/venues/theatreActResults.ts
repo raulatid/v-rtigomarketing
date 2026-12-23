@@ -1,6 +1,6 @@
 /**
  * SEO: the results of a search as a wall of glass that comes down from the
- * flies. The visitor's own is the last of five. It comes forward, goes up past
+ * flies. The visitor's own is the last of four. It comes forward, goes up past
  * the others, which drop a place each with all their weight, and lights the
  * stage from the top.
  */
@@ -12,12 +12,12 @@ import { word } from './theatreLetters'
 import { FLOOR } from './theatreShader'
 
 /** Metres: a slab, how far each is from the next, the foot of the last one, and the bar where it is asked. */
-const WIDE = 4.9, HIGH = 0.92, THICK = 0.2, PITCH = 1.05, FOOT = 0.32, COUNT = 5
+const WIDE = 5.12, HIGH = 0.96, THICK = 0.2, PITCH = 1.1, FOOT = 1.14, COUNT = 4
 const BAR = { high: 0.76, y: FOOT + PITCH * COUNT + 0.1 }
-/** Pixels of the print, a strip for each: the bar, the visitor's own and the other four. */
-const STRIP = { w: 1280, h: 240 }, STRIPS = 6
+/** Pixels of the print, a strip for each: the bar, the visitor's own and the others. */
+const STRIP = { w: 1280, h: 240 }, STRIPS = COUNT + 1
 /** Seconds: when it comes forward, when it begins to go up, how long that takes, and how long a slab takes to drop. */
-const OUT = 0.9, UP = 1.15, CLIMB = 2.2, DROP = 0.3
+const OUT = 0.9, UP = 1.15, CLIMB = 2, DROP = 0.3
 const END = UP + CLIMB
 const slot = (place: number): number => FOOT + PITCH * (COUNT - 1 - place) + HIGH / 2
 
@@ -62,24 +62,24 @@ export const results: Builder = async (kit, _act, plan, breathe) => {
   pen.letterSpacing = '0px'
   bar(220, STRIP.h + 162, 880, 20, '#c9ced8')
   bar(220, STRIP.h + 194, 610, 20, '#dde1e8')
-  for (let i = 0; i < 4; i += 1) {
-    const y = STRIP.h * (i + 2), long = [560, 430, 640, 490][i]!
+  for (let i = 0; i < COUNT - 1; i += 1) {
+    const y = STRIP.h * (i + 2), long = [560, 430, 640][i]!
     pen.fillStyle = '#6d7480'
     pen.beginPath(); pen.arc(118, y + 120, 50, 0, Math.PI * 2); pen.fill()
     bar(220, y + 62, long, 46, '#8a92a0')
-    bar(220, y + 134, [900, 820, 760, 880][i]!, 20, '#4a505a')
-    bar(220, y + 168, [540, 660, 480, 610][i]!, 20, '#4a505a')
+    bar(220, y + 134, [900, 820, 760][i]!, 20, '#4a505a')
+    bar(220, y + 168, [540, 660, 480][i]!, 20, '#4a505a')
   }
   const print = kit.texture(canvas), strip = (i: number, h: number): readonly [number, number, number, number] => [WIDE / 2, h / 2, 1 - (i + 1) / STRIPS, 1 / STRIPS]
   await breathe()
 
   // --- The wall ------------------------------------------------------------------------------------------------
   const group = new THREE.Group(), wall = new THREE.Group(), z = plan.upright ? -36.2 : -35.9
-  group.position.set(plan.x + (plan.upright ? 0.18 : 0.12), FLOOR, z)
+  group.position.set(plan.x + (plan.upright ? 0.18 : 0.26), FLOOR, z)
   group.scale.setScalar(plan.size)
   group.add(wall)
   const slab = (i: number): THREE.Mesh<THREE.BufferGeometry, ReturnType<typeof glass>> => kit.carve(glass(kit, print, strip(i, HIGH), 0.42), (form) => form.solid([rounded(WIDE, HIGH, 0.13, 7)], section(THICK, 0.022, 0.022, 3), [0, 0, -THICK / 2], true)) as THREE.Mesh<THREE.BufferGeometry, ReturnType<typeof glass>>
-  const own = slab(1), others = [2, 3, 4, 5].map(slab)
+  const own = slab(1), others = [2, 3, 4].map(slab)
   const asked = kit.carve(glass(kit, print, strip(0, BAR.high), 0.95), (form) => form.solid([rounded(WIDE, BAR.high, BAR.high / 2 - 0.001, 12)], section(THICK, 0.03, 0.03, 3), [0, 0, -THICK / 2], true)) as typeof own
   asked.position.y = BAR.y + BAR.high / 2
   wall.add(own, asked, ...others)
@@ -102,7 +102,7 @@ export const results: Builder = async (kit, _act, plan, breathe) => {
     made.steps.forEach((step) => step())
     const { shapes, width } = made.glyphs[0]!
     const digit = kit.carve(uNumber[place]!, (form) => { for (const shape of shapes) form.solid(shape.map((ring) => ring.map(([a, b]): [number, number] => [(a - width / 2) * size, (b - 0.35) * size])), section(0.12, 0.014, 0.01, 2), [0, 0, -0.06]) })
-    digit.position.set(-WIDE / 2 - 0.42, slot(place), 0)
+    digit.position.set(-WIDE / 2 - 0.38, slot(place), 0)
     wall.add(digit)
   }
   await breathe()
@@ -130,10 +130,10 @@ export const results: Builder = async (kit, _act, plan, breathe) => {
       yaw += (YAW + hand.on * hand.x * 0.16 + 0.012 * Math.sin(seconds * 0.55) - yaw) * Math.min(1, elapsed * 5)
       wall.rotation.y = yaw
       const up = climbed(since), forward = ease((since - OUT) / 0.4) * (1 - 0.45 * land((since - END) / 0.35)), there = ease((since - END + 0.12) / 0.3)
-      own.position.set(0, slot(COUNT - 1 - up), 0.62 * forward)
+      own.position.set(0, slot(COUNT - 1 - up), 0.8 * forward)
       own.rotation.x = -0.05 * Math.sin(Math.PI * Math.max(0, Math.min(1, (since - UP) / CLIMB)))
       // Lit a little from the start: it can be followed. All of it, when it gets there.
-      own.material.uniforms.uGlow.value = 0.42 + 0.2 * forward + 0.42 * there + 0.25 * Math.exp(-(Math.max(0, since - END)) * 3) * there
+      own.material.uniforms.uGlow.value = 0.42 + 0.2 * forward + 0.85 * there + 0.25 * Math.exp(-(Math.max(0, since - END)) * 3) * there
       others.forEach((one, i) => {
         const t = since - PASSES[i]!, down = drop(t)
         one.position.set(0, slot(i + down), 0)

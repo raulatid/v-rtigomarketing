@@ -224,31 +224,132 @@
     font-size: 24px;
   }
 
-  /* The sections, large, and under them the ask as it is on the line. */
+  /* ---- The sections, each a view of the building it lives in (December 2026) ----
+     Three strips of Murcia that share the screen, cut on the slant, and at the foot of them what is left of the page
+     they came out from behind: pressed, it comes back. */
+  .site-menu-surface:has(.site-nav[data-pictured]) {
+    --menu-peek: 72px;
+    --menu-slant: clamp(12px, 5vw, 26px);
+  }
+  .site-menu-surface:has(.site-nav[data-pictured]) .site-menu-stage {
+    --menu-3d-y: calc(100dvh - var(--menu-peek) + 26px);
+    --menu-3d-z: 0px;
+    --menu-3d-tilt: 0deg;
+    --menu-3d-scale: 0.93;
+    --menu-3d-hinge: 0%;
+    --menu-3d-radius: 22px;
+  }
+  .site-menu-surface:has(.site-nav[data-pictured]) .site-menu-layer { background: #070a12; }
+  .site-menu-layer .site-header__menu:has(.site-nav[data-pictured]) {
+    top: calc(var(--header-line-top) + var(--header-control) + 12px);
+    bottom: var(--menu-peek);
+    padding: 0;
+  }
+  .site-menu-layer .site-header__end:has(.site-nav[data-pictured]) {
+    flex-flow: column nowrap;
+    gap: 0;
+    height: 100%;
+  }
   .site-menu-layer .site-nav {
     order: 1;
+    flex: 1;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    align-items: stretch;
+    gap: 0;
     width: 100%;
+    min-height: 0;
   }
+  .site-menu-layer .site-header__end > .site-nav { opacity: 1; transform: none; }
   .site-menu-layer .site-nav a {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-height: 0;
     height: auto;
-    padding: 8px 0;
-    font-size: clamp(36px, 11vw, 46px);
-    line-height: 1.1;
-    letter-spacing: -0.015em;
+    padding: 0;
+    overflow: hidden;
+    clip-path: polygon(0 0, 100% var(--menu-slant), 100% 100%, 0 calc(100% - var(--menu-slant)));
+    opacity: 0;
+    transform: translateY(46px);
     text-shadow: none;
     animation: none;
+    transition: opacity 300ms ease, transform 620ms var(--menu-3d-ease-in);
   }
-  .site-menu-layer .site-nav a::after { bottom: 4px; }
-  .site-menu-layer .site-header__end > .site-nav {
-    opacity: 0;
-    transform: translateY(10px);
-    transition:
-      opacity 240ms ease,
-      transform 360ms var(--menu-3d-ease-in);
+  .site-menu-layer .site-nav a:first-child { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - var(--menu-slant))); }
+  .site-menu-layer .site-nav a:last-child { clip-path: polygon(0 0, 100% var(--menu-slant), 100% 100%, 0 100%); }
+  /* Each reaches under the one before, less a hair of night between the two. */
+  .site-menu-layer .site-nav a + a { margin-top: calc(4px - var(--menu-slant)); }
+  .site-menu-layer .site-nav a::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(8deg, rgba(5, 8, 16, 0.86) 6%, rgba(5, 8, 16, 0.42) 46%, rgba(5, 8, 16, 0.04) 78%);
+    transition: opacity 320ms ease;
   }
+  .site-menu-layer .site-nav a::after { content: none; }
+  .site-menu-layer .site-nav__shot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 62% 42%;
+    transform: scale(1.22);
+    transition: transform 1100ms var(--menu-3d-ease-in);
+  }
+  .site-menu-layer .site-nav__words {
+    position: absolute;
+    left: 20px;
+    right: 72px;
+    bottom: calc(var(--menu-slant) + 10px);
+    z-index: 2;
+    display: grid;
+    gap: 5px;
+  }
+  .site-menu-layer .site-nav__words strong {
+    font-size: clamp(30px, 10.4vw, 50px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    color: #fff;
+  }
+  .site-menu-layer .site-nav__words span {
+    font-family: var(--font-text);
+    font-size: clamp(14px, 4vw, 17px);
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: 0;
+    color: rgba(255, 255, 255, 0.88);
+    text-wrap: balance;
+  }
+  .site-menu-layer .site-nav a:last-child .site-nav__words { bottom: 18px; }
+  .site-menu-layer .site-nav__arrow {
+    position: absolute;
+    right: 20px;
+    bottom: calc(var(--menu-slant) + 14px);
+    z-index: 2;
+    width: 32px;
+    height: 24px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.6;
+    transition: transform 420ms var(--menu-3d-ease-in);
+  }
+  .site-menu-layer .site-nav a:last-child .site-nav__arrow { bottom: 22px; }
+  .site-menu-layer .site-nav a[aria-current] .site-nav__words { gap: 13px; }
+  .site-menu-layer .site-nav a[aria-current] strong { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+  .site-menu-layer .site-nav a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -8px; box-shadow: none; }
+
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a { opacity: 1; transform: none; }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:nth-child(2) { transition-delay: 70ms; }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:nth-child(3) { transition-delay: 140ms; }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav__shot { transform: scale(1.04); }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:active .site-nav__shot { transform: scale(1.12); transition-duration: 420ms; }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:active::before { opacity: 0.55; }
+  /* In the blog the ask is not on the line: it closes the menu. */
+  .site-menu-layer .site-nav[data-pictured] ~ .contact-trigger { flex: none; width: calc(100% - 24px); margin: 12px; }
+
   .site-menu-layer .site-header__end > .contact-trigger:not(:has(~ .audit-trigger)) {
     align-items: center;
     justify-content: center;
@@ -331,10 +432,29 @@
   }
 }
 
+@media (max-width: 767px) and (hover: hover) {
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:hover .site-nav__shot { transform: scale(1.1); }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:hover::before { opacity: 0.7; }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:hover .site-nav__arrow { transform: translateX(8px); }
+}
+/* A phone on its side: the three stand next to each other. */
+@media (max-width: 767px) and (max-height: 520px) {
+  .site-menu-surface:has(.site-nav[data-pictured]) { --menu-peek: 40px; }
+  .site-menu-layer .site-nav { flex-direction: row; }
+  .site-menu-layer .site-nav a:nth-child(n) { clip-path: none; margin: 0; }
+  .site-menu-layer .site-nav a + a { border-left: 4px solid #070a12; }
+  .site-menu-layer .site-nav a:nth-child(n) .site-nav__words { left: 14px; right: 14px; bottom: 14px; }
+  .site-menu-layer .site-nav__words strong { font-size: 26px; }
+  .site-menu-layer .site-nav__arrow { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .site-menu-viewport,
   .site-menu-layer,
   .site-menu-layer .site-header__end > *,
+  .site-menu-layer .site-nav a:nth-child(n),
+  .site-menu-layer .site-nav__shot,
+  .site-menu-layer .site-nav__arrow,
   .site-menu-surface[data-menu-open] .murcia-ui,
   .site-menu-surface[data-menu-open] .case-panel,
   .site-menu-surface[data-menu-open] .site-footer,

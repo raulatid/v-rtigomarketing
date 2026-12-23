@@ -17,6 +17,8 @@ const SHARE = { wide: 0.032, tall: 0.0235 }
 const SMALLEST = 4.5, LARGEST = 60
 /** A finger needs this many pixels up and down. */
 const FINGER = 48
+/** In halves of the picture: how close to its edge a word may stand, and how far out of it a building still has one. An upright phone sees little to the sides. */
+const MARGIN = 0.05, REACH = { wide: 0.4, tall: 2.2 }
 /** Seconds until the searchlights are up, and then for a word to be written. */
 const RAISED = 0.35, WRITTEN = 1.1
 
@@ -45,7 +47,7 @@ void main() {
   vec3 world = at.xyz + (across * p.x + up * p.y + ahead * p.z) * at.w;
   vNormal = normalize(across * normal.x + up * normal.y + ahead * normal.z);
   vTint = uTint[k];
-  vSpot = vec2(position.y, exp(-distance(cameraPosition, world) * uFogDensity * 0.3));
+  vSpot = vec2(position.y, exp(-distance(cameraPosition, world) * uFogDensity * 0.1));
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `
@@ -61,8 +63,8 @@ void main() {
   float under = max(0.0, -n.y), top = smoothstep(0.55, 0.9, n.y), face = 1.0 - abs(n.y);
   // Lit from below: the foot of each letter burns and its head keeps the colour.
   float climb = 1.0 - smoothstep(-0.15, 1.05, vSpot.x);
-  vec3 tint = mix(vTint, vec3(1.0), 0.18 + 0.3 * climb + 0.25 * vHot);
-  vec3 color = tint * (face * (0.74 + 0.34 * climb + 0.3 * vHot) + under * 1.15);
+  vec3 tint = mix(vTint, vec3(1.0), 0.04 + 0.26 * climb * climb + 0.3 * vHot);
+  vec3 color = tint * (face * (0.96 + 0.2 * climb + 0.2 * vHot) + under * 1.2);
   color = mix(color, vec3(0.6, 0.68, 0.86) * mix(vec3(1.0), tint, 0.35), top * uSnow);
   gl_FragColor = vec4(mix(vec3(0.05, 0.07, 0.13), color, vSpot.y), alpha);
   #include <colorspace_fragment>
@@ -143,7 +145,7 @@ export function buildSigns(shared: Shared, hot: THREE.Vector3, show: { value: nu
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true,
     uniforms: {
       ...uniforms, uTime: shared.uTime, uFogDensity: shared.uFogDensity, uHot: { value: hot }, uShow: show, uSnow: { value: festive ? 1 : 0 }, uWritten: { value: written },
-      uUp: { value: placed.map(({ up }) => up) }, uTint: { value: SIGNS.map((id) => new THREE.Vector3(...GATES[id].light)) },
+      uUp: { value: placed.map(({ up }) => up) }, uTint: { value: SIGNS.map((id) => new THREE.Vector3(...GATES[id].sign)) },
     },
   })
   const mesh = new THREE.Mesh(geometry, material)
@@ -163,7 +165,7 @@ export function buildSigns(shared: Shared, hot: THREE.Vector3, show: { value: nu
       written.fromArray(SIGNS.map((_, k) => (still ? 1 : Math.min(1, Math.max(0, clock - RAISED - k * 0.2) / WRITTEN))))
       camera.updateMatrixWorld()
       const tall = camera.aspect < 1, picture = 2 * Math.tan((camera.fov * Math.PI) / 360)
-      const share = tall ? Math.min(SHARE.tall, (0.42 * camera.aspect) / Math.max(...widths)) : SHARE.wide
+      const reach = tall ? REACH.tall : REACH.wide, share = tall ? Math.min(SHARE.tall, (0.46 * camera.aspect) / Math.max(...widths)) : SHARE.wide
       SIGNS.forEach((id, k) => { const { x, z, height } = GATES[id].spot; far[k] = spot.set(x, height, z).distanceTo(camera.position) })
       order.sort((a, b) => far[a]! - far[b]!)
       const front: Box[] = []
@@ -177,8 +179,12 @@ export function buildSigns(shared: Shared, hot: THREE.Vector3, show: { value: nu
         high.crossVectors(forward, one.across)
         one.up.set(0, 1, 0).lerp(high, 0.72).normalize()
         flat.copy(spot).project(camera)
-        const h = size / metres, box = { x: flat.x, y: flat.y + h, w: (h * one.wide) / camera.aspect, h }
-        const seen = flat.z < 1 && Math.abs(box.x) < 1 + box.w && Math.abs(box.y) < 1.3
+        const h = size / metres, w = (h * one.wide) / camera.aspect, box = { x: flat.x, y: flat.y + h, w, h }
+        const beyond = Math.abs(box.x) - 1, seen = flat.z < 1 && beyond < reach && Math.abs(box.y) < 1.3
+        // A building out of the picture keeps its word whole at the edge, as a signpost; far enough, it takes it along.
+        const edge = 1 - w - MARGIN * Math.min(1, 1 / camera.aspect) + Math.max(0, Math.min(1, beyond / reach / 0.3 - 7 / 3)) * (2 * w + 0.1)
+        box.x = Math.max(-edge, Math.min(edge, box.x))
+        spot.addScaledVector(one.across, ((box.x - flat.x) * camera.aspect * metres) / 2)
         // Two words never share a place: the one behind goes up until it clears the one in front.
         const wanted = seen ? Math.min(0.5, clearance(box, front)) : 0
         one.lift += (wanted - one.lift) * Math.min(1, elapsed * 3)

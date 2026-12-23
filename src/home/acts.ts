@@ -44,7 +44,7 @@ const WRITTEN: Readonly<Record<Exclude<SetName, 'plain'>, Pick<Act, 'headline' |
     proof: 'Esto que estás viendo también es una web nuestra.',
     wins: [
       { name: 'Mudanzas Grupo Unión', known: /\bgrupo union\b/, figure: '+312%', label: 'en leads', line: 'Una web nueva y muchas más solicitudes de mudanza.', logo: logo('grupounion.webp', 188, 150) },
-      { name: 'Jairo B.', known: null, figure: STARS, label: '', line: 'Me hicieron web optimizada a SEO y ya estoy en segunda posición en menos de 2 meses', logo: null, said: true },
+      { name: 'Jairo B.', known: null, figure: STARS, label: 'en su reseña de Google', line: 'Me hicieron web optimizada a SEO y ya estoy en segunda posición en menos de 2 meses', logo: null, said: true },
     ],
   },
 }

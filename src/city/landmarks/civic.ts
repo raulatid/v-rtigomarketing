@@ -1,10 +1,10 @@
-/** The city hall, the bishop's palace, Moneo's annexe, the theatre and the houses everybody knows, measured on their photographs. */
+/** The city hall, the bishop's palace, Moneo's annexe and the houses everybody knows, measured on their photographs. */
 import { facade, heightOf, type Skin } from './facade'
-import { GLASS, IRON, type Flood, type Mason, paint, type Paint, type Point, sides } from './mason'
+import { HALL_CLOCK } from './dials'
+import { GLASS, IRON, type Flood, type Mason, paint, type Paint, type Point, sides, tidy } from './mason'
 import { palaceRoof, townHallRoof } from './roofs'
 import { weathered } from './weather'
 import { bowl } from '../venues/arenaBowl'
-import { canopy, FLOOD, porch } from '../venues/theatreDoors'
 
 const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
 const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
@@ -16,15 +16,6 @@ export interface Built { mason: Mason; ring: readonly Point[] }
 const near = (p: Point, q: Point): boolean => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6
 /** The side that goes from `a` to `b`, more or less. */
 const isSide = ([a, b]: readonly [Point, Point], from: Point, to: Point): boolean => near(a, from) && near(b, to)
-
-/** Without the corners that make no corner. */
-function tidy(ring: readonly Point[]): Point[] {
-  return ring.filter((p, i) => {
-    const a = ring[(i + ring.length - 1) % ring.length]!, b = ring[(i + 1) % ring.length]!
-    const area = Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]))
-    return area / Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5
-  })
-}
 
 // --- Casa Consistorial, on the Glorieta ----------------------------------------------------
 export function townHall(m: Mason, plan: readonly Point[]): void {
@@ -98,10 +89,8 @@ export function townHall(m: Mason, plan: readonly Point[]): void {
     for (const [w, h] of [[6.6, 1.0]] as const) m.box(c - w / 2, c + w / 2, 14.35, 14.35 + h * 0.6, out + 0.35, out + 0.4, red)
     m.cornice(c - half - 0.55, c + half + 0.55, 15.3, 0.75, 0.75, cream, out + 0.3, true)
     m.pediment(c - half - 0.45, c + half + 0.45, 16.05, 2.75, out + 0.32, 0.72, cream, red)
-    m.disc(c, 17.05, 0.78, out + 0.42, paint(0xf3efe2, 'glow'))
-    m.ring(c, 17.05, 0.78, 0.17, out + 0.32, out + 0.56, cream)
-    m.box(c - 0.035, c + 0.035, 17.05, 17.62, out + 0.43, out + 0.46, IRON)
-    m.box(c, c + 0.42, 17.02, 17.08, out + 0.43, out + 0.46, IRON)
+    // What tells the time on it is in `../clocks.ts`.
+    m.ring(c, HALL_CLOCK.y, HALL_CLOCK.radius, 0.17, out + 0.32, out + 0.56, cream)
     m.quad([c - half, 15.9, out + 0.3], [c + half, 15.9, out + 0.3], [c + half, 15.9, -4], [c - half, 15.9, -4], ROOF)
     for (const [w, y0, y1] of [[6.6, 15.8, 18], [4.6, 18, 19.2], [2.6, 19.2, 20.2]] as const) { m.box(c - w, c + w, y0, y1, -1.4, -0.2, red); m.cornice(c - w, c + w, y1 - 0.1, 0.32, 0.28, cream, -0.2) }
     for (const u of [c - 2.4, c + 2.4]) m.turned(u, -0.7, 20.5, [[0.22, 0], [0.12, 0.2], [0.3, 0.5], [0.22, 0.9], [0, 1.2]], cream, 8)
@@ -229,50 +218,6 @@ export function moneo(m: Mason, plan: readonly Point[]): void {
   m.at([-150, 71], [-136, 66])
   m.box(1, 6.5, top - 0.9, top + 2.1, -4.5, 0.5, lumaquela)
   for (const d of [-5.5, 0.5]) m.box(9, 16, top - 0.9, top - 0.1, d, d + 1.6, paint(0x3a4148, 'glass'))
-}
-
-// --- Teatro de Romea ----------------------------------------------------------------------------------
-/** `ajar`: its middle doors are somebody else's to draw, and to open (`venues/theatre.ts`). */
-export function romea(m: Mason, plan: readonly Point[]): void {
-  const pink = paint(0xe2a27e, 'plaster'), grey = paint(0xa79f94, 'plaster'), zinc = paint(0xb9c0c6, 'plaster'), sign = paint(0xd6c6ae, 'plaster')
-  const skin: Skin = {
-    wall: pink, trim: grey, joinery: WHITE_WOOD, bay: 4.4, frame: 0.3, bands: true,
-    storeys: [
-      { y: 0, h: 6, sill: 1.5, head: 4.6, w: 1.5, arch: 0.75, wall: grey }, { y: 6, h: 6.8, sill: 1.1, head: 4.4, w: 1.5, arch: 0.75, hood: 'gable' },
-      { y: 12.8, h: 3.2, sill: 0.8, head: 2.5, w: 0.9, arch: 0.45 },
-    ],
-    cornice: { h: 0.9, out: 0.8, dentils: true }, base: { h: 1.2, paint: paint(0x8e8880) }, flood: FLOOD,
-  }
-  const top = heightOf(skin)
-  for (const side of sides(plan)) {
-    const length = Math.hypot(side[1][0] - side[0][0], side[1][1] - side[0][1])
-    const front = side[0][1] > -300 && side[1][1] > -300, c = length / 2, half = 6
-    facade(m, side[0], side[1], skin, front ? [c - half, c + half] : undefined)
-    for (const u of front ? [0.6, c - half - 0.7, c + half + 0.7, length - 0.6] : [0.6, length - 0.6]) { m.pilaster(u, 1.1, 0, top, 0, 0.2, grey, 0.8); m.turned(u, 0.2, top + 0.8, [[0.4, 0], [0.4, 0.5], [0.2, 0.6], [0.3, 1], [0, 1.5]], zinc, 8) }
-    if (!front) continue
-    const bays = [c - 3.9, c, c + 3.9], out = 0.9
-    porch(m, c)
-    for (const u of [c - 5.7, c - 1.95, c + 1.95, c + 5.7]) m.pilaster(u, 0.6, 0, 5.4, out, 0.22, grey)
-    canopy(m, c, zinc)
-    for (const s of [-1, 1]) m.quad([c + s * half, 6, 0], [c + s * half, 6, out], [c + s * half, 0, out], [c + s * half, 0, 0], grey)
-    for (const s of [-1, 1]) m.box(c + s * (half - 0.05) - 0.05, c + s * (half - 0.05) + 0.05, 6, 16.4, 0, 0.4, pink)
-    m.wall(c - half, c + half, 6, 11.4, 0.4, pink, bays.map((u) => ({ u, y0: 7, y1: 10.4, w: 1.9, arch: 0.95, joinery: WHITE_WOOD })))
-    for (const u of bays) m.arch(u, 9.45, 0.95, 0.95, 0.35, 0.4, 0.62, grey)
-    m.wall(c - half, c + half, 11.4, 13, 0.4, sign)
-    m.box(c - half + 0.6, c + half - 0.6, 11.65, 12.75, 0.4, 0.5, paint(0xc79c7a, 'plaster'))
-    m.wall(c - half, c + half, 13, 16.3, 0.4, pink, bays.map((u) => ({ u, y0: 13.6, y1: 15.7, w: 1.25, arch: 0.6, joinery: WHITE_WOOD })))
-    for (const u of [c - 5.7, c - 1.95, c + 1.95, c + 5.7]) m.pilaster(u, 0.62, 6.2, 16.2, 0.4, 0.2, grey)
-    // Three crests, each a gable that swells over a bust and its rays.
-    for (const u of bays) {
-      m.arch(u, 16.1, 1.35, 1.6, 0.42, 0.1, 0.95, zinc)
-      m.disc(u, 17.1, 1.25, 0.45, paint(0xcfd4d8, 'plaster'))
-      m.ring(u, 17.1, 0.78, 0.16, 0.45, 0.7, zinc)
-      m.statue(u, 16.5, 0.6, 1.15, zinc)
-      for (let k = 0; k <= 10; k += 1) { const a = (k / 10) * Math.PI; m.turned(u + Math.cos(a) * 1.75, 0.6, 16.15 + Math.sin(a) * 2, [[0, 0], [0.13, 0.12], [0.13, 0.3], [0, 0.42]], zinc, 6) }
-    }
-    m.box(c - half, c + half, 15.9, 16.4, 0, 0.9, zinc)
-  }
-  m.slab(plan, top + 0.4, ROOF)
 }
 
 // --- Palacio Almodóvar, Hotel Victoria and the bullring: façades of one single rhythm ------------------

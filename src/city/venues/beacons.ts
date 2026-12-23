@@ -36,7 +36,7 @@ uniform float uShow, uRise;
 varying vec3 vColor;
 varying vec2 vUv;
 void main() {
-  float across = 1.0 - vUv.x * vUv.x, along = mix(1.0, 0.34, smoothstep(0.0, 0.9, vUv.y)) * (1.0 - smoothstep(0.95, 1.45, vUv.y));
+  float across = 1.0 - vUv.x * vUv.x, along = mix(1.0, 0.22, smoothstep(0.0, 0.85, vUv.y)) * (1.0 - smoothstep(0.95, 1.45, vUv.y));
   along *= smoothstep(0.0, 0.02, vUv.y) * (1.0 - smoothstep(uRise - 0.3, uRise, vUv.y));
   gl_FragColor = vec4(vColor * across * across * along * 0.5 * uShow, 1.0);
   #include <colorspace_fragment>

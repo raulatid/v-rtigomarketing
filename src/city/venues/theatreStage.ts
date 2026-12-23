@@ -8,15 +8,17 @@
 import * as THREE from 'three'
 import type { Type } from './board'
 import { answer } from './theatreActAnswer'
-import { type Builder, createKit, ease, type Lamp, type Look, type Plan, type Prop } from './theatreActKit'
+import { type Builder, type City, createKit, ease, type Lamp, type Look, type Plan, type Prop } from './theatreActKit'
+import { page } from './theatreActPage'
 import { plain } from './theatreActPlain'
+import { results } from './theatreActResults'
 import { CLOTH_FRAGMENT, CLOTH_VERTEX, DUST_FRAGMENT, DUST_VERTEX, LACQUER_FRAGMENT, LACQUER_VERTEX, RAY_FRAGMENT, RAY_VERTEX, RIG } from './theatreActShader'
 import { type Act, type SetName, readCue } from './theatreCue'
 import { buildFigure, type Figure, STEP } from './theatreFigure'
 import { ARCH, OPENING, PELMET } from './theatreHall'
 import { CURTAIN_FRAGMENT, CURTAIN_VERTEX, FLOOR } from './theatreShader'
 
-const SETS: Readonly<Record<SetName, Builder>> = { answer, results: plain, page: plain, plain }
+const SETS: Readonly<Record<SetName, Builder>> = { answer, results, page, plain }
 /** Seconds that an act takes to leave and to come in: together, and with the dark between them, `CHANGE`. */
 const OUT = 0.36, IN = 0.72
 /** The back of the stage, and the plane on which the hand is followed. */
@@ -27,11 +29,11 @@ const SEEN = 1
 export const PLANS: { wide: Plan; tall: Plan } = { wide: { upright: false, x: 2.95, size: 1 }, tall: { upright: true, x: 0, size: 0.93 } }
 
 export interface StageUniforms { uEye: { value: THREE.Vector3 }; uHouse: { value: number }; uStage: { value: THREE.Vector3 }; uTime: { value: number }; uRelief: { value: THREE.Texture }; uNoise: { value: THREE.Texture } }
-interface Options { items: readonly Act[]; type: Type; renderer: THREE.WebGLRenderer; uniforms: StageUniforms; small: boolean; still: boolean; plan: Plan }
+interface Options { items: readonly Act[]; type: Type; renderer: THREE.WebGLRenderer; uniforms: StageUniforms; small: boolean; still: boolean; plan: Plan; city: City }
 interface Player { index: number; prop: Prop | null; figures: Figure[]; /** 0 out of sight, 1 in its place. */ place: number; since: number; ready: boolean }
 
-export function buildStage({ items, type, renderer, uniforms, small, still, plan }: Options) {
-  const group = new THREE.Group(), count = items.length, kit = createKit(renderer, uniforms.uNoise, type), { air, own, keep } = kit
+export function buildStage({ items, type, renderer, uniforms, small, still, plan, city }: Options) {
+  const group = new THREE.Group(), count = items.length, kit = createKit(renderer, uniforms.uNoise, type, city), { air, own, keep } = kit
   const rise = { value: 0 }, sway = { value: 0 }, foot = { value: new THREE.Vector3() }
   const put = (mesh: THREE.Object3D): void => { mesh.frustumCulled = false; group.add(mesh) }
   const FIGURE = plan.upright ? { x: 0, z: -32.3, centred: true, wide: 5.6 } : { x: -5.3, z: -32.9, centred: false, wide: 6.5 }
@@ -109,15 +111,14 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
   put(curtain)
   group.traverse((one) => { if (one !== group.children[0] && !(one as THREE.Points).isPoints) one.layers.enable(SEEN) })
 
-  // --- The acts: built a piece at a time, whenever a frame has room -----------------------------------------
-  const players = new Map<number, Player>(), waiting: (() => void)[] = []
-  const turn = (): Promise<void> => new Promise((resolve) => { waiting.push(resolve) })
+  // --- The acts: all of them built before the curtain, a piece at a time ------------------------------------
+  const players = new Map<number, Player>()
   async function build(index: number, breathe: () => Promise<void>): Promise<void> {
     const act = items[index]!, player: Player = { index, prop: null, figures: [], place: 0, since: 0, ready: false }
     players.set(index, player)
     // Without its picture the act would be nothing: the sober one takes its place.
     const prop = await SETS[act.set](kit, act, plan, breathe).catch((error: unknown) => { console.error('[romea] the set did not come', error); return plain(kit, act, plan, breathe) })
-    const add = (one: THREE.Object3D): void => { one.traverse((part) => part.layers.enable(SEEN)); group.add(one) }
+    const add = (one: THREE.Object3D): void => { one.traverse((part) => { if (!part.userData.alone) part.layers.enable(SEEN) }); group.add(one) }
     prop.enter(0)
     prop.step({ seconds: 0, elapsed: 1, since: 0, hand: { x: 0, y: 0, on: 0 } })
     prop.group.visible = false
@@ -129,8 +130,6 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
       add(figure.group)
       player.figures.push(figure)
     }
-    // Drawn once each from under the boards, where nobody sees them: the card has all of it before it is wanted.
-    for (const one of [prop.group, ...player.figures.map(({ group: letters }) => letters)]) { one.visible = true; await breathe(); one.visible = false }
     player.ready = true
   }
 
@@ -182,18 +181,17 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
 
   const this_ = {
     group, mirror, curtain: rise, sway,
+    /** What the card has to be given before the curtain goes up. */
+    prints: kit.prints,
     /** 0 dark, 1 lit: the whole of the stage, as the show wants it. */
     lights: 0,
     get index(): number { return current },
-    /** Puts an act on the boards. */
-    show(index: number): void {
-      current = index
-      if (!players.has(index)) void build(index, turn)
-    },
-    /** An act in its place, before anybody looks. */
+    /** Puts an act on the boards. Nothing is made for it: it was waiting. */
+    show(index: number): void { current = index },
+    /** Every act, and one of them in its place, before anybody looks. */
     async prepare(index: number, breathe: () => Promise<void>): Promise<void> {
       current = index
-      if (!players.has(index)) await build(index, breathe)
+      for (let i = 0; i < count; i += 1) await build((index + i) % count, breathe)
       const now = players.get(index)!
       now.place = 1
       look = now.prop!.look
@@ -247,9 +245,6 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
       uniforms.uStage.value.set(look.house[0], look.house[1], look.house[2]).multiplyScalar(0.16 * power).add(at.copy(glow).multiplyScalar(0.05)).multiplyScalar(0.3 + 0.7 * rise.value)
       foot.value.set(1.25, 0.62, 0.3).multiplyScalar(0.25 + 1.1 * this_.lights * (1 - rise.value))
       curtain.visible = rise.value < 0.995
-      // Whatever is wanted now is built at once; its neighbours, when nothing moves.
-      if (waiting.length && (!now.ready || (now.place === 1 && now.since > 0.9))) waiting.shift()!()
-      if (now.place === 1 && now.since > 0.9 && !waiting.length && [...players.values()].every(({ ready }) => ready)) for (const d of [1, count - 1]) { const next = (current + d) % count; if (!players.has(next)) { void build(next, turn); break } }
     },
     /** The stage as its own boards see it. Before the picture, with the camera already in its place. */
     reflect(camera: THREE.PerspectiveCamera, scene: THREE.Scene): void {
@@ -272,13 +267,23 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
       renderer.setRenderTarget(before)
       scene.background = ground
     },
+    /** Every act seen once in the boards, before anybody comes: the first time is the slow one. */
+    async rehearse(camera: THREE.PerspectiveCamera, scene: THREE.Scene, rest: () => Promise<void>): Promise<void> {
+      for (const { prop, figures } of players.values()) {
+        const all = [prop!.group, ...figures.map(({ group: letters }) => letters)], shown = all.map(({ visible }) => visible)
+        for (const one of all) one.visible = true
+        this_.reflect(camera, scene)
+        all.forEach((one, i) => { one.visible = shown[i]! })
+        await rest()
+      }
+    },
     /** One of each of what a later act may bring, for its shaders to be ready. */
     trial(): THREE.Object3D {
       const samples = new THREE.Group(), one = keep(new THREE.BufferGeometry())
       for (const material of [kit.solid({ colour: 0, rough: 1 }, undefined, { brushed: true }), kit.solid({ colour: 0, rough: 1 }, undefined, { uRise: { value: new THREE.Vector2() }, uSweep: { value: new THREE.Vector4() } })]) samples.add(new THREE.Mesh(one, material))
       return samples
     },
-    dispose(): void { waiting.length = 0; for (const { prop } of players.values()) prop?.dispose(); kit.dispose() },
+    dispose(): void { for (const { prop } of players.values()) prop?.dispose(); kit.dispose() },
   }
   return this_
 }

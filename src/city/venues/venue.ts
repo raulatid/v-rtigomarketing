@@ -64,11 +64,12 @@ interface Gate {
   from: readonly [number, number, number]
   /** What answers to a press from the air: a round tower of air over the building. */
   spot: { x: number; z: number; radius: number; height: number }
-  /** The colour of its searchlights. */
+  /** The colour of its searchlights, and of the word they light: deeper, or the night washes it out. */
   light: readonly [number, number, number]
+  sign: readonly [number, number, number]
 }
 export const GATES: Record<VenueId, Gate> = {
-  cases: { at: [482, 46, -18], look: [528, 2, -104.6], from: [-60, 50, 110], spot: { x: 528, z: -104.6, radius: 56, height: 16 }, light: [1, 0.6, 0.26] },
-  services: { at: [-191.206, 2.35, -282.459], look: [-190.905, 3.5, -293.955], from: [-3, 40, 84], spot: { x: -190.5, z: -326, radius: 36, height: 20 }, light: [1, 0.42, 0.3] },
-  blog: { at: [858, 50, -706], look: [905, 48, -785], from: [-90, 34, 120], spot: { x: 912, z: -788, radius: 46, height: 98 }, light: [0.24, 0.4, 1] },
+  cases: { at: [482, 46, -18], look: [528, 2, -104.6], from: [-60, 50, 110], spot: { x: 528, z: -104.6, radius: 56, height: 16 }, light: [1, 0.6, 0.26], sign: [1, 0.5, 0.12] },
+  services: { at: [-191.206, 2.35, -282.459], look: [-190.905, 3.5, -293.955], from: [-3, 40, 84], spot: { x: -190.5, z: -326, radius: 36, height: 20 }, light: [1, 0.42, 0.3], sign: [1, 0.24, 0.13] },
+  blog: { at: [858, 50, -706], look: [905, 48, -785], from: [-90, 34, 120], spot: { x: 912, z: -788, radius: 46, height: 98 }, light: [0.24, 0.4, 1], sign: [0.2, 0.46, 1] },
 }

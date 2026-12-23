@@ -44,11 +44,13 @@ export function ServiceAct({ act, busy, onAsk, onTurn }: Props) {
       onTouchStart={({ touches: { 0: finger } }) => { if (finger) { turned.x = finger.clientX; turned.y = finger.clientY } }}
       onTouchEnd={({ changedTouches: { 0: finger } }) => { if (finger && Math.abs(finger.clientX - turned.x) > 56 && Math.abs(finger.clientX - turned.x) > Math.abs(finger.clientY - turned.y) * 1.6) onTurn(Math.sign(turned.x - finger.clientX)) }}
     >
-      <div className="home-act__words" aria-live="polite">
-        <h2>{said.headline}</h2>
-        <p>{said.lead}</p>
+      <div className="home-act__say">
+        <div className="home-act__words" aria-live="polite">
+          <h2>{said.headline}</h2>
+          <p>{said.lead}</p>
+        </div>
+        <button type="button" className="home-act__ask" onClick={onAsk}>Contacto</button>
       </div>
-      <button type="button" className="home-act__ask" onClick={onAsk}>Contacto</button>
       {said.proof && <p className="home-act__proof">{said.proof}</p>}
       {now && (
         <div className="home-act__win" {...hold}>

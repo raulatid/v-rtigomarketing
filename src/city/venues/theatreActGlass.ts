@@ -18,7 +18,7 @@ varying vec2 vTag;
 void main() {
   if (vP.y < FLOOR - 0.01) discard;
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
-  float nv = max(dot(N, V), 0.001), face = step(0.5, vTag.x), fres = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+  float nv = max(dot(N, V), 0.001), face = step(0.5, vTag.x), fres = 0.085 + 0.915 * pow(1.0 - nv, 5.0);
   // What is behind it: the haze at the back and the lamps, dim and tinted by all that glass.
   vec3 ray = normalize(-V + N * -0.18);
   vec2 back = vP.xy + ray.xy * ((-42.0 - vP.z) / min(ray.z, -0.2)), d = (back - uWashAt.xy) / uWashAt.zw;

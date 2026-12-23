@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { buildChristmas } from './christmas'
 import { buildCircular } from './circular'
+import { buildClocks } from './clocks'
 import type { CityData } from './cityWorker'
 import type { Extra, ExtraHost } from './extra'
 import { BIN_BYTES, LIGHT_SIZE, MAP_MIN, MAP_SIZE } from './format'
@@ -151,9 +152,9 @@ export async function createCity(options: CityOptions) {
   )
   shared.uSnow.value = options.festive ? 1 : 0
   if (options.festive) scene.add(buildSnowfall(materials, 34, small ? 5000 : 9000), buildSnowfall(materials, 150, small ? 4000 : 9000))
-  const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small }
+  const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = []
-  for (const build of [buildHeavens, buildCircular, buildStore, buildWheel, buildRiverLights, (city: ExtraHost) => buildTram(city, life.drivers)]) {
+  for (const build of [buildClocks, buildHeavens, buildCircular, buildStore, buildWheel, buildRiverLights, (city: ExtraHost) => buildTram(city, life.drivers)]) {
     const extra = build(host)
     extras.push(extra)
     scene.add(extra.object)

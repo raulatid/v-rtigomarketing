@@ -12,6 +12,8 @@ const linear = (c: number): number => { const v = c / 255; return v <= 0.04045 ?
 /** What is drawn over a surface: the first seven are bands of the relief sheet, the rest the shaders work out. */
 export const PATTERN = {
   plain: 0, railing: 1, scroll: 2, beads: 3, garland: 4, cartouche: 5, crest: 6, fringe: 7, tufted: 8, coffer: 9, cloth: 10, drape: 11, planks: 12, carpet: 13, painting: 14, marble: 15,
+  /** Of the lobby: veined marble in its own colour, and a runner with its border. */
+  veined: 16, runner: 23,
   // Only on the stage. What of it is lit, or drawn at all, hangs from the level of its own channel: a wire with the
   // current going by, windows the glass finds, what is only there up to a level, a lamp, painted cloud, a row of lamps
   // that run, a board of bulbs that writes.
