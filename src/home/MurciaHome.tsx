@@ -78,6 +78,9 @@ export function MurciaHome() {
   const [stick, setStick] = useState<HTMLDivElement | null>(null)
   const nav = useRoute()
   const blogOpen = nav.route.name !== 'site'
+  // The towers leave the picture white, as the article will be: it stays until the article is painted, or it would blink black.
+  const [blogThere, setBlogThere] = useState(false)
+  if (!blogOpen && blogThere) setBlogThere(false)
   const poster = useRef<HTMLDivElement>(null)
   const minimap = useRef<HTMLCanvasElement>(null)
   const onRide = useRef<((x: number, z: number, yaw: number) => void) | null>(null)
@@ -202,6 +205,9 @@ export function MurciaHome() {
     if (post) nav.openPostFromScene(post.id)
   }
 
+  const reading = visit?.id === 'blog'
+  useEffect(() => { if (reading) prefetchBlog() }, [reading])
+
   const start = (): void => {
     setOpen(null)
     setBoarding(true)
@@ -231,7 +237,7 @@ export function MurciaHome() {
     <div className="app">
       <div
         className="app__scene site-menu-surface"
-        data-hidden={String(blogOpen)}
+        data-hidden={String(blogOpen && blogThere)}
         data-menu-open={menu !== 'closed' || undefined}
         data-menu-state={menu}
         inert={blogOpen}
@@ -376,7 +382,7 @@ export function MurciaHome() {
             replaceTopic: nav.replaceTopic,
             rememberScroll: nav.rememberScroll,
             storedScrollTop: nav.storedScrollTop,
-            onMounted: () => {},
+            onMounted: () => setBlogThere(true),
           }}
         />
       </Kept>
