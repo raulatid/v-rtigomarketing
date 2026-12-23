@@ -3,50 +3,45 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { readConsent, subscribeConsent, writeConsent, type ConsentRecord } from '../app/consent'
 import type { LegalDocId } from '../content/site'
 import { COOKIE_COPY as copy } from '../content/site'
+import type { Stage } from './consent/stage'
 import './consentBanner.css'
 
 /**
- * The cookie consent banner — asked once, as the intro's last stroke.
+ * The cookie notice, asked once: a mantecado in its tissue, printed inside with the question.
  *
  * ── What it asks, and what it does not ──
  *
  * Accept / reject applies to optional experience preferences and analytics.
  * Configure opens independent category switches and the collapsed legal policy.
- * Analytics is Vercel's (`src/app/vercelInsights.ts`), gated on loading and
- * withdrawal by `src/app/consent.ts`. Two equal ghost buttons on purpose — the blue family belongs to the
- * primary CTA alone (DECISIONS §30), and rejecting has to be as easy as
- * accepting. The long text is the third legal document, opened through the
- * caller's LegalPanel like the other two.
+ * Analytics is gated on loading and withdrawal by `src/app/consent.ts`. The two
+ * buttons are the same button twice, and each answer has its own ending of the
+ * same length: rejecting has to be as easy, and as good, as accepting.
+ *
+ * ── Two halves ──
+ *
+ * Here are the words, the buttons and the choice: a plain region that works
+ * with nothing else. The paper and the sweet are drawn under it on a canvas
+ * (`consent/`), fetched only once there is something to ask and the page is
+ * there to be seen. Without them (no worker, a failed download) the region
+ * stands on a paper of its own from the stylesheet.
  *
  * ── Two copies, one signal ──
  *
- * App mounts one inside `.app__scene` and the blog's TopBar mounts another
- * inside `.blog-root`, each under its own LegalPanel — the SiteHeader argument:
- * a warm session hides the scene wholesale, and a cold `blog.html` has no App.
- * Both subscribe to the same module-level record, so a choice made in either
- * unmounts both. The CSS is imported HERE for the same reason: blog.html never
+ * One inside `.app__scene` and another inside `.blog-root`, each under its own
+ * LegalPanel. Both subscribe to the same module-level record, so a choice made
+ * in either unmounts both. The CSS is imported HERE because the blog never
  * loads styles.css.
  *
- * ── Non-modal, and it gates on `phase === 'site'` in the caller ──
+ * ── Non-modal ──
  *
  * A region, not a dialog: no scrim, no focus trap, and it never takes focus on
- * arrival — the scroll and pinch gestures must keep working underneath it, so it
- * is in neither `canNavigate` nor App's Escape handler. It mounts only once the
- * intro has landed (DECISIONS §26.16), which is also what fires its entry
- * animation exactly once.
- *
- * ── Exit ──
- *
- * The state flips to 'leaving' and a timer unmounts after the CSS exit has
- * played — the AuditSection arrangement. The timer is what the reduced-motion
- * value shortens; the stylesheet shortens the motion to match.
+ * arrival. Around the paper the page is as it was: it can be dragged and pressed.
  *
  * ── After the choice ──
  *
- * The dot stays, as a small ⓘ that reopens preferences and the policy. The banner's link was the
- * only way to it: the footer carries the © alone and the panels link only the
- * terms and the legal notice, so without this the policy was unreachable the
- * moment a visitor had answered.
+ * The region goes at once and the drawing finishes by itself, on its way to the
+ * corner. What it leaves there reopens preferences and the policy: it is the
+ * only way to them once a visitor has answered.
  */
 
 interface Props {
@@ -55,27 +50,98 @@ interface Props {
   idPrefix?: string
 }
 
-// Long enough for the stroke to retract and the leader to fold (consentBanner.css).
+/** `waiting` for the page, `opening` the paper, `open` to be read (or `plain`, without the drawing), `going` to the corner, `kept` there. */
+type Scene = 'waiting' | 'opening' | 'open' | 'plain' | 'going' | 'kept'
+
 const LEAVE_MS = 360
 const REDUCED_MS = 60
+/** How often it looks whether the page is there, and how long it lets it be seen first. */
+const LOOK_MS = 200, BREATH_MS = 700
+/** Past this the notice does not wait for its drawing, and past this its corner does not either. */
+const PATIENCE_MS = 4000, LOST_MS = 3000
+
+/** Visible, and with its city, if it has one, already showing (or given up on). */
+function pageIsThere(here: HTMLElement): boolean {
+  if (document.hidden || getComputedStyle(here).visibility === 'hidden') return false
+  const city = here.closest('.app__scene')?.querySelector<HTMLElement>('.home-city')
+  return !city || city.dataset.ready === 'true' || !city.querySelector('[role="progressbar"]')
+}
+
+const canDraw = (): boolean => typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype
 
 export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
   const [record, setRecord] = useState<ConsentRecord | null>(readConsent)
   const [state, setState] = useState<'open' | 'leaving'>('open')
   const [done, setDone] = useState(false)
+  const [scene, setScene] = useState<Scene>(() => (readConsent() ? 'kept' : 'waiting'))
   const timerRef = useRef<number | undefined>(undefined)
+  const rootRef = useRef<HTMLDivElement>(null)
   const bannerRef = useRef<HTMLElement>(null)
+  const plateRef = useRef<HTMLDivElement>(null)
   const infoRef = useRef<HTMLButtonElement>(null)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const cornerRef = useRef<HTMLElement>(null)
+  const stageRef = useRef<Stage | null>(null)
   /** The choice was made from the keyboard's place in the banner. */
   const focusInfoRef = useRef(false)
+  const choosingRef = useRef(false)
 
-  useEffect(() => subscribeConsent(setRecord), [])
+  useEffect(() => subscribeConsent((next) => {
+    setRecord(next)
+    if (next === null) { choosingRef.current = false; setState('open'); setDone(false); setScene('waiting') }
+    // Answered somewhere else: nothing to act out here.
+    else if (!choosingRef.current) setScene('kept')
+  }), [])
   useEffect(() => () => window.clearTimeout(timerRef.current), [])
+
+  const asking = record === null
+  useEffect(() => {
+    const root = rootRef.current, host = hostRef.current, corner = cornerRef.current, plate = plateRef.current
+    if (!asking || !root || !host || !corner || !plate) return
+    let gone = false, breath = 0, patience = 0
+    const drop = (): void => { stageRef.current?.close(); stageRef.current = null }
+    const plain = (): void => { drop(); if (!gone) setScene((now) => (now === 'going' ? 'kept' : now === 'kept' ? now : 'plain')) }
+    const begin = async (): Promise<void> => {
+      if (!canDraw()) return plain()
+      setScene('opening')
+      patience = window.setTimeout(plain, PATIENCE_MS)
+      try {
+        const { openStage } = await import('./consent/stage')
+        const stage = await openStage(host, corner, plate, !prefersReducedMotion(), {
+          onWord: (word) => {
+            if (word === 'failed') plain()
+            else if (word === 'ready') window.clearTimeout(patience)
+            else if (word === 'read') setScene((now) => (now === 'opening' ? 'open' : now))
+            else if (word === 'gone') { drop(); setScene('kept') }
+          },
+        })
+        if (gone && !choosingRef.current) stage.close()
+        else stageRef.current = stage
+      } catch (error) {
+        console.warn('[consent] the paper did not load', error)
+        plain()
+      }
+    }
+    const look = window.setInterval(() => {
+      if (!pageIsThere(root)) return
+      window.clearInterval(look)
+      breath = window.setTimeout(() => void begin(), BREATH_MS)
+    }, LOOK_MS)
+    return () => {
+      gone = true
+      window.clearInterval(look)
+      window.clearTimeout(breath)
+      window.clearTimeout(patience)
+      // Its own choice is still being acted out; whoever ends it is the drawing itself.
+      if (!choosingRef.current) drop()
+    }
+  }, [asking])
+  useEffect(() => () => { stageRef.current?.close(); stageRef.current = null }, [])
 
   // The button that made the choice unmounts with the banner, and the focus
   // used to drop to <body> (F13 of the 2026-11-18 accessibility audit). It goes
-  // to the ⓘ that takes the banner's place, the way the cookie panel hands it
-  // back on closing (LegalPanel), unless it has gone somewhere else meanwhile.
+  // to the button that takes the banner's place, the way the cookie panel hands
+  // it back on closing (LegalPanel), unless it has gone somewhere else meanwhile.
   useEffect(() => {
     if (!done || !focusInfoRef.current) return
     focusInfoRef.current = false
@@ -85,66 +151,70 @@ export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
   }, [done])
 
   const choose = useCallback((analytics: boolean) => {
-    const reduced = prefersReducedMotion()
+    const reduced = prefersReducedMotion(), stage = stageRef.current
     focusInfoRef.current = bannerRef.current?.contains(document.activeElement) === true
+    choosingRef.current = true
     writeConsent({ analytics, preferences: analytics })
     setState('leaving')
+    if (stage && !reduced) { setScene('going'); stage.play(analytics ? 'accept' : 'refuse') }
     window.clearTimeout(timerRef.current)
-    timerRef.current = window.setTimeout(() => setDone(true), reduced ? REDUCED_MS : LEAVE_MS)
+    timerRef.current = window.setTimeout(() => {
+      setDone(true)
+      const settle = (): void => { stageRef.current?.close(); stageRef.current = null; setScene('kept') }
+      if (reduced || !stage) settle()
+      else timerRef.current = window.setTimeout(settle, LOST_MS)
+    }, reduced ? REDUCED_MS : LEAVE_MS)
   }, [])
 
+  const titleId = `${idPrefix}-title`
   // A stored choice — from before this visit, or made just now by the other
   // copy — means there is nothing to ask, only the policy to keep in reach.
   // This copy's own choice goes through 'leaving' first so the exit plays.
-  if (record !== null && (done || state === 'open')) {
-    return (
-      <button
-        ref={infoRef}
-        type="button"
-        className="consent-info"
-        aria-label={copy.title}
-        onClick={() => onOpenLegal('cookies')}
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.25" strokeWidth="1.2" />
-          <path d="M8 7.2v4" strokeWidth="1.5" />
-          <circle cx="8" cy="4.9" r="0.35" fill="currentColor" strokeWidth="0.9" />
-        </svg>
-      </button>
-    )
-  }
-
-  const titleId = `${idPrefix}-title`
+  const answered = record !== null && (done || state === 'open')
 
   return (
-    <section ref={bannerRef} className="consent-banner" role="region" aria-labelledby={titleId} data-state={state}>
-      <span className="consent-banner__dot" aria-hidden="true" />
-      <span className="consent-banner__leader" aria-hidden="true" />
-      {/* The plate used to carry a stroke-drawn outline here — an SVG rect
-          whose dash offset traced it from the leader's landing point, like
-          the intro's mark. Plan 020 gave the plate a real material edge, and
-          a box cannot have two: a traced hairline ON a bordered plate reads
-          as a mistake, not as a drawing. The arrival keeps its order — dot,
-          leader, glass, copy — and simply lost a beat. */}
-      <div className="consent-banner__plate">
-        <p className="consent-banner__label" id={titleId}>
-          {copy.bannerTitle}
-        </p>
-        <p className="consent-banner__caption">
-          {copy.bannerBody}
-        </p>
-        <div className="consent-banner__actions">
-          <button type="button" className="consent-banner__button" onClick={() => choose(false)}>
-            {copy.rejectAll}
-          </button>
-          <button type="button" className="consent-banner__button" onClick={() => choose(true)}>
-            {copy.acceptAll}
-          </button>
-          <button type="button" className="consent-banner__link" onClick={() => onOpenLegal('cookies')}>
-            {copy.configure}
-          </button>
-        </div>
-      </div>
-    </section>
+    <div ref={rootRef} className="consent" data-scene={scene}>
+      <div ref={hostRef} className="consent-stage" aria-hidden="true"><i ref={cornerRef} /></div>
+      {answered ? (
+        <button
+          ref={infoRef}
+          type="button"
+          className="consent-info"
+          data-kept={record.analytics || record.preferences ? 'bitten' : 'wrapped'}
+          aria-label={copy.title}
+          onClick={() => onOpenLegal('cookies')}
+        />
+      ) : (
+        <section
+          ref={bannerRef}
+          className="consent-banner"
+          role="region"
+          aria-labelledby={titleId}
+          data-state={state}
+          onFocus={() => { if (scene === 'opening') stageRef.current?.skip() }}
+        >
+          <div ref={plateRef} className="consent-banner__plate">
+            <div className="consent-banner__sweet" aria-hidden="true" onPointerDown={() => stageRef.current?.play('touch')} />
+            <p className="consent-banner__label" id={titleId}>
+              {copy.bannerTitle}
+            </p>
+            <p className="consent-banner__caption">
+              {copy.bannerBody}
+            </p>
+            <div className="consent-banner__actions">
+              <button type="button" className="consent-banner__button" onClick={() => choose(false)}>
+                {copy.rejectAll}
+              </button>
+              <button type="button" className="consent-banner__button" onClick={() => choose(true)}>
+                {copy.acceptAll}
+              </button>
+              <button type="button" className="consent-banner__link" onClick={() => onOpenLegal('cookies')}>
+                {copy.configure}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
   )
 }

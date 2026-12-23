@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { LegalDocId } from '../content/site'
 import type { ClaimOutcome, ViewpointClaim } from '../experiences/murcia/observer/viewClient'
 import './modal.css'
-import './contactSection.css'
 import './claimDialog.css'
 
 interface Props {
@@ -29,8 +28,8 @@ const ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
  * The claim behind the final vantage point: an email, the privacy box, and the
  * code that proves the claimant was first.
  *
- * The contact dialog's surface and classes (`modal.css`, `contactSection.css`),
- * and LegalPanel's focus trap. Lazy: `/` never downloads it (see LazyClaimDialog
+ * The contact dialog's surface and class names (`modal.css`; the form's rules are
+ * in `claimDialog.css`), and LegalPanel's focus trap. Lazy: `/` never downloads it (see LazyClaimDialog
  * and `isPreloadedOnIndex`).
  *
  * The first place in the site with a consent CHECKBOX rather than the forms'

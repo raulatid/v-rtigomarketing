@@ -1,0 +1,79 @@
+import * as THREE from 'three'
+import {
+  BANK_VERTEX, BULB_FRAGMENT, BULB_VERTEX, FAR_WALL_FRAGMENT, GROUND_FRAGMENT,
+  GROUND_VERTEX, LEAF_FRAGMENT, LEAF_VERTEX, MONUMENT_FRAGMENT, MONUMENT_VERTEX, PROP_FRAGMENT, PROP_VERTEX, ROOF_FRAGMENT, ROOF_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SNOW_FRAGMENT, SNOW_VERTEX, TRACK_FRAGMENT, TRACK_VERTEX, WALL_FRAGMENT,
+  WALL_VERTEX, WATER_FRAGMENT,
+} from './glsl'
+import { paintFolk } from './folk'
+import { MAP_MIN } from './format'
+import { VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './vehicleShader'
+
+/** One set of uniforms for the whole city: written once a frame, read by every material. */
+export function createShared() {
+  return {
+    uLight: { value: null as THREE.Texture | null },
+    uSurface: { value: null as THREE.Texture | null },
+    uSigns: { value: null as THREE.Texture | null },
+    uNoise: { value: null as THREE.Texture | null },
+    uFacade: { value: null as THREE.Texture | null },
+    /** Who is at home, behind the lit windows. */
+    uFolk: { value: paintFolk() },
+    uAerial: { value: null as THREE.Texture | null },
+    uLeaves: { value: null as THREE.Texture | null },
+    uMapMin: { value: new THREE.Vector2(MAP_MIN.x, MAP_MIN.z) },
+    uTime: { value: 0 },
+    uHeight: { value: 900 },
+    uSnow: { value: 1 },
+    uSkyLight: { value: new THREE.Vector3(0.105, 0.145, 0.235) },
+    uFogNear: { value: new THREE.Vector3(0.115, 0.098, 0.108) },
+    uFogFar: { value: new THREE.Vector3(0.062, 0.078, 0.122) },
+    uFogDensity: { value: 0.0011 },
+    uBeam: { value: new THREE.Vector4(0, -100, 0, 0) },
+    uBeamTo: { value: new THREE.Vector3(0, 0, 1) },
+  }
+}
+export type Shared = ReturnType<typeof createShared>
+
+export function createMaterials(shared: Shared) {
+  const make = (vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
+    new THREE.ShaderMaterial({ ...extra, uniforms: { ...shared, ...extra.uniforms }, vertexShader, fragmentShader })
+  const prop = (defines: Record<string, string>) => {
+    const material = make(PROP_VERTEX, PROP_FRAGMENT, { side: THREE.DoubleSide })
+    material.defines = { SNOWY: '1.0', GLOSS: '0.0', ...defines }
+    return material
+  }
+  const wall = make(WALL_VERTEX, WALL_FRAGMENT, { side: THREE.DoubleSide })
+  const farWall = make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide })
+  wall.addEventListener('dispose', () => shared.uFolk.value.dispose())
+  return {
+    prop: prop({}),
+    railing: prop({ RAILING: '' }),
+    /** Its sheet of paint is drawn with the fleet (`vehicles.ts`). */
+    car: make(VEHICLE_VERTEX, VEHICLE_FRAGMENT, { uniforms: { uSheet: { value: null } } }),
+    leaf: make(LEAF_VERTEX, LEAF_FRAGMENT, { side: THREE.DoubleSide }),
+    bulb: make(BULB_VERTEX, BULB_FRAGMENT, {
+      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    }),
+    wall,
+    /** The same walls, for the streets too far off to tell what is in a window (`scenery.ts` shares them out). */
+    farWall,
+    roof: make(ROOF_VERTEX, ROOF_FRAGMENT, { side: THREE.DoubleSide }),
+    ground: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide }),
+    /** Paint and iron, a hair over the asphalt. */
+    mark: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+    track: make(TRACK_VERTEX, TRACK_FRAGMENT, {
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+    }),
+    water: make(BANK_VERTEX, WATER_FRAGMENT, { side: THREE.DoubleSide }),
+    monument: make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide }),
+    sky: make(SKY_VERTEX, SKY_FRAGMENT, {
+      uniforms: { uInverse: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
+    }),
+    snow: (box: THREE.Vector3) => make(SNOW_VERTEX, SNOW_FRAGMENT, {
+      uniforms: { uBox: { value: box }, uDrift: { value: new THREE.Vector3(0.55, -1.25, 0.3) } },
+      transparent: true, depthWrite: false,
+    }),
+  }
+}
+export type Materials = ReturnType<typeof createMaterials>

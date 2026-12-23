@@ -86,6 +86,9 @@ only('`new WebGLRenderer` only where a second context is the decision', /new\s+(
   // mark draws on its own canvas in a document with no scene
   // (docs/decisiones/blog/marca-3d-en-la-cabecera.md).
   'src/blog/headerLogoRuntime.ts': 'blog header mark',
+  // While the home opens in Murcia there is no R3F scene in the document: the
+  // city's renderer is the only one (docs/decisiones/murcia/portada-en-murcia.md).
+  'src/city/createCity.ts': 'the home that opens in Murcia',
 });
 
 section('2. Decoders');
@@ -101,6 +104,10 @@ only('`.render()` on a renderer or composer only in the pipeline', /\b(?:gl|rend
   'src/graphics/RenderPipeline.tsx': 'the only thing that draws the scene',
   // Its own renderer and canvas; see section 1.
   'src/blog/headerLogoRuntime.ts': 'blog header mark',
+  // Its own renderer, in a document without the scene; see section 1.
+  'src/city/createCity.ts': 'the home that opens in Murcia',
+  // The city drawn once more, upside down, for the water to reflect: into a render target, never the canvas.
+  'src/city/scenery.ts': 'the reflection in the river, into a render target',
   // `warm()` draws once into a 1x1 render target to upload textures before
   // the city is shown; it never touches the canvas.
   'src/experiences/murcia/MurciaExperience.ts': 'warm-up into a render target',

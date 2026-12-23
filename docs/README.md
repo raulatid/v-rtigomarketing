@@ -74,6 +74,12 @@ Los documentos sustituidos por completo se mueven a [`archivo/`](archivo/), cons
 - [Efectos de sonido](decisiones/transicion/efectos-de-sonido.md): un clip por momento, en el grafo de la música; un solo interruptor; lo que llega tarde se descarta.
 
 ### Murcia
+- [La portada empieza en Murcia](decisiones/murcia/portada-en-murcia.md): la Murcia real, de noche y nevando; el universo queda apagado tras `HOME_SCENE` y el patinete tras `SCOOTER`; primer plano desde lejos y sin texto encima.
+- [Pantalla de carga](decisiones/murcia/pantalla-de-carga.md): Murcia sin luz que se enciende por sus calles según el avance real, en un worker, y acaba en el primer fotograma de la ciudad; las imágenes se rehacen con un guion cuando cambia algo visto desde el aire.
+- [Ciudad de datos reales](decisiones/murcia/ciudad-de-datos-reales.md): Catastro, OpenStreetMap y ortofoto del IGN, empaquetados por script; los monumentos, a mano sobre su planta; los créditos no se quitan.
+- [Cada fachada, la suya](decisiones/murcia/fachadas-del-catastro.md): una ficha por edificio leída de las fotos del Catastro; las fotos no se guardan; el sombreador y los balcones leen los mismos bytes.
+- [Murcia desde el aire](decisiones/murcia/murcia-desde-el-aire.md): la primera vista se gira, se acerca y se recorre con la mano; horizonte real; la calle se descarga sólo al bajar a ella.
+- [Tres edificios que se abren](decisiones/murcia/tres-edificios-que-se-abren.md): casos en la plaza de toros, servicios en el escenario del Romea y blog en las Torres Fuertes; un contrato común y descarga al pulsar.
 - [Pose de reposo](decisiones/murcia/pose-de-reposo.md): todos los hitos en plano al aterrizar.
 - [Modelo de entrada](decisiones/murcia/modelo-de-entrada.md): un puntero mueve giro y avance; el mundo sigue al dedo; ganancia e inercia propias para el dedo.
 - [Sensación de cámara](decisiones/murcia/sensacion-de-camara.md): muelles que aterrizan, zoom críticamente amortiguado, inclinación hacia el cursor.
@@ -108,6 +114,7 @@ Los documentos sustituidos por completo se mueven a [`archivo/`](archivo/), cons
 ### Formularios
 - [Backend de los formularios](decisiones/formularios/backend-de-formularios.md): dos funciones del mismo origen; éxito solo si se entrega; sin clave en producción, error.
 - [Diálogo de contacto, teléfonos y ©](decisiones/formularios/dialogo-de-contacto.md): el pie lleva solo el ©; teléfonos y reserva en el diálogo; enlaces legales en la auditoría; el formulario se carga por intención, fuera de `/`.
+- [Contacto es una carta](decisiones/formularios/la-carta.md): el único formulario de la web nueva; se escribe con tinta junto a la ventana, el sello cae solo cuando el servidor confirma y un fallo la devuelve intacta.
 - [Campos del formulario de auditoría](decisiones/formularios/campos-del-formulario-de-auditoria.md): servicio y datos de contacto; no pregunta por facturación ni presupuesto.
 
 ### Privacidad

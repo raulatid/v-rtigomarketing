@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { beforeEach, afterEach, expect, it } from 'vitest'
+import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { CookiePreferences } from './CookiePreferences'
 import { readConsent, writeConsent } from '../app/consent'
+
+// Both switches: the city has no introduction to remember, and shows only the second.
+const scene = vi.hoisted(() => ({ HOME_SCENE: 'universe' }))
+vi.mock('../home/homeScene', () => scene)
 
 let host: HTMLDivElement
 let root: Root
@@ -51,4 +55,11 @@ it('names each switch by its title and describes it by its text', () => {
     expect(document.getElementById(input.getAttribute('aria-labelledby')!)).toBe(row.querySelector('strong'))
     expect(document.getElementById(input.getAttribute('aria-describedby')!)).toBe(row.querySelector('.cookie-preferences__description'))
   }
+})
+it('asks only about what the city uses', () => {
+  scene.HOME_SCENE = 'murcia'
+  act(() => root.render(null))
+  act(() => root.render(<CookiePreferences />))
+  scene.HOME_SCENE = 'universe'
+  expect(host.querySelectorAll('input')).toHaveLength(1)
 })

@@ -63,10 +63,15 @@ function isTowerMedia(parts: string[]): boolean {
     TOWER_MEDIA_EXTENSIONS.has(path.extname(parts[2]).toLowerCase())
 }
 
+/** The packed city `/` opens on (`src/city`): its pictures and its two files of data, by name. */
+function isCityAsset(parts: string[]): boolean {
+  return parts.length === 2 && parts[0] === 'city' && /^(?:[a-z0-9-]+\.webp|murcia\.(?:bin|json)\.gz)$/.test(parts[1])
+}
+
 export function isPublicAsset(file: string): boolean {
   const parts = file.replace(/\\/g, '/').split('/')
   if (parts.some((part) => part.startsWith('.') || part.startsWith('sky-test-'))) return false
-  return PUBLIC_ROOT_FILES.has(file) || isSiteMedia(parts) || isTowerMedia(parts) || (
+  return PUBLIC_ROOT_FILES.has(file) || isSiteMedia(parts) || isTowerMedia(parts) || isCityAsset(parts) || (
     PUBLIC_ROOTS.has(parts[0]) && PUBLIC_EXTENSIONS.has(path.extname(file))
   )
 }

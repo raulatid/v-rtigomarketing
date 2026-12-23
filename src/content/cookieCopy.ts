@@ -3,7 +3,7 @@
 export const COOKIE_COPY_FIELDS = [
   ['title', 'Título del panel y acceso', 60, 'Cookies y preferencias'],
   ['bannerTitle', 'Título del aviso inicial', 40, 'Cookies'],
-  ['bannerBody', 'Texto del aviso inicial', 350, 'Vertigo utiliza almacenamiento propio para recordar tu experiencia si lo permites. Puedes elegir tus preferencias. Google Analytics todavía no está instalado.'],
+  ['bannerBody', 'Texto del aviso inicial', 350, 'Guardamos tu elección en este navegador. Si nos dejas, también medimos las visitas con Google Analytics y Vercel. Puedes rechazarlo o elegir qué permites.'],
   ['intro', 'Introducción del panel', 240, 'Elige qué puede recordar Vertigo en este navegador. Puedes cambiar tu elección en cualquier momento.'],
   ['necessaryTitle', 'Categoría: necesarias', 60, 'Necesarias'],
   ['necessaryBody', 'Descripción de las necesarias', 300, 'Guardan tu elección de cookies y la música que activas o desactivas.'],
@@ -11,7 +11,7 @@ export const COOKIE_COPY_FIELDS = [
   ['preferencesTitle', 'Categoría: experiencia', 70, 'Preferencias de experiencia'],
   ['preferencesBody', 'Descripción de experiencia', 300, 'Recuerdan que ya has visto la introducción para acortarla en próximas visitas.'],
   ['analyticsTitle', 'Categoría: analítica', 60, 'Analítica'],
-  ['analyticsBody', 'Descripción de analítica', 350, 'Permitiría medir visitas y uso con Google Analytics, un servicio de Google. Todavía no está instalado ni se envían datos de analítica.'],
+  ['analyticsBody', 'Descripción de analítica', 350, 'Permite medir las visitas y el uso de la web con Google Analytics, de Google, y con las estadísticas de Vercel, donde está alojada. Si no la aceptas, no se envía nada.'],
   ['acceptAll', 'Botón aceptar', 40, 'Aceptar todas'],
   ['rejectAll', 'Botón rechazar', 40, 'Rechazar todas'],
   ['save', 'Botón guardar selección', 50, 'Guardar preferencias'],

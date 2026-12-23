@@ -94,6 +94,9 @@
       href="/fonts/general-sans-variable-49d3fbd2.woff2"
     />
 
+    <!-- Between the universe markers: what the Earth needs. Cut from the page
+         while `/` opens on Murcia (src/home/homeScene.ts, homeScene in vite.config.ts). -->
+    <!--vertigo:universe:start-->
     <!-- Discovery early, PRIORITY LOW (plan 007 Phase 8).
          These were plain `rel=preload`, i.e. "fetch now, high priority" — so
          2.43 MB of Earth texture competed with the 101 KB app chunk for the same
@@ -235,6 +238,7 @@
     <link rel="preload" as="fetch" href="/models/vertigo-isotipo-3d.glb" crossorigin />
     <!-- Satellites appear in P5, well after handover. -->
     <link rel="preload" as="fetch" fetchpriority="low" href="/models/satellite-v2.glb" crossorigin />
+    <!--vertigo:universe:end-->
   </head>
   <body>
     <!-- P0's script is INJECTED into <head> by the introEntry plugin, not

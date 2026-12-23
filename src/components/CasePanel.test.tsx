@@ -194,20 +194,20 @@ describe('what a case leaves out, the panel leaves out', () => {
   })
 })
 
-describe('the case panel ends one step from the audit', () => {
-  it('offers the audit and asks for it when pressed', () => {
-    const onRequestAudit = vi.fn()
+describe('the case panel ends one step from the form', () => {
+  it('offers the form and asks for it when pressed', () => {
+    const onAsk = vi.fn()
     act(() => {
-      root.render(<CasePanel data={null} onClose={() => {}} onRequestAudit={onRequestAudit} />)
+      root.render(<CasePanel data={null} onClose={() => {}} onAsk={onAsk} />)
     })
     const next = container.querySelector<HTMLButtonElement>('.case-panel__next')
     expect(next).not.toBeNull()
-    expect(next!.textContent).toContain('Solicita la auditoría')
+    expect(next!.textContent).toContain('Cuéntanoslo')
     act(() => next!.click())
-    expect(onRequestAudit).toHaveBeenCalledTimes(1)
+    expect(onAsk).toHaveBeenCalledTimes(1)
   })
 
-  it('renders no doorway without an audit behind it', () => {
+  it('renders no doorway without a form behind it', () => {
     act(() => {
       root.render(<CasePanel data={null} onClose={() => {}} />)
     })
@@ -217,7 +217,7 @@ describe('the case panel ends one step from the audit', () => {
   it('keeps the doorway out of the tab order while no case is shown', () => {
     // The panel stays mounted while hidden; its controls must not be tabbable.
     act(() => {
-      root.render(<CasePanel data={null} onClose={() => {}} onRequestAudit={() => {}} />)
+      root.render(<CasePanel data={null} onClose={() => {}} onAsk={() => {}} />)
     })
     expect(container.querySelector('.case-panel__next')!.getAttribute('tabindex')).toBe('-1')
   })
@@ -238,7 +238,7 @@ describe('the case panel and the focus', () => {
   afterEach(() => trigger.remove())
 
   const render = (data: SatelliteDef | null, returnFocusTo?: (id: string) => HTMLElement | null) =>
-    act(() => root.render(<CasePanel data={data} onClose={() => {}} onRequestAudit={() => {}} returnFocusTo={returnFocusTo} />))
+    act(() => root.render(<CasePanel data={data} onClose={() => {}} onAsk={() => {}} returnFocusTo={returnFocusTo} />))
   const title = () => container.querySelector<HTMLElement>('.case-panel__title')!
 
   it('is a landmark named by the case title', () => {

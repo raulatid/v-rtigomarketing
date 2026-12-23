@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, HtmlTagDescriptor, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import glsl from 'vite-plugin-glsl'
-import type { OutputChunk } from 'rollup'
+import type { OutputBundle, OutputChunk } from 'rollup'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,6 +14,8 @@ import { SITE_SETTINGS } from './src/content/generated/siteSettings'
 import {
   blogDocuments, blogRewrite, blogTreeProblems, documentCanonical, isBlogDocument, isNotFoundDocument, seoFiles,
 } from './scripts/publicationPolicy'
+import { HOME_SCENE } from './src/home/homeScene'
+import { platePreloads, plateStyle } from './src/home/loading/plates'
 import { replaceRegion } from './scripts/blogShell'
 import {
   blogIndexRegion,
@@ -384,6 +386,13 @@ function assertChunkBudgets(): Plugin {
             this.warn(`    ${String(size).padStart(8)}  ${id.replace(process.cwd().replace(/\\/g, '/'), '')}`)
           }
         }
+        return
+      }
+
+      // Everything below measures the universe: the drawing, the Earth and the
+      // model city, none of which is on `/` while it opens on Murcia.
+      if (HOME_SCENE === 'murcia') {
+        assertHomeBudgets(this, chunks)
         return
       }
 
@@ -895,6 +904,78 @@ function apiRouting(): Plugin {
 
 const INTRO_ENTRY = 'src/intro-draw/boot.ts'
 
+/** The two entries `/` can have (`src/home/homeScene.ts`). */
+const HOME_ENTRIES = { universe: '/src/main.tsx', murcia: '/src/home/main.tsx' } as const
+const UNIVERSE_REGION = /[ \t]*<!--vertigo:universe:start-->[\s\S]*?<!--vertigo:universe:end-->\n/
+
+/**
+ * Points index.html at the world `/` opens on. The document is one, with the
+ * same head, h1 and noscript: only the entry changes, and with Murcia the
+ * Earth's preloads give way to the loading plates (`src/home/loading/plates.ts`),
+ * painted by the document itself before any script arrives.
+ */
+function homeScene(): Plugin {
+  return {
+    name: 'vertigo-home-scene',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, ctx) {
+        if (HOME_SCENE === 'universe' || isBlogDocument(ctx.path) || isNotFoundDocument(ctx.path)) return html
+        if (!UNIVERSE_REGION.test(html) || !html.includes(HOME_ENTRIES.universe)) {
+          throw new Error('[vertigo-home-scene] index.html lost its universe markers or its entry script')
+        }
+        return html
+          .replace(UNIVERSE_REGION, () => `${platePreloads()}    <style>${plateStyle()}</style>\n`)
+          // Seen until React's first commit clears the root and puts the same picture in its place.
+          .replace('<div id="root">', '<div id="root">\n    <div class="home-first"></div>')
+          .replace(HOME_ENTRIES.universe, HOME_ENTRIES.murcia)
+      },
+    },
+  }
+}
+
+const CITY_MODULE = 'src/city/createCity.ts'
+const isCityChunk = (chunk: OutputChunk): boolean =>
+  chunk.moduleIds.some((id) => id.replace(/\\/g, '/').endsWith(CITY_MODULE))
+
+/** three and the city, fetched while the page's own entry runs and evaluated only when it asks for them. */
+function cityPreloads(bundle: OutputBundle | undefined): HtmlTagDescriptor[] {
+  return Object.values(bundle ?? {})
+    .filter((chunk): chunk is OutputChunk => chunk.type === 'chunk' && (chunk.name === 'three' || isCityChunk(chunk)))
+    .map((chunk) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${chunk.fileName}` }, injectTo: 'head' }))
+}
+
+/** What `/` may weigh while it opens on Murcia. Raw bytes, like every budget here. */
+const HOME_BUDGETS = { entry: 260_000, city: 130_000, initial: 1_120_000 } as const
+
+function assertHomeBudgets(context: { error(message: string): never; info(message: string): void }, chunks: OutputChunk[]): void {
+  const entry = chunks.find((c) => c.isEntry && c.name === 'index')
+  const three = chunks.find((c) => c.name === 'three'), city = chunks.find(isCityChunk)
+  if (!entry || !three || !city) {
+    return context.error(`home budgets: expected the index entry, three and ${CITY_MODULE}; one of them is gone or was merged away`)
+  }
+  // Everything the entry pulls in statically runs before the page paints.
+  const byName = new Map(chunks.map((c) => [c.fileName, c]))
+  const closure = new Set<OutputChunk>()
+  const walk = (chunk: OutputChunk): void => {
+    if (closure.has(chunk)) return
+    closure.add(chunk)
+    for (const file of chunk.imports) { const next = byName.get(file); if (next) walk(next) }
+  }
+  walk(entry)
+  if (closure.has(three) || closure.has(city)) {
+    return context.error('home budgets: the entry reaches three.js or the city statically. They are for a dynamic import in MurciaHome.tsx.')
+  }
+  const size = (list: Iterable<OutputChunk>): number => [...list].reduce((n, c) => n + Buffer.byteLength(c.code, 'utf8'), 0)
+  const sizes = { entry: size(closure), city: size([city]), initial: size(new Set([...closure, three, city])) }
+  for (const key of ['entry', 'city', 'initial'] as const) {
+    if (sizes[key] > HOME_BUDGETS[key]) {
+      return context.error(`home budgets: ${key} is ${sizes[key]}B, over ${HOME_BUDGETS[key]}B. Take something out or behind a lazy seam.`)
+    }
+  }
+  context.info(`home budgets ok: entry ${sizes.entry}B, city ${sizes.city}B, initial ${sizes.initial}B`)
+}
+
 // The boot script cannot simply sit in index.html: Vite concatenates every
 // module script in a document into ONE entry chunk, which would bundle the
 // drawing together with the app and defeat the whole point. So it is a separate
@@ -913,7 +994,13 @@ function introEntry(): Plugin {
           // absence rather than a set of guards is the point. The 404 document
           // is the same shape for the same reason, and Vercel serves it by
           // name for any path nothing else answers.
-          input: { index: 'index.html', blog: 'blog.html', notFound: '404.html', intro: INTRO_ENTRY },
+          input: {
+            index: 'index.html',
+            blog: 'blog.html',
+            notFound: '404.html',
+            // The drawing opens the universe, and nothing else.
+            ...(HOME_SCENE === 'universe' ? { intro: INTRO_ENTRY } : {}),
+          },
         },
       },
     }),
@@ -925,6 +1012,7 @@ function introEntry(): Plugin {
         // here to read. The build asserts the result — see assertChunkBudgets.
         // 404.html is the same kind of document.
         if (isBlogDocument(ctx.path) || isNotFoundDocument(ctx.path)) return []
+        if (HOME_SCENE === 'murcia') return cityPreloads(ctx.bundle)
 
         // LINKED, not inlined — and that was measured rather than assumed.
         //
@@ -1359,7 +1447,14 @@ function threeWithoutZstd(): Plugin {
 
 // `command` distinguishes built assets from the dev server independently of
 // the deployment environment (local/preview builds also generate dist/).
+// The covers of the blog, asked for as the site's own: vercel.json does the same where it is published.
+const COVERS = {
+  '/media/cover': { target: 'https://cdn.sanity.io', changeOrigin: true, rewrite: (url: string) => url.replace('/media/cover', '/images/azno30x6/production') },
+}
+
 export default defineConfig(({ command }) => ({
+  server: { proxy: COVERS },
+  preview: { proxy: COVERS },
   plugins: [
     react(),
     glsl({ compress: command === 'build' ? stripShaderComments : false }),
@@ -1369,6 +1464,7 @@ export default defineConfig(({ command }) => ({
     // matched against what the client actually asked for.
     apiRouting(),
     blogRouting(),
+    homeScene(),
     introEntry(),
     siteHead(),
     seoAssets(),

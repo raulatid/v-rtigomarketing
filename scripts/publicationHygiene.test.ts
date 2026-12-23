@@ -54,6 +54,12 @@ describe('publication hygiene', () => {
     }
   })
 
+  it('ships the packed city, every file of it and nothing else in its folder', () => {
+    for (const file of fs.readdirSync('public/city')) expect(isPublicAsset(`city/${file}`), file).toBe(true)
+    for (const file of ['city/murcia.bin.gz', 'city/murcia.json.gz', 'city/poster.webp']) expect(isPublicAsset(file), file).toBe(true)
+    for (const file of ['city/.DS_Store', 'city/murcia.bin', 'city/notes.gz', 'city/sub/poster.webp', 'city/photo.jpg']) expect(isPublicAsset(file), file).toBe(false)
+  })
+
   it('ships the mirrored favicon and nothing else from media/site', () => {
     expect(isPublicAsset('media/site/abc123-512x512.png')).toBe(true)
     expect(isPublicAsset('media\\site\\abc123-512x512.png')).toBe(true)

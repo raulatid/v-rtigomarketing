@@ -208,3 +208,53 @@ describe('the focus after the choice', () => {
     elsewhere.remove()
   })
 })
+
+describe('the two answers and the paper they come on', () => {
+  const root = () => container.querySelector<HTMLElement>('.consent')
+  const pass = (act: Awaited<ReturnType<typeof mount>>['act'], ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+
+  it('offers the same button twice, neither of them chosen beforehand', async () => {
+    await mount()
+    const [refuse, accept] = [button('Rechazar todas')!, button('Aceptar todas')!]
+    expect(refuse.className).toBe(accept.className)
+    expect(refuse.parentElement).toBe(accept.parentElement)
+    for (const one of [refuse, accept]) {
+      expect(one.getAttribute('style')).toBeNull()
+      expect(one.disabled).toBe(false)
+      expect(one.autofocus).toBe(false)
+    }
+    expect(localStorage.getItem('vertigo:consent')).toBeNull()
+  })
+
+  it('waits for the city, and does not wait for one that never comes', async () => {
+    const scene = document.body.appendChild(document.createElement('div'))
+    scene.className = 'app__scene'
+    scene.innerHTML = '<div class="home-city" data-ready="false"><p role="progressbar"></p></div>'
+    scene.append(container)
+    const { act } = await mount()
+    pass(act, 20_000)
+    expect(root()?.dataset.scene).toBe('waiting')
+    scene.querySelector('[role="progressbar"]')!.remove()
+    pass(act, 1500)
+    // No worker here: the words stand on their own paper.
+    expect(root()?.dataset.scene).toBe('plain')
+    document.body.append(container)
+    scene.remove()
+  })
+
+  it('keeps in the corner the sweet as each answer leaves it', async () => {
+    const { act, writeConsent } = await mount()
+    act(() => button('Rechazar todas')!.click())
+    pass(act, 400)
+    expect(info()?.dataset.kept).toBe('wrapped')
+    expect(root()?.dataset.scene).toBe('kept')
+    act(() => writeConsent({ analytics: false, preferences: true }))
+    expect(info()?.dataset.kept).toBe('bitten')
+  })
+
+  it('hides the drawing from whoever listens to the page', async () => {
+    await mount()
+    expect(container.querySelector('.consent-stage')?.getAttribute('aria-hidden')).toBe('true')
+    expect(container.querySelector('.consent-banner__sweet')?.getAttribute('aria-hidden')).toBe('true')
+  })
+})

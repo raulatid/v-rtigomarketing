@@ -1,10 +1,14 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { submitContactRequest } from '../app/contactSubmission'
 import type { ContactRequest, SubmitContactRequest } from '../app/contactSubmission'
 import { codeOf, fieldsOf, type SubmissionErrorCode } from '../app/submissionError'
 import { BOOKING_LABEL, BOOKING_URL, FORM_MESSAGES, SITE_PHONES } from '../content/site'
 import type { LegalDocId } from '../content/site'
 import { ownsEscape, trapTab } from './focusTrap'
+import { trapped } from './letter/honeypot'
+import { Flourish, Tick } from './letter/ink'
+import type { Submission } from './letter/letter'
+import { useLetter } from './letter/useLetter'
 
 // The contact dialog: the form behind ContactSection's trigger, in a chunk of
 // its own (LazyContactDialog.tsx) that a cold `/` does not download (excluded
@@ -13,6 +17,9 @@ import { ownsEscape, trapTab } from './focusTrap'
 // the sending. Mounted at the first open and never unmounted after, so a
 // message kept after an error is still there on the next open (the audit's
 // afterlife). The stylesheets stay with the trigger, in ContactSection.
+//
+// It is a letter to the house, written on a sheet by the window and sent in an
+// envelope that flies over the city (letter/, docs/decisiones/formularios/la-carta.md).
 
 type Field = 'name' | 'email' | 'message'
 
@@ -39,11 +46,14 @@ interface Props {
   /** ContactSection's close: the open state, the header and the focus's way back. */
   onClose: () => void
   onOpenLegal: (doc: LegalDocId) => void
+  /** See ContactSection. */
+  onCoverChange?: (covers: boolean) => void
   /** Injectable for tests; defaults to the demo/production split transport. */
   submit?: SubmitContactRequest
 }
 
-type Submission = 'idle' | 'submitting' | 'success' | 'error'
+/** The sheet's way in, in contactSection.css: until then the city is still seen. */
+const RISE_MS = 860
 
 const EMPTY: ContactRequest = { name: '', email: '', message: '' }
 
@@ -77,6 +87,7 @@ export function ContactDialog({
   idPrefix,
   onClose: close,
   onOpenLegal,
+  onCoverChange,
   submit = submitContactRequest,
 }: Props) {
   const [values, setValues] = useState<ContactRequest>(EMPTY)
@@ -97,12 +108,32 @@ export function ContactDialog({
   const [notice, setNotice] = useState('')
   const titleRef = useRef<HTMLHeadingElement>(null)
   const panelRef = useRef<HTMLElement>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
+  /** A press that began outside the sheet: only that one closes it. */
+  const outsideRef = useRef(false)
   const submitSeqRef = useRef(0)
   /** See AuditSection: the honeypot value and when this dialog opened. */
-  const honeypotRef = useRef('')
+  const honeypotRef = useRef<HTMLInputElement>(null)
   const openedAtRef = useRef(0)
 
   const errors = useMemo(() => validate(values), [values])
+  useLetter(scrimRef, panelRef, open && !preview, submission)
+
+  // Only while there is something to write: the scene must be drawing while the
+  // sheet comes, and while its letter flies over it. A phone turned to landscape
+  // gets the scene back at both sides.
+  const writing = submission === 'idle' || submission === 'error'
+  useEffect(() => {
+    if (preview || !onCoverChange || !open || !writing) return
+    const wide = window.matchMedia('(min-width: 768px)')
+    const sync = () => onCoverChange(!wide.matches)
+    const timer = window.setTimeout(() => { sync(); wide.addEventListener('change', sync) }, RISE_MS)
+    return () => {
+      window.clearTimeout(timer)
+      wide.removeEventListener('change', sync)
+      onCoverChange(false)
+    }
+  }, [open, writing, onCoverChange, preview])
 
   // Each opening starts the clock and an empty honeypot (its input remounts
   // empty with the form). Each closing settles the afterlife the way the audit
@@ -112,7 +143,7 @@ export function ContactDialog({
     if (preview) return
     if (open) {
       openedAtRef.current = Date.now()
-      honeypotRef.current = ''
+      if (honeypotRef.current) honeypotRef.current.value = ''
       return
     }
     setNotice('')
@@ -169,7 +200,7 @@ export function ContactDialog({
     setSubmission('submitting')
     submit({
       ...values,
-      empresa: honeypotRef.current,
+      empresa: trapped(honeypotRef.current),
       startedAt: openedAtRef.current,
     }).then(
       () => {
@@ -254,30 +285,56 @@ export function ContactDialog({
 
   const errorLine = (field: Field) =>
     showError(field) ? (
-      <p className="contact-field__error" id={`${idPrefix}-${field}-error`}>
+      <p className="contact-field__error letter-wrong" id={`${idPrefix}-${field}-error`}>
         {messageFor(field)}
       </p>
     ) : null
 
-  /** Decorative: the field's state is already in aria-invalid and the error text. */
-  const fieldCheck = (
-    <svg className="contact-check" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M2.5 7.5l3 3 6-7" />
-    </svg>
+  /**
+   * Enter goes on to the next line that lacks something, and sends once none
+   * does. The browser's own rule sends from any of them, and answers a first
+   * line with errors under the other two.
+   */
+  const onLineEnter = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return
+    const { id } = e.target
+    const here = FIELD_ORDER.find((field) => id === `${idPrefix}-${field}`)
+    const next = FIELD_ORDER.find((field) => errors[field])
+    if (!here || !next || errors[here]) return
+    e.preventDefault()
+    document.getElementById(`${idPrefix}-${next}`)?.focus()
+  }
+
+  /** One line of the letter: how it starts, what is written, what is wrong. */
+  const line = (field: Field, label: ReactNode, control: ReactNode) => (
+    <div className={`contact-field letter-line contact-field--${field}`} data-valid={isValid(field) || undefined}>
+      <label htmlFor={`${idPrefix}-${field}`}>{label}</label>
+      <div className="letter-write">
+        {control}
+        <Tick />
+      </div>
+      {errorLine(field)}
+    </div>
   )
 
   return (
     <>
       {open && (
-        <div className="modal-scrim" onClick={close}>
+        <div
+          ref={scrimRef}
+          className="modal-scrim contact-scrim"
+          onPointerDown={(e) => { outsideRef.current = e.target === e.currentTarget }}
+          onClick={(e) => { if (outsideRef.current && e.target === e.currentTarget) close() }}
+        >
           <section
             ref={panelRef}
-            className="modal-panel contact-panel"
+            className="modal-panel contact-panel letter-sheet"
+            data-sent={submission === 'success' || undefined}
             role="dialog"
             aria-modal="true"
             aria-labelledby={`${idPrefix}-title`}
-            onClick={(e) => e.stopPropagation()}
           >
+            <span className="letter-paper" aria-hidden="true" />
             <button type="button" className="modal-close" onClick={close} aria-label="Cerrar">
               ✕
             </button>
@@ -290,12 +347,12 @@ export function ContactDialog({
                 {/* From Sanity (plan 012), so the promise in it is the
                     client's to reword. */}
                 <p className="contact-success__body">{preview ? preview.successBody : FORM_MESSAGES.contactBody}</p>
-                <button type="button" className="contact-cta" onClick={close}>
+                <button type="button" className="contact-cta letter-send" onClick={close}>
                   Volver
                 </button>
               </div>
             ) : (
-              <form className="contact-form" noValidate onSubmit={handleSubmit}>
+              <form className="contact-form" noValidate onSubmit={handleSubmit} onKeyDown={onLineEnter}>
                 {/* The honeypot. See AuditSection.tsx for what it is and what
                     the server does with it. */}
                 <div className="form-honeypot" aria-hidden="true">
@@ -307,67 +364,47 @@ export function ContactDialog({
                     tabIndex={-1}
                     autoComplete="off"
                     defaultValue=""
-                    onChange={(e) => {
-                      honeypotRef.current = e.target.value
-                    }}
+                    ref={honeypotRef}
                   />
                 </div>
                 <h2 className="modal-title" id={`${idPrefix}-title`} tabIndex={-1} ref={titleRef}>
-                  Escríbenos para lo que necesites
+                  Hola, Vértigo:<span className="form-sr-only"> formulario de contacto</span>
                 </h2>
 
-                <div className="contact-field" data-valid={isValid('name') || undefined}>
-                  <label className="contact-label" htmlFor={`${idPrefix}-name`}>
-                    <span className="contact-label__stroke" aria-hidden="true" />
-                    Nombre
-                  </label>
-                  <div className="contact-control">
-                    <input
-                      className="contact-input"
-                      type="text"
-                      autoComplete="name"
-                      maxLength={80}
-                      {...fieldProps('name')}
-                    />
-                    {fieldCheck}
-                  </div>
-                  {errorLine('name')}
-                </div>
-
-                <div className="contact-field" data-valid={isValid('email') || undefined}>
-                  <label className="contact-label" htmlFor={`${idPrefix}-email`}>
-                    <span className="contact-label__stroke" aria-hidden="true" />
-                    Email
-                  </label>
-                  <div className="contact-control">
-                    <input
-                      className="contact-input"
-                      type="email"
-                      autoComplete="email"
-                      maxLength={254}
-                      {...fieldProps('email')}
-                    />
-                    {fieldCheck}
-                  </div>
-                  {errorLine('email')}
-                </div>
-
-                <div className="contact-field" data-valid={isValid('message') || undefined}>
-                  <label className="contact-label" htmlFor={`${idPrefix}-message`}>
-                    <span className="contact-label__stroke" aria-hidden="true" />
-                    Mensaje
-                  </label>
-                  {/* Shown only while typing; the maxLength is what enforces it.
-                      Read with the field, not live: a count spoken on every
-                      keystroke would drown the typing (F16). */}
-                  <span className="contact-counter" id={`${idPrefix}-message-count`}>
-                    {values.message.length} / 2000
-                    <span className="form-sr-only"> caracteres</span>
-                  </span>
-                  <div className="contact-control">
+                {line('name', <>Me llamo<span className="form-sr-only"> (nombre)</span></>, (
+                  <input
+                    className="letter-input"
+                    placeholder="nombre y apellidos"
+                    type="text"
+                    autoComplete="name"
+                    autoCapitalize="words"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    maxLength={80}
+                    {...fieldProps('name')}
+                  />
+                ))}
+                {line('email', <>Mi email es<span className="form-sr-only"> (email)</span></>, (
+                  <input
+                    className="letter-input"
+                    placeholder="nombre@empresa.com"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    maxLength={254}
+                    {...fieldProps('email')}
+                  />
+                ))}
+                {line('message', <>Os cuento:<span className="form-sr-only"> (mensaje)</span></>, (
+                  <>
                     <textarea
-                      className="contact-input contact-textarea"
-                      rows={4}
+                      className="letter-input letter-message"
+                      placeholder="lo que necesitamos"
+                      rows={5}
                       maxLength={2000}
                       {...fieldProps('message')}
                       aria-describedby={
@@ -376,41 +413,53 @@ export function ContactDialog({
                           : `${idPrefix}-message-count`
                       }
                     />
-                    {fieldCheck}
-                  </div>
-                  {errorLine('message')}
-                </div>
+                    {/* Shown only while typing; the maxLength is what enforces it.
+                        Read with the field, not live: a count spoken on every
+                        keystroke would drown the typing (F16). */}
+                    <span className="contact-counter" id={`${idPrefix}-message-count`}>
+                      {values.message.length} / 2000
+                      <span className="form-sr-only"> caracteres</span>
+                    </span>
+                  </>
+                ))}
 
                 <p className="form-sr-only" role="status">{notice}</p>
 
                 {submission === 'error' && (
-                  <p className="contact-form__error" role="alert">
+                  <p className="contact-form__error letter-fail" role="alert">
                     {failureMessage(failure)}
                   </p>
                 )}
 
-                <button
-                  type="submit"
-                  className="contact-cta"
-                  // Not `disabled`: a disabled button drops the focus it holds
-                  // to <body> (accessibility audit 2026-11-18, F5). handleSubmit
-                  // already refuses a second send while one is in flight.
-                  aria-disabled={submission === 'submitting' || undefined}
-                >
-                  {submission === 'submitting' ? 'Enviando…' : 'Enviar'}
-                  <span className="contact-cta__arrow" aria-hidden="true">
-                    →
-                  </span>
-                </button>
+                <div className="letter-foot">
+                  <p className="letter-bye" aria-hidden="true">
+                    Un saludo,
+                    {touched.name && answered('name') ? <Flourish name={values.name.trim()} /> : <span className="letter-sign" />}
+                  </p>
+                  <button
+                    type="submit"
+                    className="contact-cta letter-send"
+                    // Not `disabled`: a disabled button drops the focus it holds
+                    // to <body> (accessibility audit 2026-11-18, F5). handleSubmit
+                    // already refuses a second send while one is in flight.
+                    aria-disabled={submission === 'submitting' || undefined}
+                  >
+                    {submission === 'submitting' ? 'Enviando…' : submission === 'error' ? 'Reintentar' : 'Enviar'}
+                  </button>
+                </div>
 
+                {/* Implied consent, beside the data it is about. Both legal
+                    texts: the audit carried the second one, and where there is
+                    no audit this is the only way to it. A checkbox waits on the
+                    legal review (docs/decisiones/privacidad/textos-legales.md). */}
                 <p className="contact-note">
                   Al enviar aceptas los{' '}
-                  <button
-                    type="button"
-                    className="contact-note__link"
-                    onClick={() => onOpenLegal('terminos')}
-                  >
+                  <button type="button" className="contact-note__link letter-link" onClick={() => onOpenLegal('terminos')}>
                     términos y privacidad
+                  </button>
+                  . Consulta el{' '}
+                  <button type="button" className="letter-link" onClick={() => onOpenLegal('aviso')}>
+                    aviso legal
                   </button>
                   .
                 </p>
@@ -426,10 +475,8 @@ export function ContactDialog({
 
                     An ANCHOR, not a button: this is inside the <form>, where a
                     <button> without an explicit type submits, and "book a call"
-                    must never post the contact form. It carries the hairline
-                    that opens the alternatives block when it is present, and
-                    hands it back to the phones when it is not — see the
-                    `+ .contact-phones` rule in the stylesheet. */}
+                    must never post the contact form. */}
+                <div className="contact-letterhead">
                 {content.bookingUrl && (
                   <a
                     className="contact-booking"
@@ -458,9 +505,9 @@ export function ContactDialog({
                 )}
 
                 {/* The numbers used to sit on the Earth floor line; they live
-                    here now (DECISIONS §30) — at the dialog's foot since
-                    2026-09-03, under a hairline, offered as the alternative
-                    once the form has made its ask. Bare tel: links, never a
+                    here now (DECISIONS §30), at the foot of the sheet, where a
+                    letterhead prints them: the alternative once the form has
+                    made its ask. Bare tel: links, never a
                     disclosure inside a disclosure. */}
                 <div className="contact-phones">
                   <svg
@@ -494,6 +541,7 @@ export function ContactDialog({
                       </a>
                     </Fragment>
                   ))}
+                </div>
                 </div>
               </form>
             )}

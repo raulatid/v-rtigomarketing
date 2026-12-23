@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from '../platform/motionPreference'
+import { PHONE_QUERY } from '../platform/usePhone'
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -82,9 +83,6 @@ interface Props {
    */
   onMenuStateChange?: (state: HeaderMenuState) => void
 }
-
-/** The burger exists only below this width; `siteHeader.css` says the same. */
-const PHONE_QUERY = '(max-width: 767px)'
 
 export function SiteHeader({
   layout,

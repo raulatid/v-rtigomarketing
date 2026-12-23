@@ -1,0 +1,305 @@
+/* The home page over the real Murcia (MurciaHome.tsx). The header, the
+   contact and the case panel bring their own sheets. */
+
+.home-city {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: #1c2740;
+}
+.home-city__poster > canvas,
+.home-city__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* What there is before the city: its first frame lit, the same in the dark over it, and the drawing that goes from one to
+   the other (loading/curtain.ts). Where they lie and which pictures they are is written in the head (loading/plates.ts). */
+.home-city__poster > canvas { transition: opacity 600ms ease; }
+.home-city__dusk { transition: opacity 1600ms ease-in-out; }
+.home-city__poster[data-lit] .home-city__dusk { opacity: 0; }
+/* Quick, and level: the picture under it is the same one, moving with it. */
+.home-city__canvas {
+  opacity: 0;
+  outline: none;
+  touch-action: none;
+  transition: opacity 340ms linear;
+}
+.home-city[data-ready='true'] .home-city__canvas { opacity: 1; cursor: grab; }
+.home-city[data-ready='true'] .home-city__canvas:active { cursor: grabbing; }
+
+/* A darker sky behind the header. */
+.home-city::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(7, 11, 22, 0.5), rgba(7, 11, 22, 0) 18%);
+  transition: opacity 700ms ease;
+}
+.home-city[data-riding='true']::after { opacity: 0.45; }
+
+.home-mark {
+  display: block;
+  height: 40px;
+  color: #fff;
+}
+.home-mark svg { display: block; width: auto; height: 100%; }
+.home-mark:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
+
+/* The ask, across the mark from the burger: on a phone it is never folded away. */
+.home-door { display: flex; }
+.home-door .contact-trigger { padding: 0 16px; }
+.home-door :is(.site-menu-arrow, .site-menu-caption) { display: none; }
+
+.home-title,
+.home-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.home-icon { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.home-go,
+.home-ride,
+.home-credits { transition: opacity 260ms ease; }
+.home-go[data-away='true'],
+.home-ride[data-away='true'],
+.home-credits[data-away='true'] { opacity: 0; pointer-events: none; }
+
+/* One button, one drawing: get on the scooter. Its rim fills while the city loads. */
+.home-go {
+  position: fixed;
+  z-index: 32;
+  left: 50%;
+  bottom: max(6vh, 48px);
+  width: 96px;
+  height: 96px;
+  padding: 22px;
+  border: 0;
+  border-radius: 50%;
+  translate: -50% 0;
+  background: #fff;
+  color: #0b0e16;
+  cursor: pointer;
+  transition: opacity 260ms ease, scale 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+}
+.home-go::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: conic-gradient(#fff var(--share, 0%), rgba(255, 255, 255, 0.22) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+.home-go[data-busy]::before { animation: home-spin 900ms linear infinite; background: conic-gradient(#fff 30%, rgba(255, 255, 255, 0.22) 0); }
+@keyframes home-spin { to { rotate: 1turn; } }
+.home-go:disabled { background: rgba(255, 255, 255, 0.16); color: #fff; cursor: progress; }
+.home-go:hover:not(:disabled) { scale: 1.08; background: #ffd88a; }
+.home-go:hover .home-icon { animation: home-roll 700ms ease; }
+@keyframes home-roll { 40% { transform: translateX(7px) rotate(-7deg); } }
+
+.home-go:focus-visible,
+.home-ride button:focus-visible,
+.home-credits:focus-visible,
+.home-sheet button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
+
+/* --- On the scooter ------------------------------------------------------------ */
+.home-ride {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+  animation: home-in 700ms ease 1900ms backwards;
+}
+@keyframes home-in { from { opacity: 0; } }
+.home-ride button { pointer-events: auto; }
+.home-ride__map {
+  position: absolute;
+  left: max(22px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: 156px;
+  height: 156px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: scale 200ms ease;
+}
+.home-ride__map:hover { scale: 1.04; }
+.home-ride__map canvas { display: block; width: 100%; height: 100%; }
+.home-ride__do {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(48px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+}
+.home-ride__do button {
+  width: 56px;
+  height: 56px;
+  padding: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(8, 12, 22, 0.74);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.home-ride__do button:hover { background: #fff; color: #0b0e16; }
+
+.home-stick {
+  position: fixed;
+  z-index: 33;
+  left: -62px;
+  top: -62px;
+  width: 124px;
+  height: 124px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.home-stick i {
+  position: absolute;
+  inset: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75);
+  translate: var(--x, 0) var(--y, 0);
+}
+
+.home-credits {
+  position: fixed;
+  z-index: 42;
+  left: max(52px, env(safe-area-inset-left));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+}
+.home-credits:hover { color: #fff; }
+
+/* --- Inside a building ------------------------------------------------------------ */
+.home-visit { position: fixed; inset: 0; z-index: 32; pointer-events: none; transition: opacity 320ms ease; }
+.home-visit[data-away='true'] { opacity: 0; }
+.home-visit button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(8, 12, 22, 0.62);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 160ms ease, color 160ms ease, scale 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.home-visit[data-away='true'] button { pointer-events: none; }
+.home-visit button:hover { background: #fff; color: #0b0e16; }
+.home-visit button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
+.home-visit__turn { top: 50%; width: 72px; height: 72px; translate: 0 -50%; }
+.home-visit__turn .home-icon { padding: 20px; }
+.home-visit__turn:hover { scale: 1.08; }
+.home-visit__turn[data-way='on'] { right: max(28px, env(safe-area-inset-right)); }
+.home-visit__turn[data-way='back'] { left: max(28px, env(safe-area-inset-left)); }
+.home-visit__turn[data-way='back'] .home-icon { rotate: 180deg; }
+.home-visit__leave { left: 50%; bottom: max(32px, env(safe-area-inset-bottom)); width: 56px; height: 56px; translate: -50% 0; }
+.home-visit__leave .home-icon { padding: 16px; }
+@media (max-width: 720px) {
+  /* Clear of the credits and the cookie preferences, which keep the corner. */
+  .home-visit__turn { top: auto; bottom: calc(52px + env(safe-area-inset-bottom)); width: 60px; height: 60px; translate: none; }
+  .home-visit__turn .home-icon { padding: 16px; }
+  .home-visit__leave { bottom: calc(54px + env(safe-area-inset-bottom)); }
+}
+
+/* --- The sheet ------------------------------------------------------------------- */
+.home-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(4, 7, 14, 0.42);
+  animation: home-in 220ms ease;
+}
+.home-sheet__body {
+  width: min(560px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  padding: clamp(28px, 5vh, 56px) clamp(24px, 4vw, 52px) 48px;
+  background: #0a0d15;
+  animation: home-slide 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes home-slide { from { transform: translateX(60px); opacity: 0; } }
+.home-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+.home-sheet h2 { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 500; line-height: 1.05; outline: none; }
+.home-sheet__close { flex: none; width: 44px; height: 44px; border: 0; background: none; color: #fff; cursor: pointer; }
+.home-sheet__close svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.home-list { list-style: none; }
+.home-list > li { border-top: 1px solid rgba(255, 255, 255, 0.14); padding: 20px 0; }
+.home-list h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 500; }
+.home-list p { margin-top: 6px; color: rgba(255, 255, 255, 0.74); line-height: 1.55; white-space: pre-line; }
+.home-list--places > li { padding: 0; }
+.home-list--cases > li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 18px; font-family: var(--font-display); font-size: 1.35rem; }
+.home-list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 18px;
+  width: 100%;
+  padding: 20px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  text-align: left;
+  cursor: pointer;
+  transition: padding 240ms ease, color 200ms ease;
+}
+.home-list button:hover { padding-left: 12px; color: #ffd88a; }
+.home-list strong { font-size: 1.7rem; font-weight: 600; }
+.home-list em { grid-column: 1 / -1; font-family: var(--font-text); font-size: 0.95rem; font-style: normal; color: rgba(255, 255, 255, 0.62); }
+.home-sheet__ask {
+  margin-top: 26px;
+  min-height: 56px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  color: #0b0e16;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-sheet__ask:hover { background: #ffd88a; }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .home-ride__map { width: 104px; height: 104px; bottom: auto; top: calc(var(--header-line-top) + var(--header-control) + 14px); }
+  .home-ride__do { bottom: auto; top: calc(var(--header-line-top) + var(--header-control) + 14px); flex-direction: column; }
+  .home-ride__do button { width: 50px; height: 50px; padding: 12px; }
+}
+@media (max-width: 767px) {
+  .site-menu-surface[data-menu-open] :is(.home-go, .home-ride, .home-credits) { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-sheet, .home-sheet__body, .home-ride { animation: none; }
+  .home-city__canvas, .home-go, .home-list button, .home-visit, .home-visit button { transition: none; }
+  .home-go[data-busy]::before { animation: none; }
+}

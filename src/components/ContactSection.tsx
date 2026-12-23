@@ -4,23 +4,24 @@ import type { SubmitContactRequest } from '../app/contactSubmission'
 import type { LegalDocId } from '../content/site'
 import type { ContactPreview } from './ContactDialog'
 import { ContactDialog, preloadContactDialog } from './LazyContactDialog'
+import { preloadLetter } from './letter/useLetter'
 import './modal.css'
 import './contactSection.css'
 
-// The contact form: a Contacto trigger beside the audit CTA in the site header
-// and a compact dialog with three fields. AuditSection is the reference
-// implementation this mirrors — same phase discipline (unmounted before
-// `site`), same derived validation, same submission machine against the same
-// kind of injected transport (contactSubmission.ts records why the transport
-// must reject in production). It is deliberately a DIALOG and not a second
-// curtain: the audit is the site's one full-attention ask, and a contact
-// message does not outrank it. Mounted on Earth, Murcia and the blog alike
-// since 2026-09-03, which is why its stylesheets are imported here rather than
-// by styles.css.
+// The contact form: a Contacto trigger in the site header and a letter with
+// three lines to fill in. It is the site's one ask since 2026-12-23
+// (docs/decisiones/formularios/la-carta.md); AuditSection, which it shares its
+// habits with (unmounted before `site`, derived validation, the submission
+// machine, an injected transport that must reject in production,
+// contactSubmission.ts), stays with the old home. Mounted on every home and the
+// blog alike since 2026-09-03, which is why its stylesheets are imported here
+// rather than by styles.css. modal.css first: its box reset reaches the sheet.
 //
 // Since 2026-11-24 the form itself is ContactDialog.tsx, loaded on intent
 // (LazyContactDialog.tsx): this keeps the trigger, whether the dialog is open
 // and the focus's way back to the trigger.
+
+const preload = () => { preloadContactDialog(); preloadLetter() }
 
 interface Props {
   /** Editorial rendering without navigation, focus changes or submission. */
@@ -37,6 +38,12 @@ interface Props {
   suppressed: boolean
   onOpenChange: (open: boolean) => void
   onOpenLegal: (doc: LegalDocId) => void
+  /**
+   * Whether the sheet covers the whole scene, so that its owner may stop
+   * drawing it (AuditSection's contract): a phone, with the sheet in, while it
+   * is being written. Not while the letter flies over the city.
+   */
+  onCoverChange?: (covers: boolean) => void
   /** Injectable for tests; defaults to the demo/production split transport. */
   submit?: SubmitContactRequest
   /**
@@ -57,6 +64,7 @@ export function ContactSection({
   suppressed,
   onOpenChange,
   onOpenLegal,
+  onCoverChange,
   submit,
   openRequest,
 }: Props) {
@@ -68,9 +76,12 @@ export function ContactSection({
   const triggerRef = useRef<HTMLButtonElement>(null)
   /** A close waiting for the closed render to hand the focus back. */
   const returnFocusRef = useRef(false)
+  /** What had the focus when a request opened it: a case, a service. */
+  const openerRef = useRef<Element | null>(null)
 
-  const openDialog = useCallback(() => {
+  const openDialog = useCallback((opener: Element | null = null) => {
     if (preview) return
+    openerRef.current = opener
     setOpen(true)
     setOpened(true)
     onOpenChange(true)
@@ -80,8 +91,8 @@ export function ContactSection({
     if (preview) return
     setOpen(false)
     onOpenChange(false)
-    // The trigger is what opened this; focus returns there, once the closed
-    // render is committed (the effect below).
+    // Focus returns to what opened this, once the closed render is committed
+    // (the effect below).
     returnFocusRef.current = true
   }, [onOpenChange, preview])
 
@@ -108,7 +119,11 @@ export function ContactSection({
     if (suppressed) return
     const active = document.activeElement
     if (active && active !== document.body) return
-    triggerRef.current?.focus()
+    // To the button that asked for it, if the page still has it and it takes the
+    // focus; a panel that closed to make room took its own with it.
+    const opener = openerRef.current
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    if (!opener || document.activeElement !== opener) triggerRef.current?.focus()
   }, [open, suppressed])
 
   // An open request from outside the trigger (see `openRequest`), spent
@@ -117,7 +132,7 @@ export function ContactSection({
   useEffect(() => {
     if (openRequest === undefined || openRequest === handledRequestRef.current) return
     handledRequestRef.current = openRequest
-    if (ready && !suppressed && !open) openDialog()
+    if (ready && !suppressed && !open) openDialog(document.activeElement === document.body ? null : document.activeElement)
   }, [openRequest, ready, suppressed, open, openDialog])
 
   const trigger = !preview && ready && (
@@ -129,10 +144,11 @@ export function ContactSection({
       aria-haspopup="dialog"
       aria-expanded={open}
       disabled={suppressed || open}
-      onClick={openDialog}
-      // The form's chunk, on the first sign of intent (LazyContactDialog.tsx).
-      onPointerEnter={preloadContactDialog}
-      onFocus={preloadContactDialog}
+      onClick={() => openDialog()}
+      // The form's chunk and the room it is written in, on the first sign of
+      // intent (LazyContactDialog.tsx, letter/useLetter.ts).
+      onPointerEnter={preload}
+      onFocus={preload}
     >
       Contacto
       <svg className="site-menu-arrow" viewBox="0 0 40 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -154,6 +170,7 @@ export function ContactSection({
           idPrefix={idPrefix}
           onClose={close}
           onOpenLegal={onOpenLegal}
+          onCoverChange={onCoverChange}
           submit={submit}
         />
       )}

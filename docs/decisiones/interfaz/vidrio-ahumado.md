@@ -8,7 +8,7 @@
 2. **Tres densidades: cuanto mayor la superficie, más discreto el vidrio.**
    - **A**, bandeja flotante (`--glass-bg-light`; `--glass-bg-light-dense` para la brújula en pantallas estrechas): placa de consentimiento, [brújula](../murcia/brujula.md) y fondo del interruptor de sonido. Se separa por la sombra.
    - **B**, placa compacta (`--glass-bg`): panel del caso y panel del campus.
-   - **C**, panel pesado (`--glass-bg-heavy`): contacto, textos legales, cortina de auditoría y degradado inferior de la capa del menú.
+   - **C**, panel pesado (`--glass-bg-heavy`): textos legales, cortina de auditoría y degradado inferior de la capa del menú.
 3. **Los tokens viven en el `:root` de `src/components/siteHeader.css`,** la única hoja que cargan todos los documentos. Ninguna otra hoja declara `:root`, y las hojas de panel leen el color de los tokens.
 4. **El blog hereda los tokens y no los consume:** su superficie es papel. De los tokens del sitio solo lee `--header-control`.
 5. **Sin `backdrop-filter`, un único bloque `@supports`** vuelve casi opacas las tres densidades sin perder su orden. Con `prefers-reduced-transparency: reduce` pasa lo mismo, con los mismos valores repetidos en un bloque `@media` al lado (desde el 2026-11-24, V14 de la auditoría de accesibilidad del 2026-11-18). La hoja del caso en el móvil (`styles.css`) y el fondo de Contacto, Blog y Servicios sobre Murcia (`siteHeader.css`) usan literales y siguen los dos casos con reglas propias; la placa del banner de cookies (`consentBanner.css`) todavía no.

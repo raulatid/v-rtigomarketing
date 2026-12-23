@@ -1,601 +1,272 @@
-/* ---- The contact dialog -----------------------------------------------------
-   Imported by ContactSection.tsx (its surface is modal.css, its trigger is in
-   siteHeader.css). Loaded wherever the dialog mounts — the blog document
-   included — never through styles.css. */
+/* ---- The letter -------------------------------------------------------------
+   Contacto is a letter to the house: a sheet with its lines, filled in ink
+   (docs/decisiones/formularios/la-carta.md). This file is what travels with the
+   page, and it is enough on its own: plain paper over a dark veil. The window,
+   the desk, the grain, the pen, the envelope and the seal come with
+   letter/letter.css, fetched on the first sign of intent.
 
-.contact-form {
+   Imported by ContactSection.tsx, right after modal.css, whose scrim it stands
+   on and whose glass it undoes: the legal panel shares that file, so it is
+   undone here. The trigger is in siteHeader.css. */
+
+/* The sheet does not scroll inside itself: the room around it does. */
+.modal-scrim.contact-scrim {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  align-items: stretch;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  /* What the room looks out of until the room is there. */
+  background: rgba(5, 7, 14, 0.6);
+  transition: background-color 420ms ease;
+  animation: letter-veil 420ms ease;
 }
+.modal-scrim.contact-scrim[data-state='leaving'] { background: transparent; }
+@keyframes letter-veil { from { background-color: transparent; } }
+@keyframes letter-fade { from { opacity: 0; } }
 
-/* The counter is placed against the field, top right, beside the label. */
-.contact-field {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
+/* The header sits above every panel, and a letter is read alone: on a phone the
+   mark would land on its first line. Visibility too, or it could be pressed. */
+.site-menu-surface:has(> .contact-scrim) > .site-header { visibility: hidden; opacity: 0; transition: opacity 260ms ease, visibility 0s 260ms; }
 
-/* A line, not a box, wants more air between fields than the old boxes did. */
-.contact-field + .contact-field {
-  margin-top: 0.6rem;
-}
-
-.contact-label {
-  display: flex;
-  align-items: baseline;
-  font-family: var(--font-display);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  transition: color 240ms ease;
-}
-
-/* The brand-blue stroke that draws itself in front of the label on focus.
-   Zero-width at rest, so the label sits flush left until then. */
-.contact-label__stroke {
-  display: inline-block;
-  align-self: center;
-  width: 0;
-  height: 1.5px;
-  margin-right: 0;
-  background: var(--field-line-active);
-  transition:
-    width 420ms var(--field-ease),
-    margin-right 420ms var(--field-ease);
-}
-
-.contact-field:focus-within .contact-label {
-  color: var(--text-primary);
-}
-
-.contact-field:focus-within .contact-label__stroke {
-  width: 18px;
-  margin-right: 0.55rem;
-}
-
-.contact-field:has([aria-invalid='true']) .contact-label__stroke {
-  background: var(--field-error);
-}
-
-/* Holds the check at the end of the line. */
-.contact-control {
-  position: relative;
-}
-
-/* 16px type: below it iOS Safari zooms the page on focus (see auditSection.css).
-
-   The field is a line, not a box (plan 026). Both lines are background layers
-   of the control itself, so the field needs no wrapper to draw them: the
-   resting hairline underneath, and the focus line on top, which draws itself
-   from the left by growing its width. `--contact-line*` are what hover and the
-   error state change. Still no glass of its own (§16). */
-.contact-input {
-  --contact-line: var(--field-line);
-  --contact-line-active: var(--field-line-active);
-  width: 100%;
-  height: 46px;
-  padding: 0 28px 0 0;
-  font-size: 16px;
-  font-family: inherit;
-  color: var(--text-primary);
+.modal-panel.letter-sheet {
+  /* Two inks: the letter's own, and the one it is filled in with. On this
+     paper 13:1 and 9:1; the red pencil 5.9:1, the ruled line 3.4:1. */
+  --ink: #2b2620;
+  --ink-soft: #5d5447;
+  --ink-blue: #1c3486;
+  --ink-red: #a3231b;
+  --ruled: #857b6b;
+  /* The house's ring is a pale blue made for the night. */
+  --focus-ring: #1c4fd0;
+  --focus-halo: 0 0 0 6px rgba(255, 252, 244, 0.95);
+  isolation: isolate;
+  /* Centred, and still reachable from the top when it is taller than the screen. */
+  margin: auto;
+  width: min(620px, 100%);
+  max-height: none;
+  overflow: visible;
+  padding: 40px 60px 22px;
   border: 0;
   border-radius: 0;
-  background:
-    linear-gradient(var(--contact-line-active), var(--contact-line-active)) left bottom / 0% 1.5px no-repeat,
-    linear-gradient(var(--contact-line), var(--contact-line)) left bottom / 100% 1px no-repeat;
-  transition: background-size 520ms var(--field-ease);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--ink);
+  color-scheme: light;
+  font-family: var(--font-text);
+  text-align: left;
+  animation: letter-rise 860ms cubic-bezier(0.2, 0.85, 0.25, 1);
 }
+@keyframes letter-rise { from { opacity: 0; transform: perspective(1500px) translateY(62vh) rotateX(38deg) scale(0.86); } 45% { opacity: 1; } }
+[data-state='leaving'] .modal-panel.letter-sheet { animation: letter-drop 460ms cubic-bezier(0.6, 0, 0.85, 0.4) forwards; }
+@keyframes letter-drop { to { opacity: 0; transform: perspective(1500px) translateY(56vh) rotateX(34deg) scale(0.88); } }
 
-.contact-input::placeholder {
-  color: rgba(255, 255, 255, 0.32);
-  transition: color 240ms ease;
-}
-
-@media (hover: hover) {
-  .contact-field:hover .contact-input {
-    --contact-line: var(--field-line-hover);
-  }
-}
-
-/* The drawn line, the label's stroke and its brighter text are the focus
-   indicator. The field-qualified selector outranks the blog's blanket
-   `.blog-surface :focus-visible` ring, which would draw a box round a field
-   that no longer is one. The outline is transparent, not `none`: invisible
-   here, but forced colors paints it in a system colour, and there it is the
-   only focus indicator the field has. */
-.contact-input:focus,
-.contact-field .contact-input:focus-visible {
-  outline: 2px solid transparent;
-  background-size: 100% 1.5px, 100% 1px;
-}
-
-/* Forced colors drops gradient backgrounds, and with them both lines: the
-   field would have no boundary at all (WCAG 1.4.11). A real border stands in. */
-@media (forced-colors: active) {
-  .contact-input {
-    border-bottom: 1px solid CanvasText;
-  }
-}
-
-.contact-input:focus::placeholder {
-  color: rgba(255, 255, 255, 0.46);
-}
-
-/* Error state is line + message text, never colour alone. Field-qualified so
-   hovering a wrong field cannot turn its line back to grey. */
-.contact-field .contact-input[aria-invalid='true'] {
-  --contact-line: var(--field-error);
-  --contact-line-active: var(--field-error);
-}
-
-/* Grows with what is written, from a two-line floor; where `field-sizing` is
-   not supported (Firefox) it keeps its rows and scrolls instead. */
-.contact-textarea {
-  height: auto;
-  min-height: 76px;
-  max-height: 14rem;
-  padding: 12px 28px 10px 0;
-  line-height: 1.5;
-  resize: none;
-  field-sizing: content;
-}
-
-/* Valid: a small check draws itself at the end of the line. */
-.contact-check {
-  position: absolute;
-  top: 50%;
-  right: 2px;
-  width: 14px;
-  height: 14px;
-  margin-top: -7px;
-  color: var(--field-ok);
-  pointer-events: none;
-}
-
-.contact-textarea ~ .contact-check {
-  top: auto;
-  bottom: 14px;
-  margin-top: 0;
-}
-
-.contact-check path {
-  stroke-dasharray: 20;
-  stroke-dashoffset: 20;
-  transition: stroke-dashoffset 360ms var(--field-ease) 60ms;
-}
-
-.contact-field[data-valid] .contact-check path {
-  stroke-dashoffset: 0;
-}
-
-/* Only while the message is being written. */
-.contact-counter {
-  position: absolute;
-  top: 0;
-  right: 0;
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-
-.contact-field:focus-within .contact-counter {
-  opacity: 1;
-}
-
-.contact-field__error,
-.contact-form__error {
-  margin: 0;
-  font-size: 0.75rem;
-  color: rgba(255, 158, 158, 0.95);
-}
-
-/* Mounted only when there is an error, so it arrives rather than transitions. */
-.contact-field__error {
-  margin-top: 0.45rem;
-  line-height: 1.35;
-  animation: contact-error-in 280ms var(--field-ease);
-}
-
-@keyframes contact-error-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-/* Solid, not neon (plan 020 §10). One flat blue, an inset highlight along the
-   top edge so it reads as a raised surface, and a NEUTRAL drop shadow for the
-   lift. The outer blue glow is gone: a button that glows is the only thing
-   anyone sees, which was the point when blue was everywhere and is the wrong
-   point now that it is the only blue fill in the dialog. Sentence case, since
-   this is an instruction and not a system command. */
-.contact-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 48px;
-  border-radius: 10px;
-  border: 1px solid var(--accent-border);
-  background: var(--accent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(0, 0, 0, 0.28);
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  /* The sweep and the progress line below are painted inside the button. */
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-/* The hover is a sweep, not a flash (plan 026): the hover blue, darker than
-   the rest one (V6, --accent-fill-hover), crosses the
-   face from the left and leaves to the right. Gated to real hover since this
-   redesign — on touch a sticky hover after the tap was the only thing the old
-   ungated rule added. */
-.contact-cta::before {
-  content: '';
+.letter-paper {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, var(--accent-fill-hover) 88%, var(--accent-fill-hover-end));
-  transform: scaleX(0);
-  transform-origin: right center;
-  transition: transform 560ms var(--field-ease);
+  background: #f0e8d9;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3), 0 26px 60px rgba(0, 0, 0, 0.42);
 }
 
+.letter-sheet > .modal-close { z-index: 2; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink-soft); font-size: 1.1rem; transition: color 160ms ease; }
 @media (hover: hover) {
-  .contact-cta:not(:disabled):not([aria-disabled='true']):hover {
-    border-color: rgba(150, 185, 255, 0.5);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 22px rgba(0, 0, 0, 0.3);
-  }
-
-  .contact-cta:not(:disabled):not([aria-disabled='true']):hover::before {
-    transform: scaleX(1);
-    transform-origin: left center;
-  }
+  .letter-sheet > .modal-close:hover { background: none; color: var(--ink); }
 }
+.letter-sheet .modal-title { margin: 0; font-family: var(--font-text); font-size: 2.05rem; letter-spacing: -0.01em; line-height: 1.15; }
+.contact-booking:focus-visible,
+.contact-phone:focus-visible,
+.letter-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 
-/* Pressed sits DOWN: darker face, shallower shadow, less inner highlight. A
-   scale-down said squashy; an elevation drop says pressed. */
-.contact-cta:not([aria-disabled='true']):active,
-.contact-cta:not([aria-disabled='true']):active::before {
-  background: var(--accent-pressed);
-}
+/* ---- Its lines ---------------------------------------------------------------
+   How the sentence starts, and what it still lacks. */
+.letter-line { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.7rem; }
+.contact-field--name { margin-top: 0.7rem; }
+.letter-line > label { padding-top: 21px; font-size: 1.2rem; line-height: 1.3; white-space: nowrap; }
+.letter-write { position: relative; min-width: 0; }
 
-.contact-cta:not([aria-disabled='true']):active {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.28);
-}
-
-.contact-cta:disabled,
-.contact-cta[aria-disabled='true'] {
-  opacity: 0.7;
-  cursor: default;
-}
-
-/* In flight: a progress line runs along the button's foot. The only disabled
-   CTA in either dialog is one that is sending. It slows towards the end and
-   holds short of full, because it does not know when the server will answer. */
-.contact-cta:disabled::after,
-.contact-cta[aria-disabled='true']::after {
+/* The ruled line and the ink that goes over it. Drawn by the wrapper, because
+   the browser takes the background of a field it has filled in by itself. */
+.letter-write::before,
+.letter-write::after {
   content: '';
   position: absolute;
-  left: 0;
+  z-index: 1;
+  right: 0;
   bottom: 0;
-  width: 100%;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.75);
-  transform-origin: left center;
-  animation: cta-progress 1.6s var(--field-ease) forwards;
-}
-
-@keyframes cta-progress {
-  from {
-    transform: scaleX(0);
-  }
-  70% {
-    transform: scaleX(0.82);
-  }
-  to {
-    transform: scaleX(0.92);
-  }
-}
-
-/* As specific as the hover rule above, and after it: with the pointer resting
-   on the button, the hover shadow would otherwise drop the focus halo. */
-.contact-cta:not(:disabled):focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: var(--focus-halo), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(0, 0, 0, 0.28);
-}
-
-/* The booking link (2026-09-04). A GHOST of `.contact-cta` — same height,
-   radius and letterspacing, no fill and no glow — because the dialog has
-   exactly one primary action and it is "Enviar". This is the alternative
-   offered beside it, and a second filled blue button would make the visitor
-   choose between two things that look equally like the point.
-
-   It opens the alternatives block, so it carries the hairline; when there is no
-   link the phones below carry it instead, exactly as they did before. */
-.contact-booking {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  /* `.contact-cta` is 48px. This is the alternative to it, so it is a touch
-     shorter — and still clear of the 44px touch floor the mobile audit set. */
-  min-height: 44px;
-  /* 0.4rem is the phones' own top margin, and the 1.1rem above it is the air
-     the hairline needs — the two together put the rule drawn by ::before on
-     exactly the line `.contact-phones` used to draw it on. */
-  margin-top: 1.5rem;
-  padding: 0 14px;
-  /* Off the blue family entirely (§9): the ghost used to be a blue-tinted box
-     beside a blue-filled one, which made the pair read as two primaries of
-     different brightness rather than as an action and its alternative. */
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 0.86rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-
-/* The hairline that opens the "or reach us another way" block, drawn INTO this
-   element's own top margin rather than as a border on it — the box already has
-   a full border of its own, and one box cannot carry both. */
-.contact-booking::before {
-  content: '';
-  position: absolute;
-  top: -1.1rem;
-  right: 0;
   left: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.contact-booking__icon {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-  opacity: 0.8;
-}
-
-@media (hover: hover) {
-  .contact-booking:hover {
-    border-color: rgba(220, 230, 245, 0.22);
-    background: rgba(255, 255, 255, 0.09);
-    color: #fff;
-  }
-}
-
-.contact-booking:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: var(--focus-halo);
-}
-
-/* When the booking link is there it owns the block's opening rule, so the
-   phones give theirs up — two hairlines a row apart would read as a table.
-   Without the link this rule does not match and the phones are unchanged,
-   which is what makes the empty state literally the old layout. */
-.contact-booking + .contact-phones {
-  margin-top: 0;
-  padding-top: 0.5rem;
-  border-top: none;
-}
-
-/* The phones, at the dialog's foot since 2026-09-03 — the values the Earth
-   floor line used to carry (DECISIONS §30), set apart from the form by a
-   hairline so the dialog reads as "write to us, or call". */
-/* Three columns — icon · label · number — at EVERY width, one phone per row.
-   It was a wrapping flex row with a `·` between numbers, plus a ≤480px block
-   that turned it into exactly this stack; once each number carries a label to
-   its left, the row form has nowhere to put it and the two layouts collapse
-   into one. The numbers share column 3, so they line up under each other
-   whatever the labels are. */
-.contact-phones {
-  display: grid;
-  grid-template-columns: 14px auto minmax(0, 1fr);
-  column-gap: 0.6rem;
-  align-items: center;
-  margin-top: 0.4rem;
-  padding-top: 1.1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.contact-phone-icon {
-  grid-column: 1;
-  /* Beside the FIRST number only; the rows below sit under the empty column. */
-  grid-row: 1;
-  width: 14px;
-  height: 14px;
-  opacity: 0.7;
-}
-
-.contact-phone-label {
-  grid-column: 2;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-/* The colon is markup, not content: it cannot be forgotten on one entry or
-   doubled on another, and a phone with no label renders an EMPTY cell here —
-   which is what keeps the numbers aligned — so `:not(:empty)` is what stops it
-   showing a lone `:`. */
-.contact-phone-label:not(:empty)::after {
-  content: ':';
-}
-
-.contact-phone {
-  grid-column: 3;
-  display: flex;
-  align-items: center;
-  /* A 44px touch height without visual weight (mobile audit rule). It is also
-     what sets the row height, so the label sits centred against it. */
-  min-height: 44px;
-  color: inherit;
-  text-decoration: none;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-  transition: color 0.2s ease;
-}
-
-.contact-phone:hover {
-  color: rgba(255, 255, 255, 0.92);
-}
-
-.contact-phone:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: var(--focus-halo);
-  border-radius: 4px;
-}
-
-.contact-note {
-  margin: 0;
-  font-size: 0.72rem;
-  /* Small print is still text: the muted floor (F8; 0.4 gave 3.6:1). */
-  color: var(--text-muted);
-}
-
-.contact-note__link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: rgba(255, 255, 255, 0.6);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.contact-note__link:hover {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.contact-note__link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: var(--focus-halo);
-}
-
-/* ---- The delivered state (plan 012) ----------------------------------------
-   The audit panel's arrival, at dialog scale: a rule draws itself from the
-   centre, then the heading, the body and the button rise behind it. Same
-   vocabulary, same easing, shorter — this is a dialog, not a curtain.
-
-   The rule was a blue emitter hairline with a glow until plan 020. It still
-   ignites from the centre, because the DRAWING is what says something has
-   arrived; it is simply neutral now, the same hairline the booking link and
-   the phones already open their blocks with. */
-.contact-success {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-}
-
-.contact-success::before {
-  content: '';
-  position: absolute;
-  top: -0.9rem;
-  left: 0;
-  right: 0;
   height: 1px;
-  background: rgba(255, 255, 255, 0.14);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  transform-origin: center;
-  animation: contact-success-line 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  background: var(--ruled);
+  pointer-events: none;
+}
+.letter-write::after { height: 2px; background: var(--ink-blue); transform: scaleX(0); transform-origin: left; transition: transform 460ms var(--field-ease); }
+.letter-write:focus-within::after { transform: none; }
+.letter-write:has([aria-invalid='true'])::before,
+.letter-write:has([aria-invalid='true'])::after { background: var(--ink-red); }
+
+.letter-input {
+  display: block;
+  width: 100%;
+  height: 52px;
+  padding: 16px 26px 4px 3px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-blue);
+  /* Never under 16px: iOS zooms the page into a field that is. */
+  font: italic 500 1.32rem/1.3 var(--font-text);
+  caret-color: var(--ink-blue);
+  /* Brought into view with the words before it, and with its error. */
+  scroll-margin: 64px 0;
+}
+/* 4.6:1: it is an example, and still text. */
+.letter-input::placeholder { color: #746a5b; font-weight: 400; opacity: 1; }
+/* Transparent, not `none`: forced colours paint it, and there it is the only ring. */
+.letter-sheet .letter-input:focus,
+.letter-sheet .letter-input:focus-visible { outline: 2px solid transparent; box-shadow: none; }
+@media (forced-colors: active) {
+  .letter-input { border-bottom: 1px solid CanvasText; }
+  .letter-tick { stroke: CanvasText; }
+}
+/* What the browser fills in is ink too: its blue box never gets to arrive. */
+.letter-input:-webkit-autofill,
+.letter-input:-webkit-autofill:focus { -webkit-text-fill-color: var(--ink-blue); transition: background-color 1s 99999s; }
+
+/* The message has the width of the sheet, ruled under every line it takes. */
+.contact-field--message { grid-template-columns: minmax(0, 1fr); margin-top: 0.4rem; }
+.letter-message {
+  height: auto;
+  min-height: 180px;
+  max-height: 360px;
+  padding: 0 26px 0 3px;
+  resize: none;
+  field-sizing: content;
+  line-height: 36px;
+  background: linear-gradient(transparent 35px, var(--ruled) 35px) 0 -5px / 100% 36px local;
+}
+.contact-field--message .letter-write::before { content: none; }
+.contact-field--message .letter-write::after { bottom: 4px; }
+
+/* A laptop's screen: one line less, and the whole letter is in it. */
+@media (min-width: 768px) and (max-height: 789px) { .letter-message { min-height: 144px; } }
+
+/* It says yes with a tick at the end of the line. */
+.letter-tick { position: absolute; right: 2px; bottom: 11px; width: 17px; height: 17px; fill: none; stroke: var(--ink-blue); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.letter-tick path { stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset 340ms var(--field-ease); }
+[data-valid] .letter-tick path { stroke-dashoffset: 0; }
+
+.letter-wrong { grid-column: -2; padding: 4px 0 0 3px; font-size: 1rem; line-height: 1.3; color: var(--ink-red); animation: letter-wrong 260ms var(--field-ease); }
+@keyframes letter-wrong { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Only while the message is being written. */
+.contact-counter { position: absolute; top: 100%; right: 0; padding-top: 5px; font-size: 0.88rem; font-variant-numeric: tabular-nums; color: var(--ink-soft); opacity: 0; transition: opacity 240ms ease; }
+.contact-field:focus-within .contact-counter { opacity: 1; }
+
+/* ---- Signed with the name above, and sent ------------------------------------ */
+.letter-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-top: 1.3rem; }
+.letter-bye { min-width: 0; font-size: 1.2rem; }
+.letter-sign { position: relative; display: block; width: fit-content; max-width: 100%; height: 62px; padding: 2px 14px 0 4px; font: italic 600 1.9rem/1.35 var(--font-text); letter-spacing: -0.02em; white-space: nowrap; color: var(--ink-blue); rotate: -3deg; transform-origin: 0 50%; }
+.letter-sign span { display: block; overflow: hidden; text-overflow: ellipsis; animation: letter-sign 900ms cubic-bezier(0.4, 0.1, 0.4, 1); }
+.letter-sign svg { position: absolute; left: 6%; bottom: 0; width: 96%; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; overflow: visible; animation: letter-sign 620ms ease-in-out 760ms backwards; }
+@keyframes letter-sign { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
+
+.letter-send {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  min-width: 164px;
+  height: 52px;
+  padding: 0 28px;
+  border: 1px solid var(--accent-pressed);
+  border-radius: 10px;
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 5px 14px rgba(30, 40, 90, 0.3);
+  color: #fff;
+  font: 600 1rem/1 var(--font-display);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+@media (hover: hover) {
+  .letter-send:hover { background: var(--accent-fill-hover); }
+}
+.letter-send:active { background: var(--accent-pressed); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.letter-send:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
+/* In flight: it says so, refuses a second press, and a line runs along its foot
+   that never quite arrives, since nobody knows when the answer will. */
+.letter-send[aria-disabled='true'] { background: var(--accent-pressed); cursor: default; }
+.letter-send[aria-disabled='true']::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: rgba(255, 255, 255, 0.8); transform-origin: left; animation: letter-progress 6s cubic-bezier(0.1, 0.7, 0.2, 1) forwards; }
+@keyframes letter-progress { from { transform: scaleX(0); } to { transform: scaleX(0.94); } }
+
+.letter-fail { margin-top: 1.4rem; font-size: 1.08rem; line-height: 1.4; color: var(--ink-red); }
+.letter-sheet .contact-note { margin-top: 0.7rem; font-size: 0.95rem; line-height: 1.5; color: var(--ink-soft); }
+/* Tall enough for a thumb without looking it. */
+.letter-link { padding: 11px 0; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
+.letter-link:hover { color: var(--ink); }
+
+/* The other two doors, at the foot, where a letterhead prints them. */
+.contact-letterhead { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0 2rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--ruled); font-size: 1rem; }
+.contact-booking,
+.contact-phone { display: flex; align-items: center; min-height: 44px; border-radius: 3px; color: var(--ink); text-decoration: underline transparent; text-underline-offset: 0.2em; transition: text-decoration-color 180ms ease; }
+.contact-booking { gap: 0.55rem; text-decoration-color: var(--ruled); }
+.contact-booking:hover,
+.contact-phone:hover { text-decoration-color: currentColor; }
+.contact-booking__icon,
+.contact-phone-icon { flex: none; width: 15px; height: 15px; color: var(--ink-soft); }
+.contact-phones { display: grid; grid-template-columns: 15px auto auto; column-gap: 0.55rem; align-items: center; font-variant-numeric: tabular-nums; }
+/* Beside the first number only. */
+.contact-phone-icon { grid-area: 1 / 1; }
+.contact-phone-label { grid-column: 2; color: var(--ink-soft); white-space: nowrap; }
+/* The colon is markup, not content: an unlabelled number renders an empty cell. */
+.contact-phone-label:not(:empty)::after { content: ':'; }
+.contact-phone { grid-column: 3; }
+
+/* ---- The answer, on a card of the same paper ----------------------------------- */
+.modal-panel.letter-sheet[data-sent] { width: min(480px, 100%); padding: 46px 48px 40px; text-align: center; animation-name: letter-answer; }
+.letter-sheet[data-sent] .letter-send { margin-top: 1.6rem; }
+.letter-sheet .contact-success__body { margin-top: 0.7rem; font-size: 1.14rem; line-height: 1.48; }
+@keyframes letter-answer { from { opacity: 0; transform: translateY(26px) scale(0.96); } }
+
+/* Phones, and anyone at 200 %: the sheet is the screen, each line gets its full
+   width, and the letterhead goes to its foot. */
+@media (max-width: 767px) {
+  /* A finger needs no bar, and the bar takes the width a line was going to use. */
+  .modal-scrim.contact-scrim { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); scrollbar-width: none; }
+  .modal-panel.letter-sheet { padding: 24px 22px 10px; }
+  .modal-panel.letter-sheet:not([data-sent]) { display: flex; min-height: calc(100dvh - 16px); }
+  .contact-form { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  /* Low, so that the letter is seen leaving above it. */
+  .modal-panel.letter-sheet[data-sent] { margin-bottom: 7vh; padding: 40px 28px 30px; }
+  .letter-sheet > .modal-close { width: 48px; height: 48px; }
+  .letter-sheet .modal-title { font-size: 1.8rem; }
+  .letter-line { grid-template-columns: minmax(0, 1fr); }
+  .letter-line > label { padding-top: 13px; font-size: 1.06rem; line-height: 1.2; }
+  .letter-input { height: 44px; padding-top: 8px; }
+  .letter-message { height: auto; min-height: 144px; padding-top: 0; }
+  .letter-foot { display: block; margin-top: 1rem; }
+  .letter-sign { height: 54px; font-size: 1.7rem; }
+  .letter-foot > .letter-send { width: 100%; margin-top: 0.7rem; }
+  .letter-sheet .contact-note { margin: 0.6rem 0 0.8rem; text-align: center; }
+  /* Two lines on most phones: closer together, and still a thumb each. */
+  .letter-link { margin: -6px 0; }
+  .contact-letterhead { display: grid; justify-content: center; justify-items: center; margin-top: auto; }
 }
 
-.contact-success > * {
-  animation: contact-success-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: 120ms;
-}
-
-.contact-success > *:nth-child(2) {
-  animation-delay: 200ms;
-}
-
-.contact-success > *:nth-child(3) {
-  animation-delay: 320ms;
-}
-
-@keyframes contact-success-line {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-  to {
-    opacity: 1;
-    transform: scaleX(1);
-  }
-}
-
-@keyframes contact-success-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Shortened rather than deleted: the state still changes, and something has to
-   connect the form leaving with the receipt arriving. The modal's own scrim and
-   panel rules are in modal.css, which carries the same block. */
+/* Fades instead of journeys. */
 @media (prefers-reduced-motion: reduce) {
-  .contact-success::before,
-  .contact-success > * {
-    animation: none;
-  }
-
-  /* The fields and the button change state without travelling: the lines,
-     the stroke and the check are simply there, the sweep is a plain swap, and
-     the sending state is left to its label. */
-  .contact-input,
-  .contact-label__stroke,
-  .contact-check path,
-  .contact-cta::before {
-    transition: none;
-  }
-
-  .contact-field__error {
-    animation: none;
-  }
-
-  .contact-cta:disabled::after,
-  .contact-cta[aria-disabled='true']::after {
-    content: none;
-  }
+  .modal-panel.letter-sheet,
+  .modal-panel.letter-sheet[data-sent] { animation: letter-fade 200ms ease; }
+  .letter-sheet :is(*, *::before, *::after):not(.letter-send) { animation: none; transition: none; }
+  .letter-send[aria-disabled='true']::after { content: none; }
 }
 
-.contact-success__body {
-  margin: 0;
-  font-size: 0.92rem;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-/* The honeypot's rules live in auditSection.css, which both documents load
-   alongside this file (the audit section is mounted on every surface). Repeated
-   here would be two copies of one decision. */
+/* ---- The honeypot, and words for a screen reader only --------------------------
+   auditSection.css has the same two rules, for the documents where the audit
+   still mounts: neither form may depend on the other being there. The honeypot
+   is a real input that no person encounters, off screen rather than hidden: the
+   cruder scripts skip what is not displayed, and skipping it is exactly what
+   would make it useless. The words are clipped, or the reader skips them too. */
+.form-honeypot { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+.form-sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

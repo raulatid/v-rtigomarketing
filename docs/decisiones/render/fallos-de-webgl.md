@@ -17,7 +17,7 @@
    Un fatal después de `site`, en un navegador que ya mostraba la escena, no lo monta: la cabecera ya está y el título mentiría. Mientras el menú del móvil está abierto, el panel se aparta como el resto (`siteMenu.css`). «Ir a Murcia» sigue en el orden de Tab sin hacer nada: es D3 de la auditoría, pendiente.
 
    Los casos no están: su contenido vive en el chunk de la escena y no entra en el de la portada ([JS inicial de la portada](../build/js-inicial-de-la-portada.md)).
-5. **No se restaura el contexto.** Toda subida de texturas y compilación ocurre una vez, en efectos ligados a la carga; un contexto restaurado volvería vacío con una escena que se cree caliente. `webglcontextrestored` solo deja un aviso en la consola.
+5. **No se restaura el contexto** en la escena del universo; la [portada en Murcia](../murcia/portada-en-murcia.md) sí hace un segundo intento. Toda subida de texturas y compilación ocurre una vez, en efectos ligados a la carga; un contexto restaurado volvería vacío con una escena que se cree caliente. `webglcontextrestored` solo deja un aviso en la consola.
 
 ## Por qué
 

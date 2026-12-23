@@ -1,0 +1,124 @@
+import { useEffect } from 'react'
+import type { City } from '../city/createCity'
+import type { VenueId } from '../city/venues/venue'
+
+const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [0.16, 0], ArrowRight: [-0.16, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }
+/** Under this many pixels a press is a tap. */
+const TAP = 6
+
+/**
+ * Murcia from above, in the hand: a drag turns it, the wheel or two fingers
+ * bring it closer, the right button or two fingers move over it, and a tap
+ * goes to where it lands. Pressed on one of the buildings that open, it opens:
+ * from then on the same hand is the building's, until it is left.
+ */
+export function useAirControls(city: City | null, surface: HTMLElement | null, active: boolean, onEnter: (id: VenueId) => void): void {
+  useEffect(() => {
+    if (!city || !surface || !active) return
+    const { air, visits } = city
+    const fingers = new Map<number, { x: number; y: number }>()
+    let moved = 0, sliding = false, turned = 0
+    /** Where on the picture, -1 to 1 both ways. */
+    const at = (event: PointerEvent): [number, number] => {
+      const { left, top, width, height } = surface.getBoundingClientRect()
+      return [((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2]
+    }
+    const point = (event: PointerEvent): void => {
+      const hit = visits.id ? visits.over(...at(event)) : air.over(...at(event)) !== null
+      surface.style.cursor = hit ? 'pointer' : ''
+    }
+    const spread = (): { x: number; y: number; wide: number } => {
+      const [a, b] = [...fingers.values()] as [{ x: number; y: number }, { x: number; y: number }]
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, wide: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+    }
+    const onDown = (event: PointerEvent): void => {
+      surface.setPointerCapture(event.pointerId)
+      if (fingers.size === 0) moved = 0
+      sliding = event.button === 2 || event.shiftKey
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    }
+    const onMove = (event: PointerEvent): void => {
+      const finger = fingers.get(event.pointerId)
+      if (!finger) { if (event.pointerType === 'mouse') point(event); return }
+      const dx = event.clientX - finger.x, dy = event.clientY - finger.y, across = Math.max(360, Math.min(innerWidth, 1100))
+      moved += Math.abs(dx) + Math.abs(dy)
+      if (visits.id) {
+        Object.assign(finger, { x: event.clientX, y: event.clientY })
+        if (moved > TAP && fingers.size === 1) visits.turn(dx / innerHeight, dy / innerHeight)
+        return
+      }
+      if (fingers.size === 2) {
+        const before = spread()
+        Object.assign(finger, { x: event.clientX, y: event.clientY })
+        const after = spread()
+        air.zoom(before.wide / after.wide)
+        air.pan((after.x - before.x) / innerHeight, (after.y - before.y) / innerHeight)
+        return
+      }
+      Object.assign(finger, { x: event.clientX, y: event.clientY })
+      if (moved <= TAP) return
+      if (sliding) air.pan(dx / innerHeight, dy / innerHeight)
+      else air.turn((dx / across) * Math.PI, (dy / innerHeight) * 1.7)
+    }
+    const onUp = (event: PointerEvent): void => {
+      const alone = fingers.size === 1
+      if (!fingers.delete(event.pointerId)) return
+      visits.release()
+      if (!alone || moved > TAP || event.type !== 'pointerup' || event.button !== 0) return
+      const [right, up] = at(event)
+      if (visits.id) { visits.press(right, up); return }
+      const building = air.over(right, up)
+      if (building) onEnter(building)
+      else air.visit(right, up)
+    }
+    const onWheel = (event: WheelEvent): void => {
+      event.preventDefault()
+      const step = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      if (visits.id) {
+        // One thing per push of the wheel, however long its tail.
+        if (Math.abs(step) < 4 || event.timeStamp - turned < 420) return
+        turned = event.timeStamp
+        visits.go(Math.sign(step))
+        return
+      }
+      air.zoom(Math.exp(Math.max(-240, Math.min(240, step)) * (event.ctrlKey ? 0.008 : 0.0014)))
+    }
+    const onMenu = (event: Event): void => event.preventDefault()
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement
+      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, select, [role="menu"]')) return
+      if (visits.id) {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') visits.go(1)
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') visits.go(-1)
+        else if (event.key === 'Escape') visits.leave()
+        else return
+        event.preventDefault()
+        return
+      }
+      const turn = KEYS[event.key]
+      if (turn) air.turn(...turn)
+      else if (event.key === '+') air.zoom(0.8)
+      else if (event.key === '-') air.zoom(1.25)
+      else return
+      event.preventDefault()
+    }
+    surface.addEventListener('pointerdown', onDown)
+    surface.addEventListener('pointermove', onMove)
+    surface.addEventListener('pointerup', onUp)
+    surface.addEventListener('pointercancel', onUp)
+    surface.addEventListener('wheel', onWheel, { passive: false })
+    surface.addEventListener('contextmenu', onMenu)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      surface.style.cursor = ''
+      air.away()
+      surface.removeEventListener('pointerdown', onDown)
+      surface.removeEventListener('pointermove', onMove)
+      surface.removeEventListener('pointerup', onUp)
+      surface.removeEventListener('pointercancel', onUp)
+      surface.removeEventListener('wheel', onWheel)
+      surface.removeEventListener('contextmenu', onMenu)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [city, surface, active, onEnter])
+}

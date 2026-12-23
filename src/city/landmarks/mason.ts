@@ -1,0 +1,401 @@
+/**
+ * Stone by stone: the solids the landmarks are made of. Everything is said in
+ * the façade's own terms, `u` along it from its left end as seen from the
+ * street, `y` up and `d` out towards whoever looks. The floodlights are fixed,
+ * so their light is worked out here once and kept with each vertex.
+ */
+import { triangles } from './triangles'
+
+export type Point = readonly [number, number]
+type Local = readonly [number, number, number]
+
+const KINDS = { stone: 0, plaster: 1, brick: 2, glass: 3, iron: 4, rail: 5, baluster: 6, curtain: 7, tile: 8, glow: 9, wood: 10, leaf: 11 } as const
+export type Kind = keyof typeof KINDS
+export interface Paint { rgb: readonly [number, number, number]; kind: number }
+
+const linear = (c: number): number => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+export const paint = (hex: number, kind: Kind = 'stone'): Paint => ({
+  rgb: [linear((hex >> 16) & 255), linear((hex >> 8) & 255), linear(hex & 255)], kind: KINDS[kind],
+})
+export const GLASS = paint(0x10161c, 'glass'), IRON = paint(0x15171a, 'iron'), RAIL = paint(0x15171a, 'rail')
+
+/** Lamps on the ground, or on a ledge, some metres in front of the wall and looking up at it. */
+export interface Flood { colour: readonly [number, number, number]; from: readonly number[]; reach: number }
+const DARK: Flood = { colour: [0, 0, 0], from: [0], reach: 1 }
+
+export interface Opening {
+  /** Centre along the wall. */
+  u: number
+  y0: number
+  y1: number
+  w: number
+  /** Height of the curved head, inside y1. Half of `w` is a round arch. */
+  arch?: number
+  depth?: number
+  back?: Paint
+  /** Colour of the joinery; none for a bare hole. */
+  joinery?: Paint | null
+}
+
+/** What a wall has gone through at one spot: its share of the floodlights, how much dirt and shade lie on it, and how far its paint has faded (or, under nought, not). */
+export interface Wear { light: number; shade: number; faded: number }
+
+/** How many of a landmark's indices to draw from afar, from the middle distance and from its foot. */
+export type DrawnUpTo = [number, number, number]
+
+/** A landmark carved and ready to be drawn: plain arrays, to be carried from one thread to another. */
+export interface Stone { position: Float32Array; face: Int8Array; paint: Uint8Array; wash: Uint8Array; index: Uint32Array; upTo: DrawnUpTo }
+
+export class Mason {
+  private position: number[] = []
+  private face: number[] = []
+  private paints: number[] = []
+  private wash: number[] = []
+  /** The window whose glass is being laid. */
+  private window: Opening | null = null
+  /** Triangles by the distance they are worth drawing from: any, 420 metres, 150 metres. */
+  private readonly index: [number[], number[], number[]] = [[], [], []]
+  private ox = 0; private oz = 0; private ux = 1; private uz = 0
+  private seed = 1
+  flood: Flood = DARK
+  /** Set, flat walls are laid in pieces no wider than this and every corner answers for its own spot. */
+  weather: { cell: number; at(u: number, y: number, d: number): Wear } | null = null
+
+  /** Stands before the wall from `a` to `b`, `a` on the left. Answers its length. */
+  at(a: Point, b: Point): number {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+    this.ox = a[0]
+    this.oz = a[1]
+    this.ux = (b[0] - a[0]) / length
+    this.uz = (b[1] - a[1]) / length
+    return length
+  }
+
+  random(): number {
+    this.seed = (this.seed * 16807) % 2147483647
+    return this.seed / 2147483647
+  }
+
+  private vertex([u, y, d]: Local, [nu, ny, nd]: Local, p: Paint, tone: number, shade: number): number {
+    const { ux, uz, flood } = this
+    const x = this.ox + ux * u - uz * d, z = this.oz + uz * u + ux * d
+    const i = this.position.length / 3, worn = this.weather && p.kind !== KINDS.glass ? this.weather.at(u, y, d) : null
+    if (worn) shade = Math.min(1, shade * worn.shade)
+    else if (shade > 1) shade = 1
+    this.position.push(x, y, z)
+    this.face.push(Math.round((ux * nu - uz * nd) * 127), Math.round(ny * 127), Math.round((uz * nu + ux * nd) * 127), p.kind)
+    this.paints.push(...p.rgb.map((c) => Math.round(Math.sqrt(Math.min(1, worn ? c + (worn.faded > 0 ? (0.8 - c) : c) * worn.faded : c)) * 255)), Math.round(tone * 255))
+    if (p.kind === KINDS.glass) {
+      // Glass shines with what is behind it, so instead of floodlights it carries how far it is from the middle and the sill of its window.
+      const w = this.window, byte = (v: number): number => Math.round(Math.max(0, Math.min(1, v)) * 255)
+      this.wash.push(w ? byte((u - w.u) / 4 + 0.5) : 0, w ? byte((y - w.y0) / 5) : 0, w ? 255 : 0, Math.round(shade * 255))
+      return i
+    }
+    let level = flood.from[0]!
+    for (const from of flood.from) if (from <= y + 0.05) level = from
+    // The lamp stands five metres off: undersides catch it, tops do not.
+    const h = Math.max(0, y - level) + 0.6, far = Math.hypot(5, h)
+    const facing = Math.max(0, (nd * 5 - ny * h) / far) * 0.85 + 0.15 * Math.max(0, 1 - ny)
+    const strength = (facing * shade * (worn?.light ?? 1)) / (1 + (h / flood.reach) ** 2)
+    this.wash.push(...flood.colour.map((c) => Math.round(Math.sqrt(Math.min(1, (c * strength) / 2)) * 255)), Math.round(shade * 255))
+    return i
+  }
+
+  /** Four corners, anticlockwise as seen from outside. */
+  quad(a: Local, b: Local, c: Local, d: Local, p: Paint, tone = 0.5, shade: number | readonly [number, number, number, number] = 1, normals?: readonly [Local, Local, Local, Local]): void {
+    let n: Local = [0, 0, 1]
+    if (!normals) {
+      const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const
+      let m: [number, number, number] = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]
+      const l = Math.hypot(...m) || 1
+      m = [m[0] / l, m[1] / l, m[2] / l]
+      n = m
+    }
+    const { weather } = this
+    if (weather && !normals && n[2] > 0.99 && a[1] === b[1] && c[1] === d[1] && a[0] === d[0] && b[0] === c[0]) {
+      const nu = Math.ceil((b[0] - a[0]) / weather.cell), nv = Math.ceil((d[1] - a[1]) / weather.cell)
+      if (nu > 1 || nv > 1) { this.sheet(a, c, nu, nv, p, tone, typeof shade === 'number' ? [shade, shade, shade, shade] : shade); return }
+    }
+    const [i, j, k, l] = [a, b, c, d].map((q, o) => this.vertex(q, normals ? normals[o]! : n, p, tone, typeof shade === 'number' ? shade : shade[o]!)) as [number, number, number, number]
+    const across = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), up = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2])
+    const size = Math.max(across, up), thin = Math.min(across, up)
+    this.index[size < 0.22 || thin < 0.045 ? 2 : size < 0.45 || thin < 0.1 ? 1 : 0].push(i, j, k, i, k, l)
+  }
+
+  /** A flat piece of wall in `nu` by `nv` pieces that share their corners. */
+  private sheet(a: Local, c: Local, nu: number, nv: number, p: Paint, tone: number, [s0, s1, s2, s3]: readonly [number, number, number, number]): void {
+    const at = Array.from({ length: (nu + 1) * (nv + 1) }, (_, k) => {
+      const s = (k % (nu + 1)) / nu, t = Math.floor(k / (nu + 1)) / nv
+      return this.vertex([a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2]], [0, 0, 1], p, tone, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
+    })
+    const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[thin < 0.045 ? 2 : thin < 0.1 ? 1 : 0]
+    for (let j = 0; j < nv; j += 1) for (let i = 0; i < nu; i += 1) { const k = j * (nu + 1) + i; into.push(at[k]!, at[k + 1]!, at[k + nu + 2]!, at[k]!, at[k + nu + 2]!, at[k + nu + 1]!) }
+  }
+
+  panel(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, tone = 0.5, shade = 1): void {
+    if (u1 - u0 > 0.001 && y1 - y0 > 0.001) this.quad([u0, y0, d], [u1, y0, d], [u1, y1, d], [u0, y1, d], p, tone, shade)
+  }
+
+  /** A block standing out from the wall; its back is never seen. */
+  box(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade = 1): void {
+    this.panel(u0, u1, y0, y1, d1, p, 0.5, shade)
+    this.quad([u0, y0, d0], [u0, y0, d1], [u0, y1, d1], [u0, y1, d0], p, 0.5, shade)
+    this.quad([u1, y0, d1], [u1, y0, d0], [u1, y1, d0], [u1, y1, d1], p, 0.5, shade)
+    this.quad([u0, y1, d1], [u1, y1, d1], [u1, y1, d0], [u0, y1, d0], p, 0.5, shade)
+    this.quad([u0, y0, d0], [u1, y0, d0], [u1, y0, d1], [u0, y0, d1], p, 0.5, shade * 0.8)
+  }
+
+  /** A moulding: a profile of (out, up) steps, bottom to top, run along the wall and closed at both ends. */
+  mould(u0: number, u1: number, y: number, profile: readonly Point[], p: Paint, base = 0): void {
+    for (let i = 0; i + 1 < profile.length; i += 1) {
+      const [d0, h0] = profile[i]!, [d1, h1] = profile[i + 1]!
+      this.quad([u0, y + h0, base + d0], [u1, y + h0, base + d0], [u1, y + h1, base + d1], [u0, y + h1, base + d1], p)
+      this.quad([u0, y + h0, base], [u0, y + h0, base + d0], [u0, y + h1, base + d1], [u0, y + h1, base], p)
+      this.quad([u1, y + h0, base + d0], [u1, y + h0, base], [u1, y + h1, base], [u1, y + h1, base + d1], p)
+    }
+  }
+  /** The usual crown: bed, dentils' shadow, corona and top. */
+  cornice(u0: number, u1: number, y: number, h: number, out: number, p: Paint, base = 0, dentils = false): void {
+    this.mould(u0, u1, y, [[0, 0], [out * 0.22, h * 0.12], [out * 0.3, h * 0.4], [out * 0.85, h * 0.48], [out * 0.85, h * 0.74], [out, h * 0.9], [out, h], [0, h * 1.06]], p, base)
+    if (dentils) for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) this.box(u, u + 0.2, y + h * 0.2, y + h * 0.46, base, base + out * 0.6, p)
+  }
+
+  private head(o: Opening, steps: number): Point[] {
+    const { arch = 0, w, u, y1 } = o
+    if (!arch) return [[u - w / 2, y1], [u + w / 2, y1]]
+    const out: Point[] = []
+    for (let i = 0; i <= steps; i += 1) { const a = Math.PI * (1 - i / steps); out.push([u + (Math.cos(a) * w) / 2, y1 - arch + Math.sin(a) * arch]) }
+    return out
+  }
+
+  /**
+   * A wall with its openings, all of them between y0 and y1. Lit from below, so
+   * the ledge it starts on keeps its first metre in shadow.
+   */
+  wall(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, openings: readonly Opening[] = [], tone = 0.5): void {
+    const shadow = 1.3, lit = (y: number): number => y0 < 0.5 ? 1 : 0.32 + 0.68 * Math.min(1, (y - y0) / shadow)
+    const plain = (a: number, b: number, low: number, high: number): void => {
+      if (b - a < 0.001 || high - low < 0.001) return
+      const cut = y0 + shadow, levels = low < cut && high > cut && y0 >= 0.5 ? [low, cut, high] : [low, high]
+      for (let i = 0; i + 1 < levels.length; i += 1) {
+        const l = levels[i]!, h = levels[i + 1]!
+        this.quad([a, l, d], [b, l, d], [b, h, d], [a, h, d], p, tone, [lit(l), lit(l), lit(h), lit(h)])
+      }
+    }
+    let from = u0
+    for (const o of [...openings].sort((a, b) => a.u - b.u)) {
+      const l = o.u - o.w / 2, r = o.u + o.w / 2, depth = o.depth ?? 0.34, head = this.head(o, 10), spring = o.y1 - (o.arch ?? 0)
+      plain(from, l, y0, y1)
+      plain(l, r, y0, o.y0)
+      for (let i = 0; i + 1 < head.length; i += 1) {
+        const [ua, ya] = head[i]!, [ub, yb] = head[i + 1]!
+        this.quad([ua, ya, d], [ub, yb, d], [ub, y1, d], [ua, y1, d], p, tone)
+        this.quad([ua, ya, d - depth], [ub, yb, d - depth], [ub, yb, d], [ua, ya, d], p, tone, 0.8)
+      }
+      this.quad([l, o.y0, d], [l, o.y0, d - depth], [l, spring, d - depth], [l, spring, d], p, tone, 0.6)
+      this.quad([r, o.y0, d - depth], [r, o.y0, d], [r, spring, d], [r, spring, d - depth], p, tone, 0.6)
+      this.quad([l, o.y0, d], [r, o.y0, d], [r, o.y0, d - depth], [l, o.y0, d - depth], p, tone, 0.8)
+      this.pane(o, d - depth, head)
+      from = r
+    }
+    plain(from, u1, y0, y1)
+  }
+
+  private pane(o: Opening, d: number, head: readonly Point[]): void {
+    const back = o.back ?? GLASS, tone = this.random(), spring = o.y1 - (o.arch ?? 0), l = o.u - o.w / 2, r = o.u + o.w / 2
+    this.window = o
+    this.panel(l, r, o.y0, spring, d, back, tone)
+    if (o.arch) for (let i = 0; i + 1 < head.length; i += 1) {
+      const [ua, ya] = head[i]!, [ub, yb] = head[i + 1]!
+      this.quad([ua, spring, d], [ub, spring, d], [ub, yb, d], [ua, ya, d], back, tone)
+    }
+    this.window = null
+    if (!o.joinery) return
+    const t = 0.07, j = o.joinery
+    this.box(l, l + t, o.y0, spring, d, d + 0.08, j)
+    this.box(r - t, r, o.y0, spring, d, d + 0.08, j)
+    this.box(o.u - t * 0.7, o.u + t * 0.7, o.y0, o.y1 - (o.arch ? 0.06 : 0), d, d + 0.09, j)
+    this.box(l, r, spring - t, spring, d, d + 0.08, j)
+    if (spring - o.y0 > 2) this.box(l, r, spring - (spring - o.y0) * 0.27, spring - (spring - o.y0) * 0.27 + t, d, d + 0.08, j)
+  }
+
+  /** A band round an opening: jambs, head and sill. */
+  surround(o: Opening, width: number, d: number, out: number, p: Paint, sill = true): void {
+    const l = o.u - o.w / 2, r = o.u + o.w / 2, spring = o.y1 - (o.arch ?? 0)
+    this.box(l - width, l, o.y0, spring, d, d + out, p)
+    this.box(r, r + width, o.y0, spring, d, d + out, p)
+    if (o.arch) this.arch(o.u, spring, o.w / 2, o.arch, width, d, d + out, p)
+    else this.box(l - width, r + width, o.y1, o.y1 + width, d, d + out, p)
+    if (sill) this.box(l - width * 1.2, r + width * 1.2, o.y0 - width * 0.8, o.y0, d, d + out * 1.7, p)
+  }
+  /** Half a ring over a span; `rise` flattens it. */
+  arch(u: number, y: number, half: number, rise: number, width: number, d0: number, d1: number, p: Paint, steps = 12): void {
+    const inner = (a: number): Point => [u + Math.cos(a) * half, y + Math.sin(a) * rise]
+    const outer = (a: number): Point => [u + Math.cos(a) * (half + width), y + Math.sin(a) * (rise + width)]
+    for (let i = 0; i < steps; i += 1) {
+      const a = Math.PI * (1 - i / steps), b = Math.PI * (1 - (i + 1) / steps), [ia, ib, oa, ob] = [inner(a), inner(b), outer(a), outer(b)]
+      this.quad([...ia, d1], [...ib, d1], [...ob, d1], [...oa, d1], p)
+      this.quad([...oa, d1], [...ob, d1], [...ob, d0], [...oa, d0], p)
+      this.quad([...ia, d0], [...ib, d0], [...ib, d1], [...ia, d1], p)
+    }
+  }
+  disc(u: number, y: number, r: number, d: number, p: Paint, tone = 0.5, steps = 20): void {
+    for (let i = 0; i < steps; i += 2) {
+      const at = (k: number): Local => { const a = (k / steps) * Math.PI * 2; return [u + Math.cos(a) * r, y + Math.sin(a) * r, d] }
+      this.quad([u, y, d], at(i), at(i + 1), at(i + 2), p, tone)
+    }
+  }
+  ring(u: number, y: number, r: number, width: number, d0: number, d1: number, p: Paint): void {
+    this.arch(u, y, r, r, width, d0, d1, p)
+    this.arch(u, y, -r, -r, -width, d0, d1, p)
+  }
+
+  /** A turned solid on its own foot: (radius, height) pairs from the bottom. */
+  turned(u: number, d: number, y: number, profile: readonly Point[], p: Paint, sides = 12, flutes = 0, squash = 1): void {
+    const put = (k: number, [r, h]: Point, f: number): Local => {
+      const a = (k / sides) * Math.PI * 2, s = r * (1 - (k % 2 ? f : 0))
+      return [u + Math.cos(a) * s, y + h, d + Math.sin(a) * s * squash]
+    }
+    for (let i = 0; i + 1 < profile.length; i += 1) {
+      const low = profile[i]!, high = profile[i + 1]!
+      const slope = Math.atan2(low[0] - high[0], high[1] - low[1]), ny = Math.sin(slope), nr = Math.cos(slope)
+      for (let k = 0; k < sides; k += 1) {
+        const normal = (at: number): Local => { const a = (at / sides) * Math.PI * 2; return [Math.cos(a) * nr, ny, Math.sin(a) * nr] }
+        // Anticlockwise from outside: the angle grows to the left.
+        this.quad(put(k + 1, low, flutes), put(k, low, flutes), put(k, high, flutes), put(k + 1, high, flutes), p, 0.5, 1,
+          flutes ? undefined : [normal(k + 1), normal(k), normal(k), normal(k + 1)])
+      }
+    }
+  }
+  /** Base, shaft and a Corinthian block of a capital. */
+  column(u: number, d: number, y0: number, y1: number, r: number, p: Paint, sides = 16, flutes = 0.07): void {
+    const h = y1 - y0, cap = r * 2.3, foot = r * 0.9
+    this.box(u - r * 1.4, u + r * 1.4, y0, y0 + foot * 0.4, d - r * 1.4, d + r * 1.4, p)
+    this.turned(u, d, y0 + foot * 0.4, [[r * 1.35, 0], [r * 1.35, foot * 0.25], [r * 1.12, foot * 0.4], [r * 1.18, foot * 0.55], [r, foot * 0.65]], p, 12)
+    const shaft = h - cap - foot
+    // In more drums where every spot is worn in its own way.
+    this.turned(u, d, y0 + foot, this.weather ? [[r, 0], [r, shaft * 0.1], [r * 0.99, shaft * 0.25], [r * 0.975, shaft * 0.45], [r * 0.93, shaft * 0.7], [r * 0.86, shaft]] : [[r, 0], [r * 0.98, h * 0.4], [r * 0.86, shaft]], p, sides, flutes)
+    this.turned(u, d, y1 - cap, [[r * 0.88, 0], [r * 1.0, 0.02], [r * 0.95, cap * 0.3], [r * 1.16, cap * 0.38], [r * 1.0, cap * 0.62], [r * 1.42, cap * 0.86]], p, 8, 0.16)
+    this.box(u - r * 1.4, u + r * 1.4, y1 - cap * 0.14, y1, d - r * 1.4, d + r * 1.4, p)
+  }
+  pilaster(u: number, w: number, y0: number, y1: number, d: number, out: number, p: Paint, capital = 0.6): void {
+    this.box(u - w * 0.58, u + w * 0.58, y0, y0 + w * 0.5, d, d + out * 1.4, p)
+    this.box(u - w / 2, u + w / 2, y0 + w * 0.5, y1 - capital, d, d + out, p)
+    this.mould(u - w * 0.6, u + w * 0.6, y1 - capital, [[out, 0], [out * 1.25, capital * 0.2], [out * 1.1, capital * 0.5], [out * 1.7, capital * 0.85], [out * 1.7, capital], [0, capital]], p, d)
+  }
+
+  /** Triangular, with its raking cornices. */
+  pediment(u0: number, u1: number, y: number, h: number, d: number, out: number, p: Paint, field: Paint): void {
+    const m = (u0 + u1) / 2, t = Math.min(0.55, h * 0.24)
+    this.quad([u0, y, d], [u1, y, d], [m, y + h, d], [m, y + h, d], field)
+    for (const [ua, ub] of [[u0, m], [m, u1]] as const) {
+      const ya = ua === u0 ? y : y + h, yb = ub === u1 ? y : y + h
+      this.quad([ua, ya, d + out], [ub, yb, d + out], [ub, yb + t, d + out], [ua, ya + t, d + out], p)
+      this.quad([ua, ya, d], [ub, yb, d], [ub, yb, d + out], [ua, ya, d + out], p)
+      this.quad([ua, ya + t, d + out], [ub, yb + t, d + out], [ub, yb + t, d - 0.6], [ua, ya + t, d - 0.6], p)
+    }
+  }
+  railing(u0: number, u1: number, y: number, h: number, d0: number, d1: number, p: Paint = RAIL): void {
+    this.panel(u0, u1, y, y + h, d1, p)
+    this.quad([u0, y, d0], [u0, y, d1], [u0, y + h, d1], [u0, y + h, d0], p)
+    this.quad([u1, y, d1], [u1, y, d0], [u1, y + h, d0], [u1, y + h, d1], p)
+  }
+  /** Slab, brackets and iron. */
+  balcony(u: number, w: number, y: number, out: number, d: number, slab: Paint, h = 0.98): void {
+    this.mould(u - w / 2, u + w / 2, y - 0.24, [[out * 0.7, 0], [out * 0.92, 0.1], [out, 0.14], [out, 0.24], [0, 0.24]], slab, d)
+    this.railing(u - w / 2 + 0.05, u + w / 2 - 0.05, y, h, d, d + out - 0.06)
+  }
+  /** Pedestals with turned balusters between them. */
+  balustrade(u0: number, u1: number, y: number, h: number, d: number, p: Paint, every = 4, finial = 0): void {
+    const n = Math.max(1, Math.round((u1 - u0) / every)), step = (u1 - u0) / n
+    const turned: Paint = { rgb: p.rgb, kind: KINDS.baluster }
+    for (let i = 0; i <= n; i += 1) {
+      const u = u0 + i * step
+      this.box(u - 0.3, u + 0.3, y, y + h * 1.08, d - 0.5, d, p)
+      if (finial) this.turned(u, d - 0.25, y + h * 1.08, [[0.24, 0], [0.1, finial * 0.12], [0.24, finial * 0.35], [0.2, finial * 0.6], [0.06, finial * 0.75], [0.1, finial * 0.88], [0, finial]], p, 7)
+      if (i === n) break
+      this.box(u + 0.3, u + step - 0.3, y, y + h * 0.16, d - 0.42, d - 0.06, p)
+      this.box(u + 0.3, u + step - 0.3, y + h * 0.84, y + h, d - 0.42, d - 0.06, p)
+      this.panel(u + 0.3, u + step - 0.3, y + h * 0.16, y + h * 0.84, d - 0.24, turned)
+    }
+  }
+  /** A robed figure: from the square nobody sees more than its folds and its gesture. */
+  statue(u: number, y: number, d: number, h: number, p: Paint): void {
+    const lean = (this.random() - 0.5) * 0.16 * h
+    this.turned(u, d, y, [[h * 0.19, 0], [h * 0.17, h * 0.12], [h * 0.15, h * 0.42], [h * 0.17, h * 0.62], [h * 0.15, h * 0.78], [h * 0.06, h * 0.84]], p, 9, 0.18, 0.75)
+    this.turned(u + lean * 0.3, d + h * 0.02, y + h * 0.83, [[0, 0], [h * 0.06, h * 0.03], [h * 0.075, h * 0.09], [h * 0.05, h * 0.15], [0, h * 0.17]], p, 7)
+    const side = lean > 0 ? 1 : -1
+    this.box(u + side * h * 0.1, u + side * h * 0.1 + h * 0.09, y + h * 0.5, y + h * 0.66, d, d + h * 0.2, p)
+  }
+  /** Carving, as a crowd of small lobes round a boss. */
+  relief(u: number, y: number, w: number, h: number, d: number, p: Paint, lobes = 14): void {
+    const lobe = (cu: number, cy: number, r: number, k: number): void => {
+      this.turned(cu, d, cy - r * k, [[0, 0], [r * 0.7, r * k * 0.35], [r, r * k], [r * 0.7, r * k * 1.65], [0, r * k * 2]], p, 6, 0, 0.7)
+    }
+    lobe(u, y, Math.min(w, h) * 0.24, 1.15)
+    for (let i = 0; i < lobes; i += 1) {
+      const a = (i / lobes) * Math.PI * 2, s = 0.72 + 0.28 * this.random()
+      lobe(u + Math.cos(a) * w * 0.42 * s, y + Math.sin(a) * h * 0.42 * s, Math.min(w, h) * (0.07 + 0.07 * this.random()), 0.8 + this.random() * 0.6)
+    }
+  }
+
+  /** A fan of leaves that stands on a ledge, `h` high, the way they crown a window. */
+  palmette(u: number, y: number, h: number, d: number, p: Paint, leaves = 7): void {
+    for (let i = 0; i < leaves; i += 1) {
+      const a = Math.PI * (0.04 + (0.92 * i) / (leaves - 1)), c = Math.cos(a), s = Math.sin(a), long = h * (0.62 + 0.38 * s * s), w = (h * 1.5) / leaves
+      const at = (r: number, side: number, out: number): Local => [u + c * r - s * side, y + s * r + c * side, d + out]
+      // Each leaf is a ridge: one half looks to its left, the other to its right.
+      for (const e of [-1, 1]) {
+        const n: Local = [-s * e * 0.62, c * e * 0.62 + 0.1, 0.77], spine0 = at(0.02, 0, 0.09), spine1 = at(long, 0, 0.12), edge0 = at(0.02, e * w * 0.12, 0.03), edge1 = at(long * 0.82, e * w * 0.42, 0.03)
+        if (e > 0) this.quad(spine0, spine1, edge1, edge0, p, 0.5, 1, [n, n, n, n])
+        else this.quad(spine0, edge0, edge1, spine1, p, 0.5, 1, [n, n, n, n])
+      }
+    }
+  }
+  /** A coat of arms: the shield on its cartouche, a crown over it and leaves that fall at both sides. */
+  arms(u: number, y: number, w: number, h: number, d: number, p: Paint): void {
+    const outline = [[-0.5, 1], [0.5, 1], [0.52, 0.5], [0.4, 0.2], [0, 0], [-0.4, 0.2], [-0.52, 0.5]] as const
+    const plate = (k: number, d0: number, d1: number, shade: number): void => {
+      const at = ([a, b]: Point): Point => [u + a * w * k, y + h * 0.35 + (b - 0.5) * h * 0.7 * k]
+      outline.forEach((q, i) => {
+        const a = at(q), b = at(outline[(i + 1) % outline.length]!)
+        this.quad([...a, d1], [...b, d1], [...b, d0], [...a, d0], p, 0.5, shade)
+        this.quad([u, y + h * 0.35, d1], [...b, d1], [...a, d1], [...a, d1], p, 0.5, shade)
+      })
+    }
+    plate(1, d, d + 0.14, 0.85)
+    plate(0.78, d + 0.1, d + 0.2, 1)
+    this.box(u - 0.02, u + 0.02, y + h * 0.12, y + h * 0.6, d + 0.2, d + 0.225, p)
+    this.box(u - w * 0.36, u + w * 0.36, y + h * 0.36, y + h * 0.39, d + 0.2, d + 0.225, p)
+    this.box(u - w * 0.4, u + w * 0.4, y + h * 0.71, y + h * 0.79, d, d + 0.24, p)
+    for (let i = -2; i <= 2; i += 1) { this.box(u + i * w * 0.17 - w * 0.055, u + i * w * 0.17 + w * 0.055, y + h * 0.79, y + h * (0.93 - 0.02 * Math.abs(i)), d + 0.05, d + 0.2, p); this.turned(u + i * w * 0.17, d + 0.13, y + h * (0.92 - 0.02 * Math.abs(i)), [[0, 0], [w * 0.05, w * 0.05], [0, w * 0.1]], p, 5) }
+    for (const s of [-1, 1]) for (const [q, t] of [[0.62, 0.1], [0.7, 0.34], [0.64, 0.58]] as const) this.palmette(u + s * w * q, y + h * t, h * 0.2, d, p, 5)
+  }
+
+  /** A flat roof, or any level polygon, in city coordinates. */
+  slab(ring: readonly Point[], y: number, p: Paint): void {
+    const saved = [this.ox, this.oz, this.ux, this.uz] as const
+    ;[this.ox, this.oz, this.ux, this.uz] = [0, 0, 1, 0]
+    const base = this.position.length / 3
+    for (const [x, z] of ring) this.vertex([x, y, z], [0, 1, 0], p, 0.5, 0.6)
+    for (const [a, b, c] of triangles(ring)) this.index[0].push(base + a, base + b, base + c)
+    ;[this.ox, this.oz, this.ux, this.uz] = saved
+  }
+
+  carve(): Stone {
+    const [bulk, trim, fine] = this.index
+    return {
+      position: Float32Array.from(this.position), face: Int8Array.from(this.face), paint: Uint8Array.from(this.paints), wash: Uint8Array.from(this.wash),
+      index: Uint32Array.from([...bulk, ...trim, ...fine]),
+      upTo: [bulk.length, bulk.length + trim.length, bulk.length + trim.length + fine.length],
+    }
+  }
+}
+
+/** The polygon's sides, each with its left end first as seen from the street. */
+export function sides(ring: readonly Point[]): (readonly [Point, Point])[] {
+  let area = 0
+  for (let i = 0; i < ring.length; i += 1) { const a = ring[i]!, b = ring[(i + 1) % ring.length]!; area += a[0] * b[1] - b[0] * a[1] }
+  const round = area > 0 ? [...ring].reverse() : ring
+  return round.map((a, i) => [a, round[(i + 1) % round.length]!] as const)
+}

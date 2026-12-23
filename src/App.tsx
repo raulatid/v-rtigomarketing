@@ -925,7 +925,7 @@ export default function App() {
         data={earthActive ? selectedCase : null}
         getLogoBottom={getCaseLogoBottom}
         onClose={handleClosePanel}
-        onRequestAudit={handleRequestAudit}
+        onAsk={handleRequestAudit}
         returnFocusTo={caseReturnFocus}
       />
       </main>

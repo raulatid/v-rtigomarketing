@@ -184,6 +184,69 @@ describe('an open request from outside the trigger', () => {
     render(1, onOpenChange, true, false)
     expect(onOpenChange).not.toHaveBeenCalled()
   })
+
+  // A case or a service asked for it: closing leaves the reader where they were.
+  it('gives the focus back to the button that asked, and to the trigger once that one is gone', () => {
+    root = createRoot(container)
+    render(0, () => {})
+    const service = document.body.appendChild(document.createElement('button'))
+    const close = () => act(() => document.querySelector<HTMLButtonElement>('.modal-close')!.click())
+
+    act(() => service.focus())
+    render(1, () => {})
+    expect(document.activeElement).toBe(document.querySelector('.modal-title'))
+    close()
+    expect(document.activeElement).toBe(service)
+
+    render(2, () => {})
+    service.remove()
+    close()
+    expect(document.activeElement).toBe(document.querySelector('.contact-trigger'))
+  })
+})
+
+// The owner of the scene stops drawing it while this says so: a phone, with the
+// sheet in and somebody writing on it. The letter flies over a city that moves.
+describe('covering the scene', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  function mount(onCoverChange: (covers: boolean) => void) {
+    root = createRoot(container)
+    act(() => {
+      root.render(
+        <ContactSection ready triggerHost={null} suppressed={false} onOpenChange={() => {}} onOpenLegal={() => {}}
+          onCoverChange={onCoverChange} submit={() => new Promise(() => {})} />,
+      )
+    })
+    act(() => document.querySelector<HTMLButtonElement>('.contact-trigger')!.click())
+  }
+
+  it('covers a phone once the sheet is in, and uncovers it when the letter leaves', () => {
+    const onCoverChange = vi.fn()
+    mount(onCoverChange)
+    expect(onCoverChange).not.toHaveBeenCalledWith(true)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(onCoverChange).toHaveBeenLastCalledWith(true)
+    act(() => {
+      type(control('name'), 'Ana Pérez')
+      type(control('email'), 'ana@example.com')
+      type(control('message'), 'Queremos medir mejor nuestro SEO este año.')
+    })
+    act(() => {
+      document.querySelector<HTMLFormElement>('.contact-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(onCoverChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('never covers a screen wide enough to keep the city beside it', () => {
+    const phone = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...phone(query), matches: query.includes('min-width') })) as typeof window.matchMedia
+    const onCoverChange = vi.fn()
+    mount(onCoverChange)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(onCoverChange).not.toHaveBeenCalledWith(true)
+  })
 })
 
 describe('the booking button above the phones', () => {
@@ -316,6 +379,60 @@ describe('when a field says it is wrong', () => {
     visit(control('name'))
     expect(control('name').closest('.contact-field')!.hasAttribute('data-valid')).toBe(true)
     expect(control('email').closest('.contact-field')!.hasAttribute('data-valid')).toBe(false)
+  })
+})
+
+describe('what the letter asks for, and how it is filled in', () => {
+  it('asks for a name, an email and a message, and nothing else', () => {
+    openDialog()
+    const controls = document.querySelectorAll('.contact-field input, .contact-field textarea, .contact-field select')
+    expect(Array.from(controls, (one) => one.id)).toEqual(['contact-name', 'contact-email', 'contact-message'])
+  })
+
+  it('goes on to the next line that lacks something on Enter, and sends from the last', () => {
+    openDialog()
+    const enter = (field: string) => {
+      const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      act(() => { control(field).focus(); control(field).dispatchEvent(key) })
+      return key
+    }
+    act(() => type(control('name'), 'Ana Pérez'))
+    expect(enter('name').defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(control('email'))
+    expect(control('email').getAttribute('aria-invalid')).toBeNull()
+    act(() => {
+      type(control('email'), 'ana@example.com')
+      type(control('message'), 'Queremos medir mejor nuestro SEO este año.')
+    })
+    // Nothing left to answer: the key is the browser's, which submits the form.
+    expect(enter('email').defaultPrevented).toBe(false)
+    // In the message it is a new line.
+    expect(enter('message').defaultPrevented).toBe(false)
+  })
+
+  // The audit had the only way to the second one, and the new home has no audit.
+  it('opens both legal texts', () => {
+    const onOpenLegal = vi.fn()
+    root = createRoot(container)
+    act(() => {
+      root.render(<ContactSection ready triggerHost={null} suppressed={false} onOpenChange={() => {}} onOpenLegal={onOpenLegal} />)
+    })
+    act(() => document.querySelector<HTMLButtonElement>('.contact-trigger')!.click())
+    for (const link of document.querySelectorAll<HTMLButtonElement>('.contact-note button')) act(() => link.click())
+    expect(onOpenLegal.mock.calls).toEqual([['terminos'], ['aviso']])
+  })
+
+  it('closes on a press outside the sheet, and not on the end of a drag from it', () => {
+    openDialog()
+    const scrim = document.querySelector('.contact-scrim')!
+    const press = (on: Element) => act(() => { on.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })) })
+    const click = () => act(() => { scrim.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    press(control('name'))
+    click()
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    press(scrim)
+    click()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 })
 

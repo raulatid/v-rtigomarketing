@@ -1,0 +1,117 @@
+/* What letter.ts draws around a form: the window, the desk, the pen and the
+   envelope. Fetched with it, so none of this travels with the page; the sheet
+   itself lives in contactSection.css and works without this file. */
+
+/* ---- The room -------------------------------------------------------------- */
+/* The glass is lighter than the veil that stood for it. */
+[data-letter].modal-scrim.contact-scrim:not([data-state='leaving']) { background: rgba(5, 7, 14, 0.26); }
+
+.letter-room,
+.letter-room *,
+.letter-stage,
+.letter-mail,
+.letter-mail * { position: absolute; pointer-events: none; }
+.letter-room { inset: 0; overflow: hidden; }
+/* The scrim scrolls: what is drawn stays with the window. */
+.contact-scrim > :is(.letter-room, .letter-stage) { position: fixed; }
+[data-state='leaving'] .letter-room,
+[data-state='leaving'] .letter-stage { opacity: 0; transition: opacity 380ms ease; }
+
+/* The frame comes in from past the edges, as it does when one steps back from a window. */
+.letter-frame { inset: -14px -14px -20px; border: 46px solid transparent; border-image: url('/textures/letter/frame.webp') 29 / 46px stretch; opacity: 0; transform: scale(1.16); transition: opacity 420ms ease, transform 1100ms cubic-bezier(0.2, 0.85, 0.25, 1); }
+.letter-desk { bottom: -34px; left: 50%; width: max(100vw + 60px, 1500px); margin-left: calc(max(100vw + 60px, 1500px) / -2); aspect-ratio: 1920 / 416; background: url('/textures/letter/desk.webp') 0 0 / 100% 100%; opacity: 0; transform: translateY(70%); transition: opacity 300ms ease, transform 1000ms cubic-bezier(0.2, 0.85, 0.25, 1); }
+[data-letter] :is(.letter-frame, .letter-desk) { opacity: 1; transform: none; }
+
+/* The blog has no city to look at: the same one, seen through the glass. */
+.letter-night { inset: 0; background: #131a30 url('/textures/letter/night.webp') 50% 40% / cover; animation: letter-fade 700ms ease; }
+/* Two depths of flakes, tilted apart so that neither shows its pattern. */
+.letter-snow,
+.letter-snow::after { --near: radial-gradient(circle, #fff 1.4px, transparent 2.4px); --far: radial-gradient(circle, rgba(255, 255, 255, 0.75) 0.9px, transparent 1.7px); inset: -500px -200px -160px; background: var(--near) 20px 40px / 310px 340px, var(--near) 130px 210px / 430px 340px, var(--far) 60px 290px / 190px 340px, var(--far) 90px 130px / 270px 340px, var(--far) 10px 180px / 350px 340px, var(--far) 40px 20px / 230px 340px; animation: letter-snow 15s linear infinite; }
+.letter-snow { rotate: 11deg; opacity: 0.8; }
+.letter-snow::after { content: ''; position: absolute; rotate: -27deg; animation-duration: 24s; }
+@keyframes letter-snow { to { transform: translate3d(0, 340px, 0); } }
+
+/* ---- The sheet, dressed ----------------------------------------------------- */
+[data-letter] .letter-paper { inset: -6px; border: 24px solid transparent; border-image: url('/textures/letter/edge.webp') 24 round; background: none; box-shadow: none; }
+/* Over the seam of the torn edge. The lamp: from the left and above, as in
+   everything drawn for it. */
+[data-letter] .letter-paper::before { content: ''; position: absolute; inset: -15px; background: radial-gradient(120% 90% at 12% 0%, rgba(255, 246, 222, 0.5), transparent 60%), radial-gradient(130% 110% at 100% 100%, rgba(92, 66, 34, 0.2), transparent 62%), #f0e8d9 url('/textures/letter/grain.webp'); }
+.letter-paper::after { content: ''; position: absolute; z-index: -1; inset: -12px; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.34), 0 30px 64px rgba(0, 0, 0, 0.5); }
+
+/* The mark, pressed without ink: a shade above and a light below. */
+.letter-mark { position: absolute; top: 14px; right: 46px; width: 52px; }
+.letter-mark svg { display: block; width: 100%; fill: #ece3d2; filter: drop-shadow(-0.7px -0.9px 0.5px rgba(96, 72, 40, 0.55)) drop-shadow(0.8px 1px 0.4px rgba(255, 255, 255, 0.95)); }
+@media (max-width: 767px) { .letter-mark { top: 0; right: 40px; width: 40px; } }
+/* On the answer it heads the card. */
+[data-letter] .letter-sheet[data-sent] { padding-top: 104px; }
+[data-sent] .letter-mark { top: 16px; right: calc(50% - 29px); width: 58px; }
+
+/* It has been in an envelope, and shows it. */
+[data-creased] .letter-sheet:not([data-sent])::after { content: ''; position: absolute; z-index: -1; inset: 0 -1px; pointer-events: none; --crease: linear-gradient(transparent, rgba(84, 62, 32, 0.2) 45%, rgba(255, 255, 255, 0.6) 62%, transparent); background: var(--crease) 0 33.333% / 100% 9px no-repeat, var(--crease) 0 66.666% / 100% 9px no-repeat; }
+
+/* While the drawing stands for it. The way out stays where it was. */
+[data-letter='away'] .letter-sheet:not(.letter-copy) { animation: none; }
+[data-letter='away'] .letter-sheet:not(.letter-copy) > :not(.modal-close) { opacity: 0; pointer-events: none; }
+/* In the corner of the screen: the sheet it belongs to is by now the answer's card, and shorter. */
+[data-letter='away'] .letter-sheet:not(.letter-copy) > .modal-close { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); color: #fff; }
+[data-letter='away'] .letter-sheet:not(.letter-copy)::after { content: none; }
+[data-letter='here'] .letter-sheet:not([data-sent]) { animation: none; }
+
+/* ---- The pen ---------------------------------------------------------------- */
+.letter-pen { position: absolute; z-index: 3; top: -20px; left: -6px; width: 300px; height: 39px; background: url('/textures/letter/pen.webp') 0 0 / 100% 100%; transform-origin: 6px 50%; transform: translate3d(900px, 0, 0); pointer-events: none; will-change: transform; }
+.letter-pen--shadow { z-index: 2; filter: brightness(0) blur(3px); opacity: 0; }
+/* Put away while the letter travels, shadow included: pen.ts writes that one's opacity itself. */
+[data-letter='away'] .letter-sheet:not(.letter-copy) > .letter-pen { opacity: 0 !important; transition: opacity 300ms ease; }
+
+/* ---- Folding ---------------------------------------------------------------- */
+.letter-stage { z-index: 1; inset: 0; overflow: hidden; perspective: 1500px; }
+.letter-stage--sent { pointer-events: auto; }
+[data-letter='here'] .letter-stage { pointer-events: none; }
+.letter-packet { position: absolute; transform-style: preserve-3d; will-change: transform; }
+.letter-strip { position: absolute; left: 0; width: 100%; transform-style: preserve-3d; }
+.letter-strip--down { top: 100%; transform-origin: 50% 0; }
+.letter-strip--up { bottom: 100%; transform-origin: 50% 100%; }
+.letter-face { position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; overflow: clip; overflow-clip-margin: 0; backface-visibility: hidden; }
+.letter-face--back { transform: rotateX(180deg); }
+.letter-shade { position: absolute; inset: 0; background: rgba(66, 45, 18, 0.42); opacity: 0; }
+.letter-copy.letter-copy { position: absolute; left: 0; max-width: none; min-height: 0; margin: 0; animation: none; }
+.letter-copy::after,
+.letter-copy .letter-paper::after,
+.letter-copy .modal-close,
+.letter-face--back .letter-copy > :not(.letter-paper),
+.letter-face--back .letter-mark { display: none; }
+.letter-face--back .letter-paper { transform: scaleY(-1); }
+.letter-copy .letter-write::after,
+.letter-copy * { animation: none !important; transition: none !important; }
+.letter-copy .letter-input { display: flex; align-items: center; overflow: hidden; white-space: pre; }
+.letter-copy .letter-message { display: block; white-space: pre-wrap; }
+
+/* ---- The envelope and its seal ---------------------------------------------- */
+/* Every piece was drawn in one frame of 2 x 1: the envelope. */
+.letter-mail { will-change: transform; }
+.letter-mail__inside { inset: 0; border-radius: 3px; background: linear-gradient(#26305f, #1b2347 60%); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35); }
+.letter-mail__pocket { inset: 0; background: url('/textures/letter/pocket.webp') 0 0 / 100% 100%; }
+.letter-lid { left: 0; width: 100%; height: 68%; }
+.letter-lid--open { bottom: calc(100% - 1px); background: url('/textures/letter/lining.webp') 0 0 / 100% 100%; transform-origin: 50% 100%; }
+.letter-lid--shut { top: 0; background: url('/textures/letter/flap.webp') 0 0 / 100% 100%; transform-origin: 50% 0; filter: drop-shadow(0 2px 3px rgba(60, 42, 18, 0.4)); }
+.letter-mail:has(> .letter-lid) { perspective: 1200px; }
+.letter-wax { top: 41%; left: 39%; width: 22%; aspect-ratio: 1; background: url('/textures/letter/wax.webp') 0 0 / 100% 100%; opacity: 0; }
+.letter-wax--sealed { background-image: url('/textures/letter/seal.webp'); }
+.letter-stamp { top: 34%; left: 35.4%; width: 29%; aspect-ratio: 1; background: url('/textures/letter/stamp.webp') 0 0 / 100% 100%; filter: drop-shadow(-6px 10px 7px rgba(20, 14, 6, 0.45)); }
+/* Held over the wax until there is something to seal. */
+.letter-stage--waiting .letter-stamp { animation: letter-hold 1.7s ease-in-out infinite alternate; }
+@keyframes letter-hold { to { translate: 5% -7%; } }
+
+/* Its own colours, for whoever has chosen them: no pictures under the words. */
+@media (forced-colors: active) {
+  .letter-room,
+  .letter-mark { display: none; }
+  [data-letter] .letter-paper,
+  [data-letter] .letter-paper::before { border-image: none; background: Canvas; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter-snow { display: none; }
+  .letter-frame,
+  .letter-desk { transform: none; transition: opacity 200ms ease; }
+}

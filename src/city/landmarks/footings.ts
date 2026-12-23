@@ -1,0 +1,29 @@
+/** Where the landmarks stand, apart from how they are carved: the city's own worker needs this and none of the rest. */
+import { type CityIndex, MAP_SIZE } from '../format'
+import { raster } from '../raster'
+import { DYKE_LINE, DYKE_NORTH, DYKE_SOUTH } from '../grounds'
+import type { Point } from './mason'
+import { triangles } from './triangles'
+
+/** The feet of all of them, on the map of what cannot be ridden or walked through. */
+export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
+  // The Banco de España's plan counts the vault under the pavement: there one walks.
+  for (const [name, plans] of Object.entries(index.plans)) for (const plan of plans) stand(name === 'banco' ? plan.map(([x, z]): Point => [Math.max(x, -300.3), z]) : plan, mask)
+  for (const basin of index.fountains) stand(basin, mask)
+  // The fountain of Las Flores and the column of the Inmaculada.
+  for (const [x, z, r] of [[-405.5, -27.6, 3.4], [-372.2, -64, 2.6]] as const) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
+  // The Malecón is a wall as wide as a street.
+  DYKE_LINE.forEach((b, i) => {
+    const a = DYKE_LINE[i - 1]
+    if (!a) return
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l
+    stand([[a, DYKE_NORTH], [b, DYKE_NORTH], [b, DYKE_SOUTH], [a, DYKE_SOUTH]].map(([p, d]) => [(p as Point)[0] + nx * (d as number), (p as Point)[1] + nz * (d as number)]), mask)
+  })
+  stand([[-466, 179.5], [-452, 174], [-444, 173.4], [-439.5, 176.5], [-440.5, 183.5], [-447.5, 187], [-461, 192]], mask)
+}
+
+function stand(ring: readonly Point[], mask: Uint8Array): void {
+  const flat = new Float32Array(ring.length * 3)
+  ring.forEach(([x, z], i) => flat.set([x, 0, z], i * 3))
+  for (const [a, b, c] of triangles(ring)) raster(mask, MAP_SIZE, flat, a * 3, b * 3, c * 3, 1)
+}

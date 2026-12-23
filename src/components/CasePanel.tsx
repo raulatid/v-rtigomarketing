@@ -12,11 +12,11 @@ interface Props {
   /** Live client-space bottom edge of the selected satellite's brand plate. */
   getLogoBottom?: (id: string) => number | null
   /**
-   * Opens the audit from the foot of the case. Optional so a panel with no
-   * audit behind it renders no dead link. Opening the audit deselects the case
-   * (App's `handleAuditOpenChange`), so this panel closes on its own.
+   * Opens the site's form from the foot of the case. Optional so a panel with
+   * no form behind it renders no dead link. Opening it deselects the case, so
+   * this panel closes on its own.
    */
-  onRequestAudit?: () => void
+  onAsk?: () => void
   /**
    * Where focus goes when the case closes: its button in the case list
    * (`CaseList.tsx`), the control a keyboard opens it from. Without one, focus
@@ -90,7 +90,7 @@ function MetricValue({ value, play }: { value: string; play: boolean }) {
 // Kept mounted and toggled by class so it can transition in and out. The source
 // project pops it with display:block and its own notes call a transition "an
 // easy upgrade" — this is that upgrade.
-export function CasePanel({ data, onClose, onRequestAudit, getLogoBottom, returnFocusTo }: Props) {
+export function CasePanel({ data, onClose, onAsk, getLogoBottom, returnFocusTo }: Props) {
   // `data` goes null the instant a case is deselected, but the panel takes its
   // CSS fade to leave. Rendering from `data` directly emptied every field on
   // the first frame of the exit, so the fade animated a blank shell — which is
@@ -142,21 +142,21 @@ export function CasePanel({ data, onClose, onRequestAudit, getLogoBottom, return
   const titleRef = useRef<HTMLHeadingElement>(null)
   const openIdRef = useRef<string | null>(null)
   const openedFromListRef = useRef(false)
-  const handedToAuditRef = useRef(false)
+  const handedOverRef = useRef(false)
   useEffect(() => {
     if (selectedId) {
       const origin = document.activeElement
       openedFromListRef.current = origin !== null && origin === (returnFocusTo?.(selectedId) ?? null)
       openIdRef.current = selectedId
-      handedToAuditRef.current = false
+      handedOverRef.current = false
       titleRef.current?.focus({ preventScroll: true })
       return
     }
     const closed = openIdRef.current
     openIdRef.current = null
     if (!closed) return
-    if (handedToAuditRef.current) {
-      handedToAuditRef.current = false
+    if (handedOverRef.current) {
+      handedOverRef.current = false
       return
     }
     const active = document.activeElement
@@ -324,23 +324,21 @@ export function CasePanel({ data, onClose, onRequestAudit, getLogoBottom, return
           <div className="case-panel__graph">{shown?.chart ? <CaseChart chart={shown.chart} /> : null}</div>
         )}
 
-        {/* The case's next step. The proof used to end at its chart, so the one
-            ask on the site was never one step from the evidence for it. Text,
-            not a second button: the blue belongs to the Auditoría box alone
-            (DESIGN.md, the Spent-Once rule), and this is its quiet doorway. */}
-        {onRequestAudit && (
+        {/* The case's next step: the site's one ask, never more than one step
+            from the evidence for it. Text and not a second button. */}
+        {onAsk && (
           <button
             className="case-panel__next"
             type="button"
             onClick={() => {
-              handedToAuditRef.current = true
-              onRequestAudit()
+              handedOverRef.current = true
+              onAsk()
             }}
             tabIndex={data ? 0 : -1}
           >
             <span className="case-panel__next-lead">¿Un reto parecido?</span>{' '}
             <span className="case-panel__next-action">
-              Solicita la auditoría{' '}
+              Cuéntanoslo{' '}
               <span className="case-panel__next-arrow" aria-hidden="true">
                 →
               </span>

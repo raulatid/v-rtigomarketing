@@ -25,7 +25,7 @@
     "cookieCopy": {
       "title": "Cookies y preferencias",
       "bannerTitle": "Cookies",
-      "bannerBody": "Vertigo utiliza almacenamiento propio para recordar tu experiencia si lo permites. Puedes elegir tus preferencias. Google Analytics todavía no está instalado.",
+      "bannerBody": "Guardamos tu elección en este navegador. Si nos dejas, también medimos las visitas con Google Analytics y Vercel. Puedes rechazarlo o elegir qué permites.",
       "intro": "Elige qué puede recordar Vertigo en este navegador. Puedes cambiar tu elección en cualquier momento.",
       "necessaryTitle": "Necesarias",
       "necessaryBody": "Guardan tu elección de cookies y la música que activas o desactivas.",
@@ -33,7 +33,7 @@
       "preferencesTitle": "Preferencias de experiencia",
       "preferencesBody": "Recuerdan que ya has visto la introducción para acortarla en próximas visitas.",
       "analyticsTitle": "Analítica",
-      "analyticsBody": "Permitiría medir visitas y uso con Google Analytics, un servicio de Google. Todavía no está instalado ni se envían datos de analítica.",
+      "analyticsBody": "Permite medir las visitas y el uso de la web con Google Analytics, de Google, y con las estadísticas de Vercel, donde está alojada. Si no la aceptas, no se envía nada.",
       "acceptAll": "Aceptar todas",
       "rejectAll": "Rechazar todas",
       "save": "Guardar preferencias",

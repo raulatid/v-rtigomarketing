@@ -1,0 +1,481 @@
+/**
+ * Murcia, from the packed data to a picture every frame. Two ways to be in it:
+ * the tour, a slow flight round the cathedral, and the ride, on a scooter.
+ */
+import * as THREE from 'three'
+import { buildChristmas } from './christmas'
+import { buildCircular } from './circular'
+import type { CityData } from './cityWorker'
+import type { Extra, ExtraHost } from './extra'
+import { BIN_BYTES, LIGHT_SIZE, MAP_MIN, MAP_SIZE } from './format'
+import { buildHeavens } from './heavens'
+import type { Landmark } from './landmarks'
+import { raise, trimTo } from './landmarks/raise'
+import { buildLife } from './life'
+import { createMaterials, createShared } from './materials'
+import { readPaths, Terrain } from './paths'
+import { createQuality } from './quality'
+import { Orbit } from './orbit'
+import { createNamer, PLACES, type Place } from './places'
+import { advance, nearestFree, type Controls, type Ride } from './ride'
+import { facadeTexture } from './facades'
+import { buildRiverLights } from './riverLights'
+import { buildRoads } from './roads'
+import { buildRiver, buildSky, buildSnowfall, buildTiles } from './scenery'
+import { buildHorizon } from './horizon'
+import { buildStore } from './store'
+import { buildStreet } from './street'
+import { buildTram, clearTramway } from './tram'
+import { buildBeacons } from './venues/beacons'
+import type { Items, VenueId } from './venues/venue'
+import { createVisits, venueUnder, type VisitState } from './venues/visits'
+import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
+import { buildWheel } from './wheel'
+
+export interface CityOptions {
+  canvas: HTMLCanvasElement
+  /** Folder of the packed city, with its slash. */
+  base: string
+  /** No flight, no sway: for whoever asked their system for less motion. */
+  still: boolean
+  /** Lights, tree and snow. */
+  festive: boolean
+  /** Says in the console what is wrong with a shader: for whoever is writing them. */
+  checked?: boolean
+  onProgress(share: number): void
+  /** Once a frame, while riding. */
+  onRide?(ride: Readonly<Ride>): void
+  /** The visitor went into a building, has another thing before them in it, or came out. */
+  onVisit?(state: VisitState | null): void
+  /** Pressed what a building has in front. */
+  onChoose?(id: VenueId, index: number): void
+}
+
+/**
+ * Pixels drawn: the most, past which nobody sees them and everybody pays, and the least, under which it shows. The
+ * city may stumble on a slow computer; it may not look out of focus on any.
+ */
+const PIXELS = { large: [3_400_000, 2_300_000], small: [1_500_000, 950_000] } as const
+const EYE = 1.76
+const TAKE_OFF = 2.4
+
+/** The second of the flight the home opens on: the tower with the river below and the Fuertes towers behind it. */
+export const ENTRY = 14.9
+
+/** Lets the page answer and paint between one piece of the city and the next. */
+const breathe = (): Promise<void> => new Promise((done) => {
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => { port1.close(); done() }
+  port2.postMessage(0)
+})
+
+export async function createCity(options: CityOptions) {
+  const { canvas, base } = options
+  const small = Math.min(screen.width, screen.height) < 700
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false })
+  // Asking each shader how it went makes the page wait for it, half a second in all.
+  renderer.debug.checkShaderErrors = options.checked ?? false
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.25
+  renderer.autoClear = false
+  renderer.info.autoReset = false
+  const shared = createShared()
+  const materials = createMaterials(shared)
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4200)
+  camera.rotation.order = 'YXZ'
+
+  const worker = new Worker(new URL('./cityWorker.ts', import.meta.url), { type: 'module' })
+  const reading = new Promise<CityData>((resolve, reject) => {
+    worker.onerror = (event) => reject(new Error(event.message))
+    worker.onmessage = (event: MessageEvent<{ type: 'progress'; share: number } | { type: 'city'; data: CityData }>) => {
+      if (event.data.type === 'progress') options.onProgress(event.data.share * 0.8)
+      else resolve(event.data.data)
+    }
+  })
+  const folder = new URL(base, location.href).href
+  worker.postMessage({ base: folder, bytes: BIN_BYTES })
+  const masons = new Worker(new URL('./landmarksWorker.ts', import.meta.url), { type: 'module' })
+  const carving = new Promise<Landmark[]>((resolve, reject) => {
+    masons.onerror = (event) => reject(new Error(event.message))
+    masons.onmessage = (event: MessageEvent<Landmark[]>) => resolve(event.data)
+  })
+  masons.postMessage(folder)
+  let data: CityData, carved: Landmark[], surfaces: THREE.DataArrayTexture, aerial: HTMLImageElement
+  try {
+    ;[data, carved, surfaces, aerial] = await Promise.all([
+      reading, carving, loadSurfaces(`${base}surfaces.webp`),
+      loadImage(`${base}aerial-${small ? 1536 : 3072}.webp`),
+    ])
+  } catch (error) {
+    renderer.dispose()
+    throw error
+  } finally {
+    worker.terminate()
+    masons.terminate()
+  }
+  options.onProgress(0.9)
+
+  const light = new THREE.DataTexture(data.light, LIGHT_SIZE, LIGHT_SIZE)
+  light.magFilter = THREE.LinearFilter
+  light.minFilter = THREE.LinearMipmapLinearFilter
+  light.generateMipmaps = true
+  light.needsUpdate = true
+  const photo = new THREE.Texture(aerial)
+  photo.flipY = false
+  photo.anisotropy = 4
+  photo.needsUpdate = true
+  shared.uLight.value = light
+  shared.uSurface.value = surfaces
+  shared.uAerial.value = photo
+  shared.uSigns.value = paintSigns()
+  shared.uNoise.value = paintNoise()
+  shared.uFacade.value = facadeTexture(data.facades)
+
+  const landmarks = new THREE.Group()
+  for (const { name, stone } of carved) landmarks.add(Object.assign(raise(stone, materials.monument), { name }))
+  await breathe()
+  const paths = readPaths(data.index), terrain = new Terrain(data.mask)
+  clearTramway(data)
+  const street = buildStreet(data, materials, shared, small)
+  await breathe()
+  const river = buildRiver(data.index, materials)
+  await breathe()
+  const life = buildLife(paths, terrain, materials, small, data)
+  await breathe()
+  const roads = buildRoads(data, paths, terrain, materials)
+  await breathe()
+  scene.add(
+    buildTiles(data, materials), roads, landmarks, river.group, buildSky(materials), buildHorizon(shared), street.group,
+    buildChristmas(data, paths, terrain, materials, options.festive), life.group,
+  )
+  shared.uSnow.value = options.festive ? 1 : 0
+  if (options.festive) scene.add(buildSnowfall(materials, 34, small ? 5000 : 9000), buildSnowfall(materials, 150, small ? 4000 : 9000))
+  const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small }
+  const extras: Extra[] = []
+  for (const build of [buildHeavens, buildCircular, buildStore, buildWheel, buildRiverLights, (city: ExtraHost) => buildTram(city, life.drivers)]) {
+    const extra = build(host)
+    extras.push(extra)
+    scene.add(extra.object)
+    await breathe()
+  }
+  const beacons = buildBeacons(shared, options.festive, options.still)
+  scene.add(beacons.group)
+
+  // --- What only the street needs -------------------------------------------------------
+  // The pavements' furniture and those on foot: fetched and built the first time somebody goes down there, so
+  // whoever stays in the air never pays for them.
+  let furniture: import('./furniture').Furniture | null = null, dressing: Promise<void> | null = null
+  const dress = (): Promise<void> => (dressing ??= (async () => {
+    const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds')])
+    const benches = await buildFurniture(data, materials, small, breathe)
+    await breathe()
+    const people = buildPeople(paths, terrain, materials, small)
+    // Compiled before they are in the scene: otherwise the next frame waits for their shaders.
+    for (const { group } of [benches, people]) await renderer.compileAsync(group, camera, scene)
+    furniture = benches
+    scene.add(benches.group)
+    life.populate(people)
+  })().catch((error: unknown) => { dressing = null; throw error }))
+  // The hands and the scooter, on top of that, for whoever rides.
+  type Ground = { rider: ReturnType<typeof import('./rider').createRider> }
+  let ground: Ground | null = null, fetching: Promise<void> | null = null
+  const prepare = (): Promise<void> => (fetching ??= (async () => {
+    const [{ createRider, paintSurroundings }] = await Promise.all([import('./rider'), dress()])
+    const rider = createRider()
+    rider.light(paintSurroundings(renderer))
+    ground = { rider }
+    resize()
+    await renderer.compileAsync(rider.scene, rider.camera)
+  })().catch((error: unknown) => { fetching = null; throw error }))
+
+  // --- The picture's size ---------------------------------------------------------------
+  const [most, least] = PIXELS[small ? 'small' : 'large'], quality = createQuality(most, least)
+  let ratio = 0
+  const resize = (): void => {
+    const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
+    ratio = Math.max(1, Math.min(devicePixelRatio, 2, Math.sqrt(quality.pixels / (width * height))))
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(width, height, false)
+    camera.aspect = width / height
+    // Upright screens keep the width of what they see, not its height.
+    const tall = camera.aspect < 1
+    camera.fov = riding ? (tall ? 78 : 62) : (tall ? 62 : 46)
+    camera.updateProjectionMatrix()
+    if (ground) {
+      const { camera: hands } = ground.rider
+      hands.aspect = camera.aspect
+      hands.fov = tall ? 74 : 62
+      hands.updateProjectionMatrix()
+    }
+    shared.uHeight.value = canvas.height
+  }
+
+  // --- Being there ------------------------------------------------------------------------
+  let riding = false, flight = 0, tour = ENTRY, lookYaw = 0, lookPitch = 0, lookedAt = -10
+  const controls: Controls = { throttle: 0, steer: 0, boost: false }
+  const ride: Ride = { x: 0, z: 0, yaw: 0, speed: 0, steer: 0, stuck: 0 }
+  const goTo = ({ x, z, look }: Place): void => {
+    const free = nearestFree(terrain, x, z)
+    Object.assign(ride, free, { yaw: Math.atan2(look[0] - free.x, look[1] - free.z), speed: 0, stuck: 0 })
+  }
+  goTo(PLACES[0]!)
+  const fromPosition = new THREE.Vector3(), fromTurn = new THREE.Quaternion()
+  const toTurn = new THREE.Quaternion(), pose = new THREE.Euler(0, 0, 0, 'YXZ'), riderAt = new THREE.Vector3()
+  const inverse = materials.sky.uniforms.uInverse!.value as THREE.Matrix4
+  const lamp: [number, number, number] = [0, 0, 0]
+
+  const fly = (seconds: number): void => {
+    // The whole city from beyond the river, round the tower and back, never quite the same height.
+    const a = 2.16 + Math.sin(seconds * 0.021) * 0.55, r = 410 + Math.sin(seconds * 0.033) * 50
+    camera.position.set(Math.cos(a) * r, 128 + Math.sin(seconds * 0.027 + 1) * 24, Math.sin(a) * r)
+    camera.lookAt(0, lookingAt(), 0)
+  }
+  const lookingAt = (): number => (camera.aspect > 1.1 ? 40 : 28)
+
+  // The flight is on its own until somebody takes hold of the city; from then on it is theirs.
+  const orbit = new Orbit()
+  let held = false, landing = 1
+  const hold = (): Orbit => {
+    if (!held) {
+      const { x, y, z } = camera.position
+      orbit.take({ x, y, z, atX: 0, atY: lookingAt(), atZ: 0 })
+      held = true
+    }
+    return orbit
+  }
+  const sight = new THREE.Vector3()
+  let pointed: VenueId | null = null
+  const air = {
+    turn: (right: number, down: number): void => hold().turn(right, down),
+    zoom: (times: number): void => hold().zoom(times),
+    pan: (right: number, down: number): void => hold().pan(right, down),
+    /** The building that opens, if there is one under that point of the picture (-1 to 1 both ways). Its searchlights answer. */
+    over(right: number, up: number): VenueId | null {
+      return (pointed = beacons.under(right, up, canvas.clientHeight, camera.aspect) ?? venueUnder(camera.position, sight.set(right, up, 0.5).unproject(camera).sub(camera.position)))
+    },
+    away(): void { pointed = null },
+    /** Named somewhere else, as in the header: its searchlights answer the same. */
+    point(id: VenueId | null): void { pointed = id },
+    /** Goes to the ground under a point of the picture, and somewhat closer to it. */
+    visit(right: number, up: number): void {
+      sight.set(right, up, 0.5).unproject(camera).sub(camera.position)
+      if (sight.y > -0.02 * sight.length()) return
+      const share = camera.position.y / -sight.y
+      hold().centre(camera.position.x + sight.x * share, camera.position.z + sight.z * share)
+      orbit.zoom(0.7)
+    },
+  }
+  const hover = (elapsed: number): void => {
+    orbit.step(elapsed, options.still)
+    const { x, y, z, atX, atY, atZ } = orbit.pose(lookingAt())
+    camera.position.set(x, y, z)
+    camera.lookAt(atX, atY, atZ)
+    if (landing >= 1) return
+    // Back up from the street, to the air over it.
+    landing = Math.min(1, landing + elapsed / (options.still ? 0.01 : TAKE_OFF))
+    const t = landing * landing * (3 - 2 * landing)
+    camera.position.lerpVectors(fromPosition, riderAt.copy(camera.position), t)
+    camera.quaternion.slerpQuaternions(fromTurn, toTurn.copy(camera.quaternion), t)
+  }
+
+  // --- The three buildings that open ----------------------------------------------------
+  const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small }, {
+    onVisit: (state) => options.onVisit?.(state),
+    onChoose: (id, index) => options.onChoose?.(id, index),
+    onOut(x, z) {
+      // Up into the air over the building, looking the way it was being looked at.
+      const way = Math.atan2(camera.position.z - z, camera.position.x - x)
+      orbit.take({ x: x + Math.cos(way) * 250, y: 165, z: z + Math.sin(way) * 250, atX: x, atY: 0, atZ: z })
+      rise()
+      resize()
+    },
+  })
+  /** From where the eye is to where the orbit has it. */
+  const rise = (): void => {
+    held = true
+    landing = 0
+    fromPosition.copy(camera.position)
+    fromTurn.copy(camera.quaternion)
+  }
+  const enter = <K extends VenueId>(id: K, items: Items[K]): void => {
+    pointed = null
+    if (riding) { riding = false; resize() }
+    // Its square has its lamps, its terraces and its benches.
+    if (id === 'services') void dress().catch(() => {})
+    visits.open(id, items)
+  }
+
+  let before = 0
+  /** What only exists round the eye: balconies, lamps, trees, benches. */
+  const near = (): void => {
+    street.update(camera.position, camera)
+    furniture?.update(camera.position)
+    trimTo(camera.position, landmarks, Math.min(1, canvas.height / 1300) * (small ? 0.7 : 1))
+  }
+  const step = (seconds: number, elapsed: number): void => {
+    shared.uTime.value = seconds
+    let under: VenueId | null = null
+    if (visits.step(elapsed, seconds)) {
+      shared.uBeam.value.w = 0
+    } else if (riding && ground) {
+      const { rider } = ground
+      advance(ride, controls, terrain, elapsed)
+      if (ride.stuck > 2.5) { Object.assign(ride, nearestFree(terrain, ride.x, ride.z), { stuck: 0 }) }
+      // Whoever looks aside and rides on ends up looking ahead again.
+      if (seconds - lookedAt > 1.6 && Math.abs(ride.speed) > 1) {
+        const ease = Math.min(1, elapsed * 1.8)
+        lookYaw -= lookYaw * ease
+        lookPitch -= lookPitch * ease
+      }
+      const sway = options.still ? 0 : 1
+      const lean = ride.steer * Math.min(1, Math.abs(ride.speed) / 6) * 0.05 * sway
+      const bump = Math.sin(seconds * 21) * Math.min(1, Math.abs(ride.speed) / 7) * 0.004 * sway
+      riderAt.set(ride.x, EYE + bump - (terrain.kind(ride.x, ride.z) === 3 ? 0.13 : 0), ride.z)
+      pose.set(-0.055 + lookPitch, ride.yaw + Math.PI + lookYaw, lean)
+      toTurn.setFromEuler(pose)
+      flight = Math.min(1, flight + elapsed / (options.still ? 0.01 : TAKE_OFF))
+      const t = flight * flight * (3 - 2 * flight)
+      camera.position.lerpVectors(fromPosition, riderAt, t)
+      camera.quaternion.slerpQuaternions(fromTurn, toTurn, t)
+      sampleLamp(ride.x, ride.z)
+      rider.update(elapsed, seconds, ride.speed, ride.steer, lamp, sway)
+      rider.camera.rotation.set(lookPitch - 0.055, lookYaw, 0)
+      const fx = Math.sin(ride.yaw), fz = Math.cos(ride.yaw)
+      shared.uBeam.value.set(ride.x + fx * 0.4, 0.95, ride.z + fz * 0.4, 1.5 * t)
+      shared.uBeamTo.value.set(fx, -0.12, fz).normalize()
+      options.onRide?.(ride)
+    } else {
+      under = pointed
+      if (held) hover(elapsed)
+      else {
+        if (!options.still) tour += elapsed
+        fly(tour)
+      }
+      shared.uBeam.value.w = 0
+    }
+    beacons.update(elapsed, !riding && visits.id === null, under, camera)
+    camera.updateMatrixWorld()
+    if (visits.indoors) return
+    inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()
+    near()
+    life.update(camera.position, riding && flight > 0.6 ? riderAt : null, elapsed, camera)
+    for (const extra of extras) extra.update?.(seconds, elapsed, camera.position)
+  }
+  const sampleLamp = (x: number, z: number): void => {
+    const i = Math.floor(((x - MAP_MIN.x) / MAP_SIZE) * LIGHT_SIZE), j = Math.floor(((z - MAP_MIN.z) / MAP_SIZE) * LIGHT_SIZE)
+    for (let c = 0; c < 3; c += 1) {
+      const value = ((data.light[(j * LIGHT_SIZE + i) * 4 + c] ?? 0) / 255) ** 2 * 1.6
+      lamp[c]! += (value - lamp[c]!) * 0.12
+    }
+  }
+  const draw = (): void => {
+    renderer.info.reset()
+    if (!visits.indoors) river.reflect(renderer, scene, camera)
+    renderer.clear()
+    renderer.render(visits.indoors ?? scene, camera)
+    if (riding && ground && flight > 0.72) {
+      const { rider } = ground
+      renderer.clearDepth()
+      rider.scene.position.y = -(1 - Math.min(1, (flight - 0.72) / 0.28)) * 0.5
+      renderer.render(rider.scene, rider.camera)
+    }
+  }
+
+  // --- The clock ------------------------------------------------------------------------------
+  let frame = 0, running = false
+  const tick = (now: number): void => {
+    frame = requestAnimationFrame(tick)
+    const seconds = now / 1000, gap = seconds - before
+    before = seconds
+    step(seconds, Math.min(0.05, Math.max(0.001, gap)))
+    draw()
+    if (quality.frame(gap * 1000)) resize()
+  }
+  resize()
+  fly(ENTRY)
+  // Every shader ready before the curtain goes up.
+  await renderer.compileAsync(scene, camera)
+  options.onProgress(1)
+
+  /**
+   * The first picture sends the whole city to the graphics card, and the ones after it say what this computer can do:
+   * behind the curtain, so that nobody sees it find out.
+   */
+  const settle = (): void => {
+    const gl = renderer.getContext(), pixel = new Uint8Array(4)
+    const picture = (): number => {
+      const start = performance.now()
+      draw()
+      // Reading it back waits until it is finished.
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return performance.now() - start
+    }
+    step(performance.now() / 1000, 0.001)
+    // The river chooses here what it reflects, going by what may be left out: before that is touched.
+    picture()
+    // What is behind the visitor goes too, or the first turn of the head would stop to wait for it. On a corner of the picture: it is only sent.
+    const culled: THREE.Object3D[] = []
+    scene.traverse((object) => { if (object.frustumCulled) { object.frustumCulled = false; culled.push(object) } })
+    renderer.setScissor(0, 0, 8, 8)
+    renderer.setScissorTest(true)
+    picture()
+    renderer.setScissorTest(false)
+    for (const object of culled) object.frustumCulled = true
+    picture()
+    if (quality.measured(Math.min(picture(), picture(), picture()))) resize()
+  }
+
+  return {
+    renderer, scene, camera, data, paths, terrain, life, ride, controls, shared, visits,
+    get rider(): Ground['rider'] | null { return ground?.rider ?? null },
+    prepare,
+    nameAt: createNamer(paths),
+    resize, step, near, draw, settle, air, enter,
+    /** Pixels drawn, for whoever measures. */
+    get pixels(): number { return quality.pixels },
+    run(on: boolean): void {
+      if (on === running) return
+      running = on
+      if (on) { before = performance.now() / 1000; frame = requestAnimationFrame(tick) } else cancelAnimationFrame(frame)
+    },
+    /** Getting on needs `prepare` to have finished. */
+    setRiding(on: boolean): void {
+      if (on === riding || (on && !ground)) return
+      riding = on
+      if (!on) {
+        // Whoever gets off goes up over where they were, looking the same way.
+        const behind = Math.atan2(-Math.cos(ride.yaw), -Math.sin(ride.yaw))
+        orbit.take({ x: ride.x + Math.cos(behind) * 230, y: 150, z: ride.z + Math.sin(behind) * 230, atX: ride.x, atY: 0, atZ: ride.z })
+        rise()
+      }
+      flight = 0
+      fromPosition.copy(camera.position)
+      fromTurn.copy(camera.quaternion)
+      Object.assign(controls, { throttle: 0, steer: 0, boost: false })
+      ride.speed = 0
+      lookYaw = lookPitch = 0
+      resize()
+    },
+    goTo,
+    look(dx: number, dy: number): void {
+      lookYaw = Math.max(-2.6, Math.min(2.6, lookYaw - dx))
+      lookPitch = Math.max(-1.25, Math.min(1.1, lookPitch - dy))
+      lookedAt = shared.uTime.value
+    },
+    dispose(): void {
+      cancelAnimationFrame(frame)
+      visits.dispose()
+      for (const root of ground ? [scene, ground.rider.scene] : [scene]) {
+        root.traverse((object) => {
+          const { geometry, material } = object as THREE.Mesh
+          geometry?.dispose()
+          for (const one of Array.isArray(material) ? material : material ? [material] : []) one.dispose()
+        })
+      }
+      for (const texture of [light, photo, surfaces, shared.uSigns.value, shared.uFacade.value, shared.uNoise.value, shared.uLeaves.value]) texture?.dispose()
+      renderer.dispose()
+    },
+  }
+}
+export type City = Awaited<ReturnType<typeof createCity>>

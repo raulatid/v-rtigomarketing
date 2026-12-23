@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Loading plates</title>
+<style>html, body { margin: 0; background: #000 }</style>
+<canvas></canvas>
+<!-- Opened by hand for `plates.py`, which waits for what this sends; it reloads itself once, as a phone sees the city.
+     `.htm` and not `.html`: the plugins of vite.config.ts take every `.html` for one of the site's own documents. -->
+<script type="module">
+  // `?plain`: the city out of season, for the days before `src/city/season.ts` takes the snow away.
+  const tall = location.search.includes('tall'), plain = location.search.includes('plain')
+  if (tall) for (const [side, length] of [['width', 390], ['height', 844]]) Object.defineProperty(screen, side, { value: length })
+  // In a tab nobody is looking at, `decode` never answers.
+  HTMLImageElement.prototype.decode = function () {
+    return this.complete ? Promise.resolve() : new Promise((done, failed) => { this.onload = () => done(); this.onerror = failed })
+  }
+  const { createCity } = await import('/src/city/createCity.ts'), { takePlates } = await import('./plates.js')
+  const canvas = document.querySelector('canvas')
+  canvas.style.cssText = 'width: 1152px; height: 480px'
+  const city = await createCity({ checked: true,  canvas, base: '/city/', still: false, festive: !plain, onProgress() {} })
+  const { lost } = await takePlates(city, tall ? 'tall' : 'wide')
+  if (lost.length) document.title = `These lights are still on in the dark plate: ${lost.join(' · ')}`
+  else if (!tall) location.search = plain ? 'plain&tall' : 'tall'
+  else document.title = 'Done'
+</script>

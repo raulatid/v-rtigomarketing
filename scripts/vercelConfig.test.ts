@@ -130,7 +130,8 @@ describe('the rewrites', () => {
     // 200 — a soft 404 — and the platform would never reach the 404 document
     // the build emits. Every source must be one of the paths that actually
     // has a document behind it.
-    expect(config.rewrites.map((rule) => rule.source).sort()).toEqual(['/blog', '/blog/:slug', '/debug'])
+    // The covers are the exception: pictures of the CMS, passed on so that the city may draw them (venues/board.ts).
+    expect(config.rewrites.map((rule) => rule.source).sort()).toEqual(['/blog', '/blog/:slug', '/debug', '/media/cover/:file'])
   })
 })
 

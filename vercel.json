@@ -4,7 +4,8 @@
   "rewrites": [
     { "source": "/debug", "destination": "/index.html" },
     { "source": "/blog", "destination": "/blog.html" },
-    { "source": "/blog/:slug", "destination": "/blog.html" }
+    { "source": "/blog/:slug", "destination": "/blog.html" },
+    { "source": "/media/cover/:file", "destination": "https://cdn.sanity.io/images/azno30x6/production/:file" }
   ],
   "headers": [
     {
@@ -59,7 +60,7 @@
       ]
     },
     {
-      "source": "/(earth|models|textures|libs|draco|logos|media)/(.*)",
+      "source": "/(city|earth|models|textures|libs|draco|logos|media)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

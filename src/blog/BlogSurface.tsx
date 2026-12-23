@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { BlogHeaderLogo } from './BlogHeaderLogo'
 import { SiteMenuLayer, SiteMenuStage } from '../components/SiteMenu'
 import type { HeaderMenuState } from '../corner-logo/headerMenuTiming'
 import { SiteHeader } from '../components/SiteHeader'
-import { AuditSection } from '../components/AuditSection'
+import { SiteNav } from '../components/SiteNav'
 import { ContactSection } from '../components/ContactSection'
 import { LegalPanel } from '../components/LazyLegalPanel'
 import { ConsentBanner } from '../components/ConsentBanner'
@@ -66,10 +67,10 @@ function BackControl({ label, onClick }: { label: string; onClick: () => void })
  *
  * It is the SITE's header (components/SiteHeader.tsx, 2026-09-03) in its blog
  * dress — paper, a hairline, the mark centred where the scene draws its 3D logo
- * — carrying the two doors every surface carries, Contacto and Auditoría. Both
- * sections mount HERE, in the blog, with their own ids: in a warm session App's
- * copies sit hidden and inert behind this page, and a cold `blog.html` has no
- * App at all. This component still knows nothing about which document it is in.
+ * — carrying what every surface carries, the site's sections and Contacto. The
+ * form mounts HERE, in the blog, with its own ids: in a warm session the home's
+ * copy sits hidden and inert behind this page, and a cold `blog.html` has no
+ * home at all. This component still knows nothing about which document it is in.
  *
  * On the INDEX there is nowhere for a mark or a search icon to go — the search
  * field is already on the page and the mark would link to the page you are on —
@@ -95,7 +96,6 @@ function TopBar({
   markUpgrade: boolean
 }) {
   const [actionsHost, setActionsHost] = useState<HTMLElement | null>(null)
-  const [auditOpen, setAuditOpen] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
   const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null)
 
@@ -109,7 +109,7 @@ function TopBar({
         hasActions
         menuHost={menuHost}
         onMenuStateChange={onMenuStateChange}
-        panelOpen={auditOpen || contactOpen || legalDoc !== null}
+        panelOpen={contactOpen || legalDoc !== null}
         onActionsHost={setActionsHost}
         // Both hosts render the same control; only what it does differs, and on
         // an article it goes to the index rather than out of the blog.
@@ -146,24 +146,14 @@ function TopBar({
         }
       />
 
-      {/* Contacto first: portals append in mount order and it sits to the LEFT
-          of the Auditoría box. The blog has no scene to recompose and no global
-          Escape handler to stand down, hence `recomposesScene={false}`.
-          Both forms report their state to the shared header. */}
+      {/* The sections first: portals append in mount order. */}
+      {actionsHost && createPortal(<SiteNav current="blog" />, actionsHost)}
       <ContactSection
         ready
         triggerHost={actionsHost}
         idPrefix="blog-contact"
-        suppressed={auditOpen}
+        suppressed={false}
         onOpenChange={setContactOpen}
-        onOpenLegal={setLegalDoc}
-      />
-      <AuditSection
-        ready
-        triggerHost={actionsHost}
-        idPrefix="blog-audit"
-        recomposesScene={false}
-        onOpenChange={setAuditOpen}
         onOpenLegal={setLegalDoc}
       />
       <LegalPanel doc={legalDoc} idPrefix="blog-legal" onClose={() => setLegalDoc(null)} />

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { readConsent, subscribeConsent, writeConsent, type ConsentCategory } from '../app/consent'
 import './cookiePreferences.css'
 import { COOKIE_COPY as copy } from '../content/site'
+import { HOME_SCENE } from '../home/homeScene'
 
 type Choices = Record<ConsentCategory, boolean>
 const empty: Choices = { preferences: false, analytics: false }
@@ -30,7 +31,8 @@ export function CookiePreferences() {
       {([
         ['preferences', copy.preferencesTitle, copy.preferencesBody],
         ['analytics', copy.analyticsTitle, copy.analyticsBody],
-      ] as const).map(([key, title, description]) => (
+        // Only the universe has an introduction to remember.
+      ] as const).filter(([key]) => key !== 'preferences' || HOME_SCENE === 'universe').map(([key, title, description]) => (
         <label className="cookie-preferences__row" key={key}>
           {/* Named by the title and described by the rest: an aria-label of the
               title alone used to silence the description (F14 of the

@@ -224,6 +224,45 @@
     font-size: 24px;
   }
 
+  /* The sections, large, and under them the ask as it is on the line. */
+  .site-menu-layer .site-nav {
+    order: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+  }
+  .site-menu-layer .site-nav a {
+    height: auto;
+    padding: 8px 0;
+    font-size: clamp(36px, 11vw, 46px);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-shadow: none;
+    animation: none;
+  }
+  .site-menu-layer .site-nav a::after { bottom: 4px; }
+  .site-menu-layer .site-header__end > .site-nav {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 240ms ease,
+      transform 360ms var(--menu-3d-ease-in);
+  }
+  .site-menu-layer .site-header__end > .contact-trigger:not(:has(~ .audit-trigger)) {
+    align-items: center;
+    justify-content: center;
+    height: 56px;
+    padding: 0;
+    border-radius: 8px;
+    background: #fff;
+    color: #0b0e16;
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+  .site-menu-layer .contact-trigger:not(:has(~ .audit-trigger)) > :is(.site-menu-arrow, .site-menu-caption) { display: none; }
+  .site-menu-layer .site-header__end > .contact-trigger:not(:has(~ .audit-trigger))::before { content: none; }
+
   .site-menu-layer .site-menu-arrow {
     display: block;
     position: absolute;
