@@ -1,12 +1,13 @@
 /** Going into a building and coming back: the flight to its gate, the building's own show, and who listens to the hand. */
 import * as THREE from 'three'
+import { nextPicture } from '../shaders'
 import { GATES, type Items, type Venue, type VenueHost, type VenueId } from './venue'
 
 /** What the page needs to know: where the visitor is, and what is in front of them. */
 export interface VisitState { id: VenueId; index: number; count: number; /** Past the gate, with the show running. */ inside: boolean }
 
 type Shared = Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' | 'materials' | 'shared' | 'data' | 'still' | 'small' | 'warm'>
-interface Handlers { onVisit(state: VisitState | null): void; onChoose(id: VenueId, index: number): void; /** Back in the air, over this point of the ground. */ onOut(x: number, z: number): void }
+interface Handlers { /** Nobody is touching the city: a good moment to work. */ quiet(): boolean; onVisit(state: VisitState | null): void; onChoose(id: VenueId, index: number): void; /** Back in the air, over this point of the ground. */ onOut(x: number, z: number): void }
 
 const OPENERS: { [K in VenueId]: () => Promise<(host: VenueHost<Items[K][number]>) => Promise<Venue>> } = {
   cases: async () => (await import('./arena')).openArena,
@@ -34,6 +35,17 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     if (next) { const go = next; next = null; go() } else handlers.onOut(x, z)
   }
 
+  /** `visit`: the one it is made for, or 0 while there is none. */
+  const make = <K extends VenueId>(which: K, items: Items[K], visit: { turn: number }): Promise<Venue> => OPENERS[which]().then((opener) => opener({
+    ...shared, items,
+    rest: async () => { do await nextPicture(); while (!visit.turn && (id || !handlers.quiet())) },
+    // With the camera already at the gate there is nothing left to stop.
+    together: () => (!visit.turn ? 1 : clock < length ? 4 : 16),
+    onShow: (index) => { if (visit.turn === turn) say({ index }) },
+    onChoose: (index) => { if (visit.turn === turn) handlers.onChoose(which, index) },
+  }))
+  let expected: { id: VenueId; items: unknown; venue: Promise<Venue>; turn: number } | null = null
+
   const open = <K extends VenueId>(which: K, items: Items[K]): void => {
     if (id === which && !leaving) return
     if (id) { next = () => open(which, items); leave(); return }
@@ -50,11 +62,10 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     length = still ? 0.01 : Math.min(4.2, 1.9 + away / 520)
     state = { id: which, index: 0, count: items.length, inside: false }
     handlers.onVisit(state)
-    void OPENERS[which]().then((opener) => opener({
-      ...shared, items,
-      onShow: (index) => { if (me === turn) say({ index }) },
-      onChoose: (index) => { if (me === turn) handlers.onChoose(which, index) },
-    })).then((opened) => {
+    const early = expected?.id === which && expected.items === items ? expected : null, visit = early ?? { turn: 0 }
+    visit.turn = me
+    if (early) expected = null
+    void (early?.venue ?? make(which, items, visit)).then((opened) => {
       if (me !== turn) { opened.dispose(); return }
       venue = opened
       if (leaving) out()
@@ -74,7 +85,17 @@ export function createVisits(shared: Shared, handlers: Handlers) {
 
   return {
     open, leave,
+    /** Makes one before anybody asks for it, in the moments when nobody touches the city. */
+    expect<K extends VenueId>(which: K, items: Items[K]): void {
+      if (expected || id === which) return
+      const visit = { turn: 0 }, venue = make(which, items, visit)
+      expected = Object.assign(visit, { id: which, items, venue })
+      // If it could not be, it is made again when somebody goes.
+      venue.catch(() => { if (expected?.venue === venue) expected = null })
+    },
     get id(): VenueId | null { return id },
+    /** On the way to one that is still being made. */
+    get coming(): boolean { return id !== null && !venue },
     /** What to draw instead of the city, once in. */
     get indoors(): THREE.Scene | null { return clock >= length ? (venue?.indoors ?? null) : null },
     go(step: number): void { if (venue && state && !leaving) venue.go(state.index + step) },
@@ -99,7 +120,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
       if (leaving && venue.left) out()
       return id !== null
     },
-    dispose(): void { turn += 1; venue?.dispose(); venue = null; id = null },
+    dispose(): void { turn += 1; venue?.dispose(); void expected?.venue.then((one) => one.dispose(), () => {}); venue = expected = id = null },
   }
 }
 export type Visits = ReturnType<typeof createVisits>

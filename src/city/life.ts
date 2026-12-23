@@ -18,7 +18,8 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
   const group = new THREE.Group()
   const random = seeded(1711)
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
-  const CARS = small ? 26 : 60, CAR_REACH = 260
+  const CARS = small ? 22 : 38, CAR_REACH = 260
+  let many = CARS
 
   const fleet = new Fleet(materials, small, town?.lamps)
   group.add(fleet.group)
@@ -81,18 +82,29 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
 
   const drivers: Driver[] = []
   const candidates: number[] = []
-  const choose = (places: Places, eye: THREE.Vector3, from: number, to: number): number => {
-    candidates.length = 0
-    places.around(eye.x, eye.z, from, to, (o) => candidates.push(o))
-    return candidates.length ? pick(candidates) : -1
+  let chosenFrom = Infinity, chosenX = Infinity, chosenZ = Infinity
+  /** Where they may start from here. Found again only when the eye has gone some way. */
+  const choose = (eye: THREE.Vector3, from: number): boolean => {
+    if (from !== chosenFrom || Math.hypot(eye.x - chosenX, eye.z - chosenZ) > 12) {
+      chosenFrom = from
+      chosenX = eye.x
+      chosenZ = eye.z
+      candidates.length = 0
+      roadStarts.around(eye.x, eye.z, from, CAR_REACH, (o) => candidates.push(o))
+    }
+    return candidates.length > 0
   }
   const BUSES = small ? 2 : 4
   // Both ways on paper, but with cars down one side only one of them goes through.
   const waysOf = (path: Path): 1 | -1 => path.way !== 0 ? path.way : lined.has(path) ? 1 : random() < 0.5 ? 1 : -1
+  /** Looked for a few times in each picture, at most: the rest wait for the next one. */
+  let searches = 0
   const newDriver = (eye: THREE.Vector3, from: number, bus: boolean): Driver | null => {
+    if (searches <= 0) return null
+    searches -= 1
+    if (!choose(eye, from)) return null
     for (let tries = bus ? 40 : 14; tries > 0; tries -= 1) {
-      const o = choose(roadStarts, eye, from, CAR_REACH)
-      if (o < 0) return null
+      const o = pick(candidates)
       const path = roads[roadStarts.data[o + 2]!]!
       // Nothing as long as a bus turns into a side street; and most of the rest are on the avenues too.
       if (path.lanes < 2 && (bus || (tries > 1 && random() < 0.6))) continue
@@ -160,7 +172,9 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
 
     people?.update(eye, rider, step)
 
-    while (drivers.length < CARS) {
+    searches = leapt ? 60 : 4
+
+    while (drivers.length < many) {
       const driver = newDriver(eye, 15, drivers.length < BUSES)
       if (!driver) break
       drivers.push(driver)
@@ -237,5 +251,10 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
   }
   /** Those on foot come out: the cars let them cross. */
   const populate = (crowd: Pedestrians): void => { people = crowd; group.add(crowd.group) }
-  return { group, update, drivers, populate }
+  /** Fewer cars, for whom they are too much: from 0, all of them. */
+  const spare = (steps: number): void => {
+    many = Math.round(CARS / (1 + steps))
+    drivers.length = Math.min(drivers.length, many)
+  }
+  return { group, update, drivers, populate, spare }
 }

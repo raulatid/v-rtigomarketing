@@ -17,22 +17,31 @@ const HITCH = 4.5
 const IN_A_ROW = 4
 /** Windows left in peace once it is clear that the pixels were not to blame: about half a minute. */
 const PEACE = 20
-/** Milliseconds a picture should take when the curtain goes up, with room for what is not drawn yet. */
-const COMFORT = 11
+/**
+ * Milliseconds of a picture when the curtain goes up. Over the first it would not flow and gets fewer pixels, under the second
+ * there is room for more. In between nothing is touched: the card is still busy with what has just been sent, and always
+ * says somewhat more than it will cost.
+ */
+const HEAVY = 14, ROOMY = 8
+/** Pictures late with the least pixels before the city itself is made lighter, a step at a time. */
+export const HEAVIEST = 2
 
 export interface Quality {
   readonly pixels: number
+  /** How much of the city has to be left out because with the least pixels it was still too much: from 0 to `HEAVIEST`. */
+  readonly spared: number
   /** The time between two pictures, in milliseconds. True when the size has to change. */
   frame(gap: number): boolean
   /** What one picture costs with the pixels it has now, before anybody sees it. True when the size has to change. */
   measured(cost: number): boolean
 }
 
-export function createQuality(most: number, least: number): Quality {
-  let pixels = most, ceiling = most, clean = 0, skip = SETTLING, wait = PATIENCE
+/** `start`: with how many it begins, until it is known what they cost. */
+export function createQuality(most: number, least: number, start = most): Quality {
+  let pixels = start, spared = 0, ceiling = most, clean = 0, skip = SETTLING, wait = PATIENCE
   let gaps: number[] = [], peace = 0, tried: { share: number; usual: number; from: number } | null = null
   // Two turns of the screen for every picture: since when, with how many pixels, and whether they turned out to have nothing to do with it.
-  let slow: { usual: number; from: number } | null = null, capped = false, stops = 0
+  let slow: { usual: number; from: number } | null = null, capped = false, stops = 0, returned = 0
   const change = (to: number): boolean => {
     const next = Math.max(least, Math.min(most, to)), changed = Math.abs(next - pixels) > pixels * 0.03
     gaps = []
@@ -43,7 +52,9 @@ export function createQuality(most: number, least: number): Quality {
   }
   return {
     get pixels() { return pixels },
-    measured: (cost) => cost > COMFORT && change(pixels * Math.max(0.35, (COMFORT / cost) ** 1.25)),
+    get spared() { return spared },
+    // More if there is room for them: whoever has a good card sees it from the first picture.
+    measured: (cost) => change(pixels * Math.max(0.3, Math.min(2, cost > HEAVY ? HEAVY / cost : cost < ROOMY ? (ROOMY / Math.max(cost, 1)) ** 0.8 : 1))),
     frame(gap) {
       if (gap > AWAY) { gaps = []; skip = SETTLING; return false }
       if (skip > 0) { skip -= 1; return false }
@@ -63,8 +74,10 @@ export function createQuality(most: number, least: number): Quality {
       else {
         slow ??= { usual, from: pixels }
         if (pixels <= least * 1.03) {
+          if (spared < HEAVIEST) { spared += 1; skip = SETTLING; return false }
           // With the least it goes just as slow: it is the screen, as a telephone that is saving its battery. They are given back for good.
           capped = usual > slow.usual * 0.85
+          if (capped) spared = 0
           return capped && change(slow.from)
         }
       }
@@ -72,12 +85,17 @@ export function createQuality(most: number, least: number): Quality {
         // It costs the same with fewer pixels: they are given back.
         const { from } = tried
         tried = null
+        // Once may be another program's doing. Twice, and it is the city itself that weighs.
+        returned += 1
+        if (returned > 1) { returned = 0; spared = Math.min(HEAVIEST, spared + 1) }
         peace = PEACE
         return change(from)
       }
       tried = null
       peace -= 1
       if (always || (late > FORGIVEN && peace < 0)) {
+        // Nothing left to take from the picture: it is taken from the city.
+        if (pixels <= least * 1.03) { spared = Math.min(HEAVIEST, spared + 1); return false }
         tried = { share, usual, from: pixels }
         // What it could not do now it may do later, but it is not asked again soon.
         ceiling = pixels * 0.95

@@ -99,7 +99,7 @@ function hedge(m: Mason, islet: readonly Point[], off: number, h: number, thick:
 }
 
 /** A palm not yet old: a ringed trunk and a crown of leaves that arch and hang. */
-function palm(m: Mason, x: number, z: number, h: number): void {
+export function palm(m: Mason, x: number, z: number, h: number): void {
   world(m)
   closer(m, 1, () => {
     m.turned(x, z, 0.1, [[0.3, 0], [0.21, 0.5], [0.18, h - 0.6], [0.27, h - 0.25], [0, h]], paint(0x5a4732, 'plaster'), 7)

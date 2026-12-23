@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
-import { send } from './arrivals'
+import { describe, expect, it, vi } from 'vitest'
+import { createArrivals, send } from './arrivals'
 
 const camera = new THREE.Camera()
 const cardThat = (render: (object: THREE.Object3D) => void) =>
@@ -31,5 +31,21 @@ describe('what is only put out near the visitor', () => {
     reset()
     expect(() => send(cardThat(() => { throw new Error('lost') }), camera, group)).toThrow('lost')
     expect([rail.count, leaves.geometry.instanceCount, rail.visible]).toEqual([0, 0, false])
+  })
+})
+
+describe('sending ahead', () => {
+  it('goes on with the rest of the line when the card refuses a piece', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {}), sent: THREE.Object3D[] = []
+    const renderer = Object.assign(cardThat((object) => {
+      sent.push(object)
+      if (object.name === 'gone') throw new TypeError('null is not an object')
+    }), { properties: { get: () => ({}) } })
+    const arrivals = createArrivals({ renderer, camera, scene: new THREE.Scene(), pause: async () => {}, joined() {} }, [])
+    const pieces = ['gone', 'here'].map((name) => Object.assign(new THREE.Mesh(), { name }))
+    await arrivals.sendAll(new THREE.Group().add(...pieces))
+    expect(sent.map(({ name }) => name)).toEqual(['gone', 'here'])
+    expect(said).toHaveBeenCalledOnce()
+    said.mockRestore()
   })
 })

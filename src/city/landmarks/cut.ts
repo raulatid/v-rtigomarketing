@@ -1,11 +1,15 @@
 /** What nothing shows through, on one side; and on the other what the light goes through. It is arithmetic, and is done where the stone is carved. */
+import { type Blocks, intoBlocks } from '../blocks'
 import type { DrawnUpTo, Stone } from './mason'
 
-export type Part = Pick<Stone, 'index' | 'upTo'>
+/** Metres a block of them takes, at most: they are looked at one at a time (`seen.ts`). */
+const SIDE = 40
+
+export type Part = Pick<Stone, 'index' | 'upTo'> & { blocks: Blocks }
 export type Cut = readonly [solid: Part, holed: Part]
 
 /** Worked iron, balusters and hedges on one side, and on the other what nothing shows through. Each keeps its four finenesses. */
-export function apart({ index, face, paint, upTo }: Stone): Cut {
+export function apart({ position, index, face, paint, upTo }: Stone): Cut {
   const solid = new Uint32Array(index.length), holed = new Uint32Array(index.length), solidTo: DrawnUpTo = [0, 0, 0, 0], holedTo: DrawnUpTo = [0, 0, 0, 0]
   let s = 0, h = 0, i = 0
   upTo.forEach((end, fineness) => {
@@ -17,5 +21,6 @@ export function apart({ index, face, paint, upTo }: Stone): Cut {
     solidTo[fineness] = s
     holedTo[fineness] = h
   })
-  return [{ index: solid.slice(0, s), upTo: solidTo }, { index: holed.slice(0, h), upTo: holedTo }]
+  const part = (corners: Uint32Array, to: DrawnUpTo): Part => ({ index: corners, upTo: to, blocks: intoBlocks(corners, position, to, SIDE) })
+  return [part(solid.slice(0, s), solidTo), part(holed.slice(0, h), holedTo)]
 }

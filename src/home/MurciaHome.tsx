@@ -116,7 +116,8 @@ export function MurciaHome() {
         ])
         if (gone) return
         const clients = withFigures(cases.CASE_STUDIES)
-        setContent({ services: staged(offered(services.SERVICES), clients), cases: clients, blog: blog.BLOG_POSTS })
+        const shown = { services: staged(offered(services.SERVICES), clients), cases: clients, blog: blog.BLOG_POSTS }
+        setContent(shown)
         city = await engine.createCity({
           canvas, base: '/city/', still: prefersReducedMotion(), festive: season.isChristmas(new Date()),
           onProgress: (value) => { curtain.progress(value); if (SCOOTER && !gone) setShare(value) },
@@ -130,9 +131,14 @@ export function MurciaHome() {
         await curtain.lift()
         if (gone || dropped) return
         setLoaded({ city, map, places: places.PLACES })
+        void city.expect('services', shown.services)
       } catch (error) {
         console.error('[home] the city did not load', error)
-        if (!gone) { setFailed(true); void curtain.lift(true); retry() }
+        if (gone) return
+        setFailed(true)
+        void curtain.lift(true)
+        // Without a graphics card there is no use in asking again: the painted city and the plain sheets have it all.
+        if ((error as Error).name !== 'NoCard') retry()
       }
     })()
     return () => {

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { createQuality } from './quality'
 
 /** A screen of sixty a second, and a computer that takes `fixed` plus so much for every million pixels. */
-const play = (seconds: number, fixed: number, each: number, stolen = 0, period = 1000 / 60) => {
+const play = (seconds: number, fixed: number, each: number, stolen = 0, period = 1000 / 60, light = 0) => {
   const most = 3_400_000
   const quality = createQuality(most, 420_000)
   let spare = 0, late = 0, frames = 0, changes = 0, seed = 7, sum = 0, all = 0
   const chance = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (let clock = 0; clock < seconds * 1000;) {
-    const cost = fixed + (each * quality.pixels) / 1e6
+    const cost = fixed * (1 - light * quality.spared) + (each * quality.pixels) / 1e6
     // Pictures wait for the screen's turn; what one runs over is carried to the next.
     spare += cost
     const turns = Math.max(1, Math.floor(spare / period)) + (chance() < stolen ? 1 : 0)
@@ -19,7 +19,7 @@ const play = (seconds: number, fixed: number, each: number, stolen = 0, period =
     if (clock > seconds * 500) { frames += 1; if (turns > 1) late += 1 }
     if (quality.frame(turns * period)) changes += 1
   }
-  return { pixels: quality.pixels, usual: sum / all, late: late / frames, changes }
+  return { pixels: quality.pixels, usual: sum / all, late: late / frames, changes, spared: quality.spared }
 }
 
 describe('quality', () => {
@@ -58,10 +58,31 @@ describe('quality', () => {
   })
   it('takes a measure before the curtain goes up', () => {
     const quality = createQuality(3_400_000, 420_000)
-    expect(quality.measured(9)).toBe(false)
-    expect(quality.measured(17)).toBe(true)
-    expect(quality.pixels).toBeGreaterThan(1_700_000)
-    expect(quality.pixels).toBeLessThan(2_200_000)
+    // The card is still busy: a little over what it will cost is not a reason to blur the picture.
+    expect(quality.measured(13.5)).toBe(false)
+    expect(quality.measured(28)).toBe(true)
+    expect(quality.pixels).toBe(1_700_000)
+  })
+  it('begins low, and goes up at once where there is room for it', () => {
+    const strong = createQuality(3_400_000, 1_000_000, 2_200_000), fair = createQuality(3_400_000, 1_000_000, 2_200_000)
+    expect(strong.measured(3)).toBe(true)
+    expect(strong.pixels).toBe(3_400_000)
+    expect(fair.measured(11)).toBe(false)
+    expect(fair.measured(20)).toBe(true)
+    expect(fair.pixels).toBeLessThan(1_700_000)
+  })
+  it('spares some of the city when the least pixels are still too many, and not before', () => {
+    // What weighs is the city, not its pixels: with some of it left out, it flows.
+    const { spared, late } = play(90, 18, 1, 0, 1000 / 60, 0.25)
+    expect(spared).toBeGreaterThan(0)
+    expect(late).toBeLessThan(0.05)
+    expect(play(90, 8, 3.3, 0, 1000 / 60, 0.25).spared).toBe(0)
+    expect(play(90, 3, 2, 0, 1000 / 60, 0.25).spared).toBe(0)
+  })
+  it('gives it back if the screen was the slow one', () => {
+    const quality = createQuality(2_300_000, 420_000)
+    for (let i = 0; i < 4000; i += 1) quality.frame(33.3)
+    expect([quality.spared, quality.pixels]).toEqual([0, 2_300_000])
   })
   it('asks nothing of a tab nobody was looking at', () => {
     const quality = createQuality(3_400_000, 420_000)

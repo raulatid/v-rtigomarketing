@@ -5,6 +5,7 @@
  */
 import type * as THREE from 'three'
 import type { Extra } from './extra'
+import { programsOf, writeShaders } from './shaders'
 
 interface Stage {
   renderer: THREE.WebGLRenderer
@@ -48,8 +49,6 @@ function sendAlone(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: TH
   try { send(renderer, camera, mesh) } finally { mesh.children = children }
 }
 
-type Programs = { currentProgram?: { isReady(): boolean } }
-const programsOf = (renderer: THREE.WebGLRenderer, { material }: THREE.Mesh) => [material].flat().map((one) => (renderer.properties.get(one) as Programs).currentProgram)
 const drawn = (root: THREE.Object3D): THREE.Mesh[] => {
   const all: THREE.Mesh[] = []
   root.traverse((one) => { if ((one as THREE.Mesh).material) all.push(one as THREE.Mesh) })
@@ -90,7 +89,8 @@ export function createArrivals({ renderer, scene, camera, pause, joined }: Stage
       if (fresh.length && few) return
       line.shift()
       for (const one of fresh) known.add(one)
-      sendAlone(renderer, camera, mesh)
+      // Only a rehearsal: whatever is wrong with one piece, the picture of the city still comes after it.
+      try { sendAlone(renderer, camera, mesh) } catch (error) { console.error('[city] a piece was not sent ahead', error) }
       if (fresh.length) return
     }
   }
@@ -109,7 +109,7 @@ export function createArrivals({ renderer, scene, camera, pause, joined }: Stage
       const extra = waiting.shift()
       await pause()
       if (!extra) continue
-      await renderer.compileAsync(extra.object, camera, scene)
+      await writeShaders({ renderer, camera, rest: pause }, extra.object, scene)
       await sendAll(extra.object)
       scene.add(extra.object)
       joined(extra)

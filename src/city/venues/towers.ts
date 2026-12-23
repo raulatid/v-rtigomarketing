@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three'
 import { fronts } from '../landmarks/twinTowers'
+import { writeShaders } from '../shaders'
 import { Board, picture, siteType } from './board'
 import { aside } from './stroke'
 import { createBody } from './towersBody'
@@ -207,7 +208,7 @@ export const openTowers: OpenVenue<Post> = async (host) => {
   await nextFrame()
   for (const one of stretches.slice(0, 3)) { deal(); renderer.initTexture(one.board.texture); await nextFrame() }
   body.group.add(group)
-  await renderer.compileAsync(body.group, camera, scene)
+  await writeShaders({ renderer, camera, rest: nextFrame, together: host.together }, body.group, scene)
   await host.warm(body.group)
   body.stand()
   onShow(0)

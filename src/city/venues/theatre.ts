@@ -10,6 +10,7 @@ import type { Service } from '../../content/types'
 import { MAP_MIN, MAP_SIZE } from '../format'
 import { Mason } from '../landmarks/mason'
 import { raise } from '../landmarks/raise'
+import { kinds, programsOf, type Writer, writeShaders } from '../shaders'
 import { siteType } from './board'
 import { DOORS, doorLeaf, FACADE, FLOOD, gateLeaf, onArch, PORCH, STEPS, through } from './theatreDoors'
 import { type Act, cue } from './theatreCue'
@@ -38,7 +39,6 @@ const LAST = { wide: -11.5, tall: -12.8 }
 
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
-const frame = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => resolve()) })
 
 /** One leaf that turns on its hinge. The city's stone has no matrix of its own, so its corners are moved. */
 function leaf(material: THREE.Material, hinge: number, d: number, way: 1 | -1, carve: (m: Mason) => void) {
@@ -74,7 +74,7 @@ function leaf(material: THREE.Material, hinge: number, d: number, way: 1 | -1, c
 }
 
 export const openTheatre: OpenVenue<Service> = async (host) => {
-  const { items, scene, camera, renderer, materials, shared, still, small } = host, count = items.length, upright = (): boolean => camera.aspect < 1.1
+  const { items, scene, camera, renderer, materials, shared, still, small, rest: frame } = host, count = items.length, upright = (): boolean => camera.aspect < 1.1
   const type = await siteType()
   // Nobody crosses in front of whoever goes in: for those on foot, the way to the doors is wall for as long as the visit lasts.
   const { mask } = host.data, taken: [number, number][] = []
@@ -98,17 +98,16 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const stuff = new THREE.ShaderMaterial({ uniforms, vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide })
   const hall = await buildHall(stuff, small, breathe)
   const acts = items.map((item): Act => ('set' in item ? item as Act : { ...item, set: 'plain', headline: item.title, lead: item.body, proof: null, wins: [] }))
+  const writer: Writer = { renderer, camera, rest: frame, together: host.together }
   /** The same shaders again, for the target where the boards see the stage. */
   const forBoards = (whose: Stage): Promise<unknown> => {
     // What they never show needs no shader for them.
     const away: THREE.Object3D[] = [], from = new Map<THREE.Object3D, THREE.Object3D>()
     whose.group.traverse((one) => { if (one.userData.alone && one.parent && !one.parent.userData.alone) { away.push(one); from.set(one, one.parent) } })
     for (const one of away) one.removeFromParent()
-    renderer.setRenderTarget(whose.mirror)
-    const ready = renderer.compileAsync(whose.group, camera)
-    renderer.setRenderTarget(null)
+    const all = kinds(whose.group)
     for (const one of away) from.get(one)!.add(one)
-    return ready
+    return writeShaders(writer, all, whose.group, whose.mirror)
   }
   const mount = (): Stage => buildStage({ items: acts, type, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide, city: { scene, materials } })
   let tall = upright(), stage = mount()
@@ -166,7 +165,9 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   // Every shader, every texture and every corner on the card before anybody goes in.
   const trial = stage.trial()
   stage.group.add(trial)
-  await Promise.all([renderer.compileAsync(inside, camera), renderer.compileAsync(city, camera, scene), forBoards(stage)])
+  await writeShaders(writer, inside, inside)
+  await writeShaders(writer, city, scene)
+  await forBoards(stage)
   for (const texture of [relief, pictures, ...stage.prints]) { renderer.initTexture(texture); await frame() }
   // One triangle of each solid under the pavement, in the city's own frame: the card takes the whole of it, and makes
   // ready to draw it. Without this the first steps inside stumble.
@@ -177,8 +178,12 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     known.add(key)
     tastes.push(mesh)
   })
-  for (let i = 0; i < tastes.length; i += 4) {
-    const few = tastes.slice(i, i + 4).map((mesh) => {
+  // One shader in each picture: the card finishes it now, the first time it is drawn. Of what it knows already, four.
+  const met = new Set<unknown>()
+  while (tastes.length) {
+    const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one))))
+    const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
+      for (const one of programsOf(renderer, mesh)) met.add(one)
       const taste = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
       taste.userData = { start, many }
       taste.geometry.setDrawRange(0, 3)
@@ -194,6 +199,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   stage.group.remove(trial)
   await stage.rehearse(camera, inside, frame)
 
+  city.visible = false
   scene.add(city)
 
   // --- The light that comes out of the doors ---------------------------------------------------------------------
@@ -228,7 +234,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   }
   const eye = gate.clone(), aim = new THREE.Euler(0, 0, 0, 'YXZ'), start = new THREE.Vector3(), startAim = { yaw: 0, pitch: 0, fov: 0 }
   let clock = still ? IN - 0.4 : 0, now = 0, index = 0, indoors = false, left = false, leaving = -1, fov = camera.fov, fromStreet = false
-  const firstFov = camera.fov
+  let firstFov = 0
 
   // --- The hand ----------------------------------------------------------------------------------------------------------
   const look = { yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0, held: false }, pointer = { x: 0, y: 0, at: -9 }, drift = { x: 0, y: 0 }
@@ -359,7 +365,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       await next.prepare(at, breathe)
       const samples = next.trial()
       next.group.add(samples)
-      await Promise.all([renderer.compileAsync(next.group, camera, inside), forBoards(next)])
+      await writeShaders(writer, next.group, inside)
+      await forBoards(next)
       next.group.remove(samples)
       if (gone) { next.dispose(); return }
       next.lights = stage.lights
@@ -375,6 +382,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
 
   const step = (elapsed: number, seconds: number): void => {
     now = seconds
+    // It may have been ready for a while: only now is there somebody at the door.
+    if (!city.visible) { city.visible = true; firstFov = fov = camera.fov }
     if (upright() !== tall && !turning && leaving < 0) void turnRound()
     if (leaving >= 0) goOut(elapsed)
     else if (clock < IN) { clock = Math.min(IN, clock + elapsed); walk() }

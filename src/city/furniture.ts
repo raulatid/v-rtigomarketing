@@ -225,7 +225,6 @@ class Kind {
       crowd.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, 1, 1, 1, this.coloured ? TONES[d[o + 4]!] : undefined)
     })
     crowd.finish()
-    crowd.mesh.visible = crowd.mesh.count > 0
   }
 }
 

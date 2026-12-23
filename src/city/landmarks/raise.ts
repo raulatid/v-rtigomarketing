@@ -1,9 +1,10 @@
 /** From carved stone to something the renderer draws. */
 import * as THREE from 'three'
+import { onlySeen } from '../seen'
 import { handOver } from '../shape'
 import type { Landmark } from '.'
 import { apart, type Cut, type Part } from './cut'
-import type { DrawnUpTo, Stone } from './mason'
+import type { Stone } from './mason'
 
 export function raise({ position, face, paint, wash, index, upTo }: Stone, material: THREE.Material): THREE.Mesh {
   const geometry = new THREE.BufferGeometry()
@@ -25,11 +26,14 @@ export interface Stones { monument: THREE.ShaderMaterial; monumentFar: THREE.Sha
   beside: { ready: boolean } }
 /** One that stands in the city: its stone, and as a child of it whatever can be seen through. */
 export function stand(stone: Stone, { monument, monumentFar, lace, laceFar, beside }: Stones, cut: Cut = apart(stone)): THREE.Mesh {
-  const [solid, holed] = cut, mesh = farther(raise({ ...stone, ...solid }, monumentFar), monument, monumentFar, beside)
-  if (!holed.index.length) return mesh
-  const railings = farther(new THREE.Mesh(handOver(openwork(mesh.geometry, holed)), laceFar), lace, laceFar, beside, mesh)
+  const [solid, holed] = cut, mesh = onlySeen(farther(raise({ ...stone, ...solid }, monumentFar), monument, monumentFar, beside), reachOf)
+  mesh.userData.blocks = solid.blocks
+  const railings = onlySeen(farther(new THREE.Mesh(handOver(openwork(mesh.geometry, holed)), laceFar), lace, laceFar, beside, mesh), reachOf)
+  railings.userData.blocks = holed.blocks
   railings.userData.upTo = holed.upTo
   railings.matrixAutoUpdate = false
+  // There may be none until its detail comes.
+  railings.visible = holed.index.length > 0
   mesh.add(railings)
   return mesh
 }
@@ -48,13 +52,34 @@ export function refine(mesh: THREE.Mesh, { stone, cut: [solid, holed] }: Pick<La
   // Where it stands was measured already, and whoever measured it remembers.
   mesh.geometry.boundingSphere = boundingSphere
   mesh.geometry.boundingBox = boundingBox
-  mesh.userData.upTo = solid.upTo
+  Object.assign(mesh.userData, { upTo: solid.upTo, blocks: solid.blocks })
   if (railings) {
     railings.geometry.dispose()
     railings.geometry = handOver(openwork(mesh.geometry, holed))
-    railings.userData.upTo = holed.upTo
+    Object.assign(railings.userData, { upTo: holed.upTo, blocks: holed.blocks })
+    railings.visible = holed.index.length > 0
   }
   before.dispose()
+}
+
+/** From how many metres each fineness is told, on a picture as fine as the city is ever drawn: from further it is thinner than a pixel. */
+const REACH = [Infinity, 500, 270, 150] as const
+const reach: number[] = [...REACH]
+/** The ripples of the river have no use for mouldings. */
+const PLAIN = [Infinity, 0, 0, 0] as const
+const reachOf = (camera: THREE.Camera): readonly number[] => (camera.layers.isEnabled(0) ? reach : PLAIN)
+/**
+ * `sharp`: 1 for the finest picture, and less for a smaller one. Railings of which nothing is told from here are not asked
+ * for at all: with nothing to draw, putting on their material would cost the same.
+ */
+export function trimTo(sharp: number, eye: THREE.Vector3, landmarks: THREE.Group): void {
+  REACH.forEach((far, fineness) => { reach[fineness] = far * sharp })
+  for (const { children } of landmarks.children) {
+    const railings = children[0] as THREE.Mesh | undefined
+    if (!railings) continue
+    const { upTo } = railings.userData as { upTo: Part['upTo'] }, { center, radius } = railings.geometry.boundingSphere!, away = eye.distanceTo(center) - radius
+    railings.visible = upTo.some((end, fineness) => end > (upTo[fineness - 1] ?? 0) && away < reach[fineness]!)
+  }
 }
 
 /** How many metres of stone a pixel takes where a landmark changes to the short half of its shader. */
@@ -72,15 +97,4 @@ function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.Shader
     mesh.material = worn ?? (!beside.ready || (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 > AFAR * height.value * camera.projectionMatrix.elements[5]! ? far : near)
   }
   return mesh
-}
-
-/** Leaves out of each landmark what would be thinner than a pixel from here. `sharp`: 1 for a picture as fine as the city is ever drawn, and less for a smaller one. */
-export function trimTo(eye: THREE.Vector3, landmarks: THREE.Group, sharp = 1): void {
-  for (const child of landmarks.children) {
-    const { geometry, userData } = child as THREE.Mesh, { center, radius } = geometry.boundingSphere!
-    const away = eye.distanceTo(center) - radius, upTo = userData.upTo as DrawnUpTo
-    const fineness = away < 150 * sharp ? 3 : away < 270 * sharp ? 2 : away < 500 * sharp ? 1 : 0, railings = child.children[0] as THREE.Mesh | undefined
-    geometry.setDrawRange(0, upTo[fineness])
-    railings?.geometry.setDrawRange(0, (railings.userData.upTo as DrawnUpTo)[fineness])
-  }
 }

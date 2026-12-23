@@ -15,6 +15,7 @@ import type { Order } from './landmarksWorker'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
 import { createQuality } from './quality'
+import { nextPicture, writeShaders } from './shaders'
 import { Orbit } from './orbit'
 import { createNamer, PLACES, type Place } from './places'
 import { advance, nearestFree, type Controls, type Ride } from './ride'
@@ -30,6 +31,10 @@ import { buildBeacons } from './venues/beacons'
 import type { Items, VenueId } from './venues/venue'
 import { createVisits, venueUnder, type VisitState } from './venues/visits'
 import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
+import { cardOf, type Strength, strengthOf } from './strength'
+
+/** The processor pretends to be the card: a picture every second or two is worse than none, and it is no use asking again. */
+export class NoCard extends Error { override name = 'NoCard' }
 
 export interface CityOptions {
   canvas: HTMLCanvasElement
@@ -41,6 +46,8 @@ export interface CityOptions {
   festive: boolean
   /** Says in the console what is wrong with a shader: for whoever is writing them. */
   checked?: boolean
+  /** How much city, for whoever measures: otherwise the graphics card says. */
+  strength?: Strength
   onProgress(share: number): void
   /** Once a frame, while riding. */
   onRide?(ride: Readonly<Ride>): void
@@ -51,14 +58,18 @@ export interface CityOptions {
 }
 
 /**
- * Pixels drawn: the most, past which nobody sees them and everybody pays, and the least, under which it shows. The
- * city may stumble on a slow computer; it may not look out of focus on any.
+ * Pixels drawn: the most, past which nobody sees them and everybody pays; the least, under which it shows too much; and
+ * with how many it begins, until it is known what they cost here. It flows first, and then it is as sharp as it can be.
  */
-const PIXELS = { large: [3_400_000, 2_300_000], small: [1_300_000, 420_000] } as const
+const PIXELS = { full: [3_400_000, 1_000_000, 2_200_000], light: [2_600_000, 700_000, 1_300_000], phone: [2_300_000, 420_000, 1_300_000] } as const
+/** No screen shows more than this many of them for each of its CSS pixels, however fine it is. */
+const FINEST = { phone: 2.6, desk: 2 } as const
 /** Metres from which a telephone is spared what is painted on the roads. */
 const LANES = 230
 const EYE = 1.76
 const TAKE_OFF = 2.4
+/** Milliseconds without a hand on the city before working on what nobody has asked for yet. */
+const QUIET = 700
 
 /** The second of the flight the home opens on: the tower with the river below and the Fuertes towers behind it. */
 export const ENTRY = 14.9
@@ -72,8 +83,15 @@ const breathe = (): Promise<void> => new Promise((done) => {
 
 export async function createCity(options: CityOptions) {
   const { canvas, base } = options
-  const small = Math.min(screen.width, screen.height) < TELEPHONE
+  const phone = Math.min(screen.width, screen.height) < TELEPHONE
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false })
+  const strength = options.strength ?? strengthOf(cardOf(renderer.getContext()), { phone, memory: (navigator as { deviceMemory?: number }).deviceMemory, cores: navigator.hardwareConcurrency })
+  if (strength === 'none') {
+    renderer.dispose()
+    throw new NoCard()
+  }
+  /** The city of the telephones, for whatever cannot move the other. */
+  const small = strength === 'light'
   // Asking each shader how it went makes the page wait for it, half a second in all.
   renderer.debug.checkShaderErrors = options.checked ?? false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -103,7 +121,7 @@ export async function createCity(options: CityOptions) {
     masons.onmessage = (event: MessageEvent<Landmark[]>) => resolve(event.data)
   })
   order({ base: folder })
-  const [sheet, above] = picturesFor(base, small), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
+  const [sheet, above] = picturesFor(base, phone), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
   const everything = Promise.all([reading, carving, pictures])
   // Whoever is still building when one of them fails is told of it further down.
   everything.catch(() => {})
@@ -123,7 +141,8 @@ export async function createCity(options: CityOptions) {
   scene.add(buildSky(materials), horizon.group)
   hangMoon(materials.sky, canvas.clientHeight > canvas.clientWidth)
   shared.uSnow.value = options.festive ? 1 : 0
-  if (options.festive) scene.add(buildSnowfall(materials, 34, small ? 3500 : 9000), buildSnowfall(materials, 150, small ? 2500 : 9000))
+  const snowfall = options.festive ? [buildSnowfall(materials, 34, small ? 3500 : 7000), buildSnowfall(materials, 150, small ? 2500 : 7000)] : []
+  scene.add(...snowfall)
   void announce()
   await breathe()
   shared.uSigns.value = paintSigns()
@@ -208,7 +227,14 @@ export async function createCity(options: CityOptions) {
     // Some brought their own lamps: the map of the light goes to the card again.
     if (lit.some((value, i) => value !== data.light[i])) light.needsUpdate = true
     await polish()
-    if (!small) await announce(materials.ground, materials.monument, materials.lace)
+    if (!small) {
+      const near = [materials.ground, materials.monument, materials.lace]
+      const samples = [tiles.group.children.find((one) => (one as THREE.Mesh).material === materials.farGround), landmarks.children[0], landmarks.children[0]]
+      const all = new THREE.Group().add(...near.map((material, i) => new THREE.Mesh((samples[i] as THREE.Mesh).geometry, material)))
+      await writeShaders({ renderer, camera, rest: nextPicture }, all, scene)
+      // And drawn with once, on something small, or the first street would stop to wait for them.
+      await arrivals.sendAll(all)
+    }
     materials.beside.ready = !small
     complete = true
   })().catch((error: unknown) => console.error('[city] it stays as it is', error)))
@@ -223,7 +249,7 @@ export async function createCity(options: CityOptions) {
     await breathe()
     const people = buildPeople(paths, terrain, materials, small)
     // Compiled before they are in the scene: otherwise the next frame waits for their shaders.
-    for (const { group } of [benches, people]) await renderer.compileAsync(group, camera, scene)
+    for (const { group } of [benches, people]) await writeShaders({ renderer, camera, rest: nextPicture }, group, scene)
     furniture = benches
     scene.add(benches.group)
     life?.populate(people)
@@ -241,11 +267,20 @@ export async function createCity(options: CityOptions) {
   })().catch((error: unknown) => { fetching = null; throw error }))
 
   // --- The picture's size ---------------------------------------------------------------
-  const [most, least] = PIXELS[small ? 'small' : 'large'], quality = createQuality(most, least)
-  let ratio = 0
+  const [most, least, start] = PIXELS[phone ? 'phone' : strength], quality = createQuality(most, least, start), finest = FINEST[phone ? 'phone' : 'desk']
+  let ratio = 0, spared = 0
+  /** What is left out when with the least pixels it was still too much: first what falls and what goes about, and then what is told from close by. */
+  const spare = (): void => {
+    spared = quality.spared
+    for (const { geometry } of snowfall) geometry.setDrawRange(0, Math.round(geometry.getAttribute('position').count / (1 + spared)))
+    life?.spare(spared)
+    tiles.street.plain = spared > 0
+    materials.beside.ready &&= !spared
+  }
   const resize = (): void => {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
-    ratio = Math.max(1, Math.min(devicePixelRatio, 2, Math.sqrt(quality.pixels / (width * height))))
+    // Under one of each, on a slow computer with a large screen, before going at jolts.
+    ratio = Math.max(0.6, Math.min(devicePixelRatio, finest, Math.sqrt(quality.pixels / (width * height))))
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
@@ -286,8 +321,9 @@ export async function createCity(options: CityOptions) {
 
   // The flight is on its own until somebody takes hold of the city; from then on it is theirs.
   const orbit = new Orbit()
-  let held = false, landing = 1, climb = TAKE_OFF
+  let held = false, landing = 1, climb = TAKE_OFF, touched = 0
   const hold = (): Orbit => {
+    touched = performance.now()
     if (!held) {
       const { x, y, z } = camera.position
       orbit.take({ x, y, z, atX: 0, atY: lookingAt(), atZ: 0 })
@@ -333,6 +369,7 @@ export async function createCity(options: CityOptions) {
 
   // --- The three buildings that open ----------------------------------------------------
   const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small, warm: arrivals.sendAll }, {
+    quiet: () => complete && landing >= 1 && performance.now() - touched > QUIET,
     onVisit: (state) => options.onVisit?.(state),
     onChoose: (id, index) => options.onChoose?.(id, index),
     onOut(x, z) {
@@ -373,10 +410,10 @@ export async function createCity(options: CityOptions) {
   const near = (): void => {
     street.update(camera.position, camera)
     furniture?.update(camera.position)
-    trimTo(camera.position, landmarks, Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1))
+    trimTo(Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1) * (1 - 0.3 * spared), camera.position, landmarks)
     if (sierra) sierra.visible = facesSierra(camera)
     // Further off, a telephone's screen does not tell a lane from the next.
-    if (small) for (const cell of roads?.children ?? []) {
+    if (phone || spared) for (const cell of roads?.children ?? []) {
       const { center, radius } = (cell as THREE.Mesh).geometry.boundingSphere!
       cell.visible = camera.position.distanceTo(center) - radius < LANES
     }
@@ -440,7 +477,7 @@ export async function createCity(options: CityOptions) {
   const draw = (): void => {
     renderer.info.reset()
     // It chooses once and for all what it reflects: when everything is there.
-    if (!visits.indoors && complete) river.reflect(renderer, scene, camera)
+    if (!visits.indoors && complete) river.reflect(renderer, scene, camera, !small && !spared)
     renderer.clear()
     renderer.render(visits.indoors ?? scene, camera)
     if (riding && ground && flight > 0.72) {
@@ -460,7 +497,9 @@ export async function createCity(options: CityOptions) {
     step(seconds, Math.min(0.05, Math.max(0.001, gap)))
     arrivals.warm()
     draw()
-    if (quality.frame(gap * 1000)) resize()
+    // While things are still coming, a late picture says nothing of what this computer can do.
+    if (complete && !visits.coming && quality.frame(gap * 1000)) resize()
+    if (quality.spared !== spared) spare()
   }
   resize()
   fly(ENTRY)
@@ -515,6 +554,8 @@ export async function createCity(options: CityOptions) {
     prepare,
     nameAt: createNamer(paths),
     resize, step, near, draw, settle, air, enter,
+    /** Has a building made ready while nobody touches anything, so that going in is only flying there. */
+    expect: <K extends VenueId>(id: K, items: Items[K]): Promise<void> => finish().then(() => visits.expect(id, items)),
     /** Pixels drawn, for whoever measures. */
     get pixels(): number { return quality.pixels },
     run(on: boolean): void {

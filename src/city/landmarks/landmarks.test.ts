@@ -6,13 +6,14 @@ import { type CityIndex, MAP_SIZE, WATER_LEVEL } from '../format'
 import { Terrain } from '../paths'
 import { standLandmarks } from './footings'
 import { carveLandmarks, JOINED } from './index'
-import { raise, trimTo } from './raise'
+import { raise, stand } from './raise'
 
 const index = JSON.parse(gunzipSync(fs.readFileSync('public/city/murcia.json.gz')).toString()) as CityIndex
 const mask = new Uint8Array(MAP_SIZE * MAP_SIZE)
 standLandmarks(index, mask)
 const group = new THREE.Group(), material = new THREE.MeshBasicMaterial()
-for (const { name, stone } of carveLandmarks(index)) group.add(Object.assign(raise(stone, material), { name }))
+const landmarks = carveLandmarks(index)
+for (const { name, stone } of landmarks) group.add(Object.assign(raise(stone, material), { name }))
 const box = (name: string): THREE.Box3 => new THREE.Box3().setFromObject(group.getObjectByName(name)!)
 
 describe('the landmarks', () => {
@@ -46,12 +47,26 @@ describe('the landmarks', () => {
   })
 
   it('draws from the air a fraction of what it draws at their feet', () => {
-    const drawn = (eye: THREE.Vector3): number => {
-      trimTo(eye, group)
-      return group.children.reduce((n, child) => n + (child as THREE.Mesh).geometry.drawRange.count / 3, 0)
+    const wear = new THREE.ShaderMaterial({ uniforms: { uHeight: { value: 1400 } } }), stones = { monument: wear, monumentFar: wear, lace: wear, laceFar: wear, beside: { ready: false } }
+    const city = new THREE.Group().add(...landmarks.map(({ stone }) => stand(stone, stones))), camera = new THREE.PerspectiveCamera(46, 1.6, 0.3, 4200)
+    let frame = 0
+    const drawn = (x: number, y: number, z: number): number => {
+      let corners = 0
+      camera.position.set(x, y, z)
+      camera.lookAt(1, 40, 0)
+      camera.updateMatrixWorld()
+      frame += 1
+      const all = [{ info: { render: { frame }, update: (count: number) => { corners += count } }, getContext: () => ({ drawElements: () => {} }) }, null, camera] as unknown as Parameters<THREE.Mesh['onBeforeRender']>
+      city.traverse((one) => {
+        if (!(one as THREE.Mesh).isMesh) return
+        one.onBeforeRender(...all)
+        corners += (one as THREE.Mesh).geometry.drawRange.count
+        one.onAfterRender(...all)
+      })
+      return corners / 3
     }
-    expect(drawn(new THREE.Vector3(-298, 152, 315))).toBeLessThan(600_000)
-    expect(drawn(new THREE.Vector3(0, 3000, 0))).toBeLessThan(350_000)
+    expect(drawn(-298, 152, 315)).toBeLessThan(300_000)
+    expect(drawn(0, 3000, 0)).toBeLessThan(350_000)
   })
 
   it('puts the old bridge over the water, not in it', () => {

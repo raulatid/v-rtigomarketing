@@ -1,6 +1,6 @@
 /** The city's fixed pieces: tiles, cathedral, river with its bridges, sky and snowfall. */
 import * as THREE from 'three'
-import { type DrawnUpTo, Mason } from './landmarks/mason'
+import { Mason } from './landmarks/mason'
 import { stand } from './landmarks/raise'
 import { CROSSINGS, crossed, pond, shores, UPPER_WATER, WEIR } from './landmarks/riverside'
 import type { CityData, Mesh } from './cityWorker'
@@ -8,35 +8,38 @@ import { type CityIndex, WATER_LEVEL } from './format'
 import { buildJets } from './jets'
 import type { Materials } from './materials'
 import { buildRooftops } from './rooftops'
+import { onlySeen } from './seen'
+import { nextPicture, writeShaders } from './shaders'
 import { handOver } from './shape'
 
 const EYE = new THREE.Vector3()
 
+/** All that a wall or a roof is, from wherever; and of the ground, the kerbs only from here on: from further they are less than half a pixel. */
+const WHOLE = [Infinity], LEVEL = [Infinity, 300]
+
 /** `rooftops`: what stands on the roofs, that is not told from afar and may come later. */
-export function buildTiles(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; rooftops: THREE.Group } {
-  const group = new THREE.Group(), rooftops = new THREE.Group(), street = { asked: false, ready: false }
+export function buildTiles(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; rooftops: THREE.Group; street: Street } {
+  const group = new THREE.Group(), rooftops = new THREE.Group(), street: Street = { wanted: false, asked: false, ready: false, plain: false }
   for (const tile of data.tiles) {
     const from = group.children.length
     // Both of the programs seen from the air have to be on the card from the start.
-    if (tile.walls) group.add(shared(meshOf(tile.walls, group.children.length ? materials.distantWall : materials.farWall), materials, street))
-    if (tile.roofs) group.add(meshOf(tile.roofs, materials.roof))
+    if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, group.children.length ? materials.distantWall : materials.farWall), materials, street), () => WHOLE))
+    if (tile.roofs) group.add(onlySeen(meshOf(tile.roofs, materials.roof), () => WHOLE))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
     if (tile.roofs) rooftops.add(buildRooftops(tile.roofs, materials.rooftop, !small))
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
     if (tile.ground) {
-      const { kerbs = 0, index } = tile.ground, mesh = meshOf(tile.ground, materials.farGround, 1), { boundingBox } = mesh.geometry
+      const mesh = meshOf(tile.ground, materials.farGround, 1), { boundingBox } = mesh.geometry
       mesh.onBeforeRender = (_, __, camera) => {
         const off = boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld))
-        // From this far a kerb is less than half a pixel.
-        mesh.geometry.setDrawRange(0, off > 300 ? kerbs : index.length)
-        // And from this far nothing of what the short half of the shader leaves out was being drawn.
+        // From this far nothing of what the short half of the shader leaves out was being drawn.
         mesh.material = off > 90 || !materials.beside.ready ? materials.farGround : materials.ground
       }
-      group.add(mesh)
+      group.add(onlySeen(mesh, () => LEVEL))
     }
   }
-  return { group, rooftops }
+  return { group, rooftops, street }
 }
 
 /**
@@ -47,8 +50,13 @@ export function buildTiles(data: CityData, materials: Materials, small: boolean)
 const BESIDE = 0.015, AFAR = 0.22
 /** Most roofs are no higher: a tower over them does not bring its whole tile near. */
 const ROOFS = 20
+/**
+ * `wanted`: somebody goes about down there. The long program takes a second to be ready the first time it draws, and from
+ * the air, or on the way to a door, nobody tells it from the next. `plain`: this device is better off with the shortest.
+ */
+export interface Street { wanted: boolean; asked: boolean; ready: boolean; plain: boolean }
 /** Each tile looks where it is seen from as it is drawn, and the next picture has it right. */
-function shared(mesh: THREE.Mesh, { wall, farWall, distantWall }: Materials, street: { asked: boolean; ready: boolean }): THREE.Mesh {
+function shared(mesh: THREE.Mesh, { wall, farWall, distantWall }: Materials, street: Street): THREE.Mesh {
   const { min, max } = mesh.geometry.boundingBox!, height = wall.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
   mesh.onBeforeRender = (renderer, scene, camera) => {
     // The river's own eye takes them as they are.
@@ -56,12 +64,12 @@ function shared(mesh: THREE.Mesh, { wall, farWall, distantWall }: Materials, str
     const { x, y, z } = at.setFromMatrixPosition(camera.matrixWorld)
     const off = Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(y - Math.min(max.y, ROOFS), 0), Math.max(min.z - z, 0, z - max.z))
     const px = (off * 2) / (height.value * camera.projectionMatrix.elements[5]!)
-    if (px < BESIDE * 3 && !street.asked) {
+    if (street.wanted && px < BESIDE * 3 && !street.asked) {
       // The long program is for whoever comes down to the street: it is asked for on the way, and nobody waits for it.
       street.asked = true
       setTimeout(() => void renderer.compileAsync(new THREE.Mesh(mesh.geometry, wall), camera, scene as THREE.Scene).then(() => { street.ready = true }))
     }
-    mesh.material = px < BESIDE && street.ready ? wall : px < AFAR ? farWall : distantWall
+    mesh.material = street.wanted && px < BESIDE && street.ready ? wall : px < AFAR && !street.plain ? farWall : distantWall
   }
   return mesh
 }
@@ -77,7 +85,9 @@ function meshOf(source: Mesh, material: THREE.Material, order = 0): THREE.Mesh {
   const [x0, y0, z0, x1, y1, z1] = source.bounds
   geometry.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1))
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere())
-  return still(new THREE.Mesh(geometry, material), order)
+  const mesh = still(new THREE.Mesh(geometry, material), order)
+  mesh.userData.blocks = source.blocks
+  return mesh
 }
 
 function still<T extends THREE.Object3D>(object: T, order = 0): T {
@@ -100,7 +110,7 @@ export const within = (polygons: readonly Line[], x: number, z: number): boolean
 export const MIRROR = 1
 
 /** Draws the banks upside down for the water to use. Before the picture, never in the middle of it. */
-export type Reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => void
+export type Reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, able: boolean) => void
 
 /** Water between its banks: the river on two levels with the weir between them, the race of the mills, and the ponds of the parks. */
 /** `banks`: reeds and fountains, that may come later. */
@@ -231,17 +241,16 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
   const clear = new THREE.Color(), height = materials.water.uniforms.uHeight as { value: number }
   const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), last = new THREE.Vector3(Infinity, 0, 0), looked = new THREE.Vector3()
   let ready = false, asked = false, rested = false
-  /** The landmarks on the banks: ripples have no use for their mouldings. */
-  const carved: { geometry: THREE.BufferGeometry; plain: number }[] = []
   surface.geometry.computeBoundingSphere()
   const fromBank = (x: number, z: number): number => Math.min(...ring.map((a, i) => {
     const b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
     return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
   }))
-  return (renderer, scene, camera) => {
+  return (renderer, scene, camera, able) => {
+    // Who has little to spare makes do with the lamps the shader finds by itself, as in a small window.
+    if (!able) { uniforms.uMirrorTo.value.z = 0; return }
     if (!frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsObject(surface)) return
     renderer.getDrawingBufferSize(size)
-    // A phone makes do with the lamps the shader finds by itself.
     if (size.x < 900) { uniforms.uMirrorTo.value.z = 0; return }
     const before = renderer.getRenderTarget()
     if (!asked) {
@@ -256,16 +265,12 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
         const { min, max } = object.userData.mirrored ? box.copy(geometry.boundingBox!).applyMatrix4(object.matrixWorld) : geometry.boundingBox!
         if (object.frustumCulled && fromBank((min.x + max.x) / 2, (min.z + max.z) / 2) > 40 + Math.hypot(max.x - min.x, max.z - min.z) / 2 + max.y * 1.8) return
         object.layers.enable(MIRROR)
-        const upTo = object.userData.upTo as DrawnUpTo | undefined
-        if (upTo) carved.push({ geometry, plain: upTo[0] })
         staff.children.push(object)
         for (const kin of [[materials.wall, materials.farWall, materials.distantWall], [materials.monument, materials.monumentFar]]) {
           if (kin.includes(material as THREE.ShaderMaterial)) for (const other of kin) if (other !== material) staff.children.push(new THREE.Mesh(geometry, other))
         }
       })
-      renderer.setRenderTarget(target)
-      void renderer.compileAsync(staff, camera).then(() => { ready = true })
-      renderer.setRenderTarget(before)
+      void writeShaders({ renderer, camera, rest: nextPicture }, staff, staff, target).then(() => { ready = true })
     }
     camera.getWorldPosition(at)
     // From street level only its edge shows any water: the walls hide the rest.
@@ -298,10 +303,7 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
     renderer.clear()
     height.value = tall
     scene.matrixWorldAutoUpdate = false
-    const drawn = carved.map(({ geometry }) => geometry.drawRange.count)
-    for (const { geometry, plain } of carved) geometry.setDrawRange(0, plain)
     renderer.render(scene, eye)
-    carved.forEach(({ geometry }, i) => geometry.setDrawRange(0, drawn[i]!))
     scene.matrixWorldAutoUpdate = moves
     height.value = pixels
     renderer.setClearColor(clear, alpha)

@@ -11,6 +11,7 @@ import { putBack } from './columns'
 import { ownLamps, setByHand } from './grounds'
 import { standLandmarks } from './landmarks/footings'
 import { floorsKept, REFACED, refaced } from './landmarks/remade'
+import { type Blocks, intoBlocks } from './blocks'
 import { raster } from './raster'
 
 export interface Mesh {
@@ -23,8 +24,8 @@ export interface Mesh {
   tint?: Uint8Array
   normal?: Int8Array
   index: Uint32Array
-  /** Ground: its kerbs come last, from this one on. */
-  kerbs?: number
+  /** The index goes by blocks: of the ground, first the level parts and then the kerbs. */
+  blocks?: Blocks
   bounds: [number, number, number, number, number, number]
 }
 export interface CityTile { key: string; walls: Mesh | null; roofs: Mesh | null; ground: Mesh | null }
@@ -50,6 +51,8 @@ export interface CityData {
 
 /** Cells across the map that says how much sky each spot sees: it is blurred to some fifteen metres, so three to a cell are plenty. */
 const SKY_SIZE = 1024
+/** Metres across the blocks that are left out when they are not in the picture. */
+const SIDE = 80
 /** Packed tiles merged per side into one drawn tile. */
 const MERGE = 3
 
@@ -184,7 +187,7 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): CityData 
         listed += 1
       }
     }
-    return { position, run, info, tint, normal, index: indices, bounds: boundsOf(position) }
+    return { position, run, info, tint, normal, index: indices, blocks: intoBlocks(indices, position, [indices.length], SIDE), bounds: boundsOf(position) }
   }
 
   function roofs(group: number[][]): Mesh | null {
@@ -215,7 +218,7 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): CityData 
       raster(mask, MAP_SIZE, position, a, b, c, 1)
       raster(heights, SKY_SIZE, position, a, b, c, position[a + 1]!)
     }
-    return { position, info, tint, index: indices, bounds: boundsOf(position) }
+    return { position, info, tint, index: indices, blocks: intoBlocks(indices, position, [indices.length], SIDE), bounds: boundsOf(position) }
   }
 
   function ground(group: number[][]): Mesh | null {
@@ -260,7 +263,7 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): CityData 
         indices.set([v, v + 1, v + 2, v, v + 2, v + 3, v + 4, v + 5, v + 6, v + 4, v + 6, v + 7], k)
       }
     }
-    return { position, info, index: indices, kerbs: flat, bounds: boundsOf(position) }
+    return { position, info, index: indices, blocks: intoBlocks(indices, position, [flat, indices.length], SIDE), bounds: boundsOf(position) }
   }
 
   // --- Points ------------------------------------------------------------------

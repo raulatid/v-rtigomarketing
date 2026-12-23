@@ -12,6 +12,7 @@ import { DOOR, RING } from './arenaBowl'
 import { chartMaterial } from './arenaChart'
 import { BACK, createLight, houseMaterial, LAMP, LAMPS, RISE, sandMaterial, SLAB, SLOTS } from './arenaLight'
 import { createStage, paintPlate, PLATE, type Pose, printMaterial, tintOf } from './arenaStage'
+import { writeShaders } from '../shaders'
 import { Board, siteType } from './board'
 import { thrown } from './stroke'
 import { GATES, type OpenVenue, type Venue } from './venue'
@@ -72,10 +73,12 @@ export const openArena: OpenVenue<CaseStudy> = async (host) => {
   curtain.visible = false
   group.add(curtain)
   // Every shader and every texture on the card before anybody sees them.
-  const twin = new THREE.Mesh(bull?.geometry ?? sheet, house), glass = new THREE.Mesh(sheet, chartMaterial(light))
+  const twin = new THREE.Mesh(sheet, house), glass = new THREE.Mesh(sheet, chartMaterial(light))
+  // Always the one that stands there: its detail may come while this waits, and the plain one goes with it.
+  if (bull) Object.defineProperty(twin, 'geometry', { get: () => bull.geometry })
   const trial = new THREE.Group()
   trial.add(twin, glass)
-  await Promise.all([renderer.compileAsync(group, camera, scene), renderer.compileAsync(trial, camera, scene)])
+  for (const one of [group, trial]) await writeShaders({ renderer, camera, rest: frame, together: host.together }, one, scene)
   await host.warm(group)
   await host.warm(trial)
   glass.material.dispose()

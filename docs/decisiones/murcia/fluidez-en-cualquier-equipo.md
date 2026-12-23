@@ -1,0 +1,32 @@
+# La ciudad fluye en cualquier equipo, y nada se compila de golpe
+
+**Estado:** vigente · **Desde:** 23 de diciembre de 2026
+
+## Contexto
+
+Quien recibía la portada la veía a tirones. Medido con el motor de Safari y sombreadores que el equipo no había visto nunca, había tres causas:
+
+- Se mandaba a dibujar toda la ciudad en cada imagen: de un 78 a un 90 % de los triángulos caían fuera de la pantalla en un móvil, y de un 50 a un 78 % en un ordenador.
+- Al entrar en el Romea se pedían 33 sombreadores a la vez y la tarjeta se quedaba dos veces casi un segundo sin dibujar nada.
+- Al salir de un edificio, un envío pendiente de una pieza ya retirada hacía fallar la imagen siguiente.
+
+## Decisión
+
+- **Solo se dibujan los trozos que se ven.** Los triángulos de cada losa y de cada monumento van ordenados por bloques (`src/city/blocks.ts`), de 80 metros en la ciudad y 40 en los monumentos. `onlySeen()` (`src/city/seen.ts`) dibuja los que caen en pantalla y junta los que están cerca. El primero sale por `drawRange` y los demás con llamadas directas a la tarjeta.
+- **Tres niveles de equipo según el nombre de la tarjeta** (`src/city/strength.ts`): `full`, `light` y ninguno. `light` es la ciudad de los móviles: también la llevan los ordenadores con gráficos integrados. Sin tarjeta de verdad se enseña la imagen y las listas (`NoCard`).
+- **Los píxeles empiezan en un punto medio y se corrigen** (`src/city/quality.ts`): antes de subir el telón solo si la medida es clara, por encima de 14 ms o por debajo de 8, porque la tarjeta aún está ocupada; después, contando imágenes tardías. Mientras algo se está montando no se cuentan. Si con los mínimos no basta, `spared` quita nieve, coches y reflejos.
+- **Los sombreadores se escriben de dos en dos** (`src/city/shaders.ts`) desde que la ciudad está abierta. Con alguien ya en la puerta de un edificio, todos los que hagan falta: ahí no hay movimiento que cortar.
+- **El Romea se monta antes de que nadie lo pida** (`city.expect()`), solo en los ratos en que nadie toca la ciudad. Pulsar «Servicios» es entonces nada más que el vuelo. Queda oculto hasta el primer paso dentro y se usa una vez: tras salir, la siguiente visita lo vuelve a montar.
+- **Un ensayo que falla no cuesta una imagen** (`arrivals.ts`): se avisa en la consola y se sigue con el resto.
+
+## Cómo se comprueba
+
+- `seen.test.ts`, `strength.test.ts`, `quality.test.ts`, `shaders.test.ts` y `arrivals.test.ts`.
+- A mano, siempre con sombreadores nuevos: en un segundo intento el navegador ya los tiene y todo parece ir bien.
+
+## Consecuencias
+
+- Una pieza nueva con muchos triángulos tiene que pasar por `intoBlocks()` y `onlySeen()`.
+- Fuera de la carga no se usa `renderer.compileAsync()`: se usa `writeShaders()`.
+- Un edificio que se abre espera con `host.rest()`, no con su propio `requestAnimationFrame`, o trabajaría mientras alguien gira la ciudad.
+- Si vuelve el patinete, hay que poner `street.wanted` al montar para que los muros usen su sombreador largo.

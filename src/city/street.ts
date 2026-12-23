@@ -63,7 +63,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
   // --- Balconies and glazed bays -------------------------------------------------------
   // The wall shader and this read the same facade record, so that the real thing
   // hangs on the very bay where the far wall has it drawn.
-  const hung: number[] = []
+  const hung: number[] = [], painted: (readonly [number, number, number])[] = []
   const w = data.wallList
   for (let i = 0; i < w.length; i += WALL_FIELDS) {
     const style = w[i + 9]!, L = w[i + 5]!, seed = w[i + 10]!, floors = w[i + 7]!, base = w[i + 6]!, record = w[i + 11]!
@@ -71,7 +71,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
     const front = new Facade(data.facades, record)
     const x0 = w[i]!, z0 = w[i + 1]!, x1 = w[i + 2]!, z1 = w[i + 3]!, u0 = w[i + 4]!
     const span = Math.hypot(x1 - x0, z1 - z0)
-    const n = Math.max(1, Math.floor(L / front.spacing + 0.5)), bw = L / n
+    const n = Math.max(1, Math.floor(L / front.spacing + 0.5)), bw = L / n, tone = painted.push(front.joinery, front.railing) - 2
     const nx = (z1 - z0) / span, nz = -(x1 - x0) / span
     for (let bay = 0; bay < n; bay += 1) {
       const t = ((bay + 0.5) * bw - u0) / span
@@ -80,7 +80,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
         const kind = front.opening(fl, floors, bay, n)
         if (kind !== 1 && kind !== 2) continue
         const half = kind === 2 ? Math.min(bw * 0.44, 1.35) + 0.06 : front.joined ? bw / 2 + 0.02 : front.half(bw) + 0.4
-        hung.push(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, GROUND_FLOOR + (fl - 1) * STOREY, Math.atan2(nx, nz), half, kind === 2 ? 4 + ((seed * 7 + bay * 5 + fl * 3) % 5 < 2 ? 1 : 0) : front.rail, record)
+        hung.push(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, GROUND_FLOOR + (fl - 1) * STOREY, Math.atan2(nx, nz), half, kind === 2 ? 4 + ((seed * 7 + bay * 5 + fl * 3) % 5 < 2 ? 1 : 0) : front.rail, tone)
       }
     }
   }
@@ -136,9 +136,10 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
   const all = [masts, lanterns, pairs, ...fronts, ...grilles]
   for (const crowd of all) group.add(crowd.mesh)
 
-  let lastX = Infinity, lastZ = Infinity
+  let lastX = Infinity, lastZ = Infinity, empty = false
   const update = (eye: THREE.Vector3): void => {
-    if (Math.hypot(eye.x - lastX, eye.z - lastZ) < 7) return
+    if (Math.hypot(eye.x - lastX, eye.z - lastZ) < 7 || (empty && eye.y > 45)) return
+    empty = eye.y > 45
     lastX = eye.x
     lastZ = eye.z
     const high = eye.y > 45
@@ -152,8 +153,9 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
         else (d[o + 4] === 0 ? masts : lanterns).add(d[o]!, 0, d[o + 1]!, yaw)
       })
       balconies.around(x, z, 0, 80 * reach, (o) => {
-        const d = balconies.data, front = new Facade(data.facades, d[o + 6]!), kind = d[o + 5]!
-        for (const crowd of [fronts[kind]!, grilles[kind]]) crowd?.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, kind > 3 ? front.joinery : front.railing)
+        const d = balconies.data, kind = d[o + 5]!, tone = painted[d[o + 6]! + (kind > 3 ? 0 : 1)]!
+        fronts[kind]!.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, tone)
+        grilles[kind]?.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, tone)
       })
     }
     for (const crowd of all) crowd.finish()

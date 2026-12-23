@@ -81,6 +81,7 @@ export class Crowd {
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
     this.mesh.count = 0
+    this.mesh.visible = false
     if (coloured) this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
   }
   start(): void { this.used = 0 }
@@ -94,7 +95,14 @@ export class Crowd {
   }
   finish(): void {
     this.mesh.count = this.used
-    this.mesh.instanceMatrix.needsUpdate = true
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true
+    // With none it would still put on its material, and that is most of what it costs.
+    this.mesh.visible = this.used > 0
+    if (!this.used) return
+    for (const attribute of [this.mesh.instanceMatrix, this.mesh.instanceColor]) {
+      if (!attribute) continue
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, this.used * attribute.itemSize)
+      attribute.needsUpdate = true
+    }
   }
 }

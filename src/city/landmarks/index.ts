@@ -6,6 +6,7 @@ import { bishopsPalace, bullring, moneo, townHall, victoria } from './civic'
 import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
+import { atalayas } from './atalayas'
 import { condomina } from './condomina'
 import { constancia } from './constancia'
 import { dyke } from './dyke'
@@ -91,6 +92,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('amarilla', yellowHouse)
   carve('tornel', tornel)
   carve('constancia', constancia)
+  carve('atalayas', atalayas)
   carve('condomina', condomina)
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)

@@ -63,12 +63,12 @@ export function buildPeople(streets: Path[], terrain: Terrain, materials: Materi
   const material = new THREE.ShaderMaterial({ uniforms: { ...materials.prop.uniforms }, vertexShader: PEOPLE_VERTEX, fragmentShader: PEOPLE_FRAGMENT, side: THREE.DoubleSide })
   const random = seeded(2412)
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
-  const MANY = small ? 84 : 200, REACH = 105, AHEAD = 1.7
+  const MANY = small ? 60 : 110, REACH = 105, AHEAD = 1.7
   const paths = [...streets, ...squareLines(terrain), promenade()], starts = startsOf(paths, 9), joints = jointsOf(paths)
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }, pose: Pose = new Float32Array(POSE)
 
   const parties: Party[] = []
-  const BUYERS = small ? 24 : 64
+  const BUYERS = small ? 18 : 36
   for (let count = 0; count < MANY + BUYERS;) {
     const buys = count >= MANY, r = random(), size = r < 0.36 ? 1 : r < 0.8 ? 2 : r < 0.93 || buys ? 3 : 4, stopped = random() < 0.26
     const kinds = size === 1 ? [pick(ALONE)] : pick(COMPANY[size - 2]!)
