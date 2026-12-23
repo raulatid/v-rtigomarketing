@@ -88,7 +88,7 @@ function cloud(rows: number[], names: readonly [string, number][], material: THR
   return points
 }
 
-/** One of the market round the plaza. */
+/** Where a stall of the market stands, from the middle of the square, and its heading from there. */
 export type Stall = readonly [x: number, z: number, heading: number]
 export function plazaLamps(shared: Shared, clock: { value: number }, projectors: readonly number[], market: readonly Stall[], small: boolean): THREE.Points {
   const rows: number[] = [], random = seeded(2026), whole = Math.PI * 2

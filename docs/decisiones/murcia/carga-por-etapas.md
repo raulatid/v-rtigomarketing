@@ -14,6 +14,8 @@
 | Un sombreador por material, el corto | Los largos, para verlo de cerca. En un móvil, nunca |
 
 - **Cada pieza de detrás se construye en un rato libre, se compilan aparte sus sombreadores y entra entre dos imágenes** (`src/city/arrivals.ts`). Antes de enseñarla se dibuja una vez en una esquina de 8 píxeles que la imagen siguiente tapa: así el primer giro no se para a subirla.
+- **Su código tampoco viaja al principio.** Va en `src/city/afterwards.ts`, un fichero que solo `createCity.ts` pide y siempre con `import()`: lo que hay que bajar para ver Murcia pasó de 710 a 413 KB. Si tarda, el telón no lo espera.
+- **Los sombreadores llegan sin comentarios ni sangrías** (`scripts/inlineShaders.ts`, al compilar). En el código fuente se quedan.
 - **Los sombreadores se piden al principio**, con mallas vacías del mismo material (`announce()`), mientras se descargan los datos.
 - **Los monumentos se tallan dos veces** en `landmarksWorker.ts`: primero `Mason(0)`, todo lo que se distingue de lejos, y después con detalle, uno a uno. `refine()` cambia la geometría dentro de la misma malla: quien la tenga cogida por su nombre la sigue teniendo.
 - **`Mason` ordena los triángulos en cuatro finuras** (`upTo`) y `trimTo()` dibuja hasta donde llega un píxel.
@@ -51,6 +53,7 @@ El cliente lo probó en su móvil: «tarda muchísimo en cargar» y «va muy muy
 
 ## Se ha roto si…
 
+- La compilación dice que `city` pasa de su límite: algo que llega después se ha importado desde `createCity.ts` en vez de desde `afterwards.ts`.
 - Al abrir se compilan más de unos 20 programas: alguien ha metido una pieza nueva en la primera imagen en vez de en la lista de `createArrivals`.
 - La ciudad se queda sin coches, noria o rótulos: `finish()` ha fallado; lo dice la consola y el resto sigue.
 - Mirando al sur no hay sierra: `facesSierra()` no la ve en el encuadre.
@@ -59,4 +62,4 @@ El cliente lo probó en su móvil: «tarda muchísimo en cargar» y «va muy muy
 
 ## Afecta a
 
-`src/city/createCity.ts`, `arrivals.ts`, `landmarksWorker.ts`, `landmarks/{cut,raise,mason}.ts`, `columns.ts`, `quality.ts`, `format.ts`, `src/home/gauge.ts`, `scripts/murcia-city/{columns,textures}.py`, `vite.config.ts` (precargas), `vercel.json`.
+`src/city/createCity.ts`, `arrivals.ts`, `afterwards.ts`, `landmarksWorker.ts`, `landmarks/{cut,raise,mason}.ts`, `columns.ts`, `quality.ts`, `format.ts`, `src/home/gauge.ts`, `scripts/murcia-city/{columns,textures}.py`, `scripts/inlineShaders.ts`, `vite.config.ts` (precargas y límites), `vercel.json`.

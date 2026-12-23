@@ -5,19 +5,13 @@
 import * as THREE from 'three'
 import { createArrivals } from './arrivals'
 import { buildChristmas } from './christmas'
-import { buildCircular } from './circular'
-import { buildClocks } from './clocks'
 import type { CityData } from './cityWorker'
-import { buildCourts } from './courts'
 import type { Extra, ExtraHost } from './extra'
 import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
 import { acrossOf } from './spill'
-import { buildHeavens } from './heavens'
 import type { Landmark } from './landmarks'
 import { refine, stand, trimTo } from './landmarks/raise'
-import { buildSantoDomingo } from './landmarks/santoDomingo'
 import type { Order } from './landmarksWorker'
-import { buildLife } from './life'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
 import { createQuality } from './quality'
@@ -25,20 +19,16 @@ import { Orbit } from './orbit'
 import { createNamer, PLACES, type Place } from './places'
 import { advance, nearestFree, type Controls, type Ride } from './ride'
 import { facadeTexture } from './facades'
-import { buildRiverLights } from './riverLights'
-import { buildRoads } from './roads'
 import { buildRiver, buildSky, buildSnowfall, buildTiles } from './scenery'
 import { buildHorizon } from './horizon'
 import { facesSierra } from './sierra'
-import { buildStore } from './store'
 import { buildStreet } from './street'
-import { buildTram, clearTramway } from './tram'
+import { clearTramway } from './tramClear'
 import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
 import type { Items, VenueId } from './venues/venue'
 import { createVisits, venueUnder, type VisitState } from './venues/visits'
 import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
-import { buildWheel } from './wheel'
 
 export interface CityOptions {
   canvas: HTMLCanvasElement
@@ -151,6 +141,10 @@ export async function createCity(options: CityOptions) {
     worker.terminate()
   }
   options.onProgress(0.65)
+  const afterwards = import('./afterwards')
+  let arrived = false
+  // If it does not come, whoever builds with it is told.
+  afterwards.then(() => { arrived = true }, () => {})
 
   // --- What the city opens on ---------------------------------------------------------------
   const lightAcross = acrossOf(data.light), light = new THREE.DataTexture(data.light, lightAcross, lightAcross)
@@ -184,15 +178,15 @@ export async function createCity(options: CityOptions) {
   // --- What joins it later -------------------------------------------------------------------
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.festive, options.still)
-  let life: ReturnType<typeof buildLife> | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
+  let life: ReturnType<typeof import('./life').buildLife> | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
   const arrivals = createArrivals({ renderer, scene, camera, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
     () => ({ object: beacons.group }),
     () => ({ object: (sierra = horizon.sierra()) }),
-    ...[buildHeavens, buildWheel, buildCircular, buildStore, buildRiverLights, buildSantoDomingo, buildClocks].map((build) => () => build(host)),
-    () => ({ object: (roads = buildRoads(data, paths, terrain, materials)) }),
-    () => ({ object: (life = buildLife(paths, terrain, materials, small, data)).group }),
-    () => buildCourts(host),
-    () => buildTram(host, life!.drivers),
+    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks'] as const).map((build) => async () => (await afterwards)[build](host)),
+    async () => ({ object: (roads = (await afterwards).buildRoads(data, paths, terrain, materials)) }),
+    async () => ({ object: (life = (await afterwards).buildLife(paths, terrain, materials, small, data)).group }),
+    async () => (await afterwards).buildCourts(host),
+    async () => (await afterwards).buildTram(host, life!.drivers),
     () => ({ object: new THREE.Group().add(tiles.rooftops, river.banks()) }),
     () => ({ object: street.nearby() }),
   ])
@@ -457,13 +451,14 @@ export async function createCity(options: CityOptions) {
   }
   resize()
   fly(ENTRY)
-  // Every shader ready before the curtain goes up; and while the card writes them, the page gets on with what comes after.
+  // Every shader ready before the curtain goes up; and while the card writes them, the page gets on with what comes after,
+  // if its code is here: the curtain does not wait for that.
   let written = false
   const writing = announce().then(() => { written = true })
   while (!written) {
     const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]
     options.onProgress(0.7 + 0.29 * (programs.filter((one) => one.isReady()).length / Math.max(1, programs.length)))
-    await (arrivals.ahead() ? breathe() : new Promise((done) => setTimeout(done, 25)))
+    await (arrived && await arrivals.ahead() ? breathe() : new Promise((done) => setTimeout(done, 25)))
   }
   await writing
   options.onProgress(1)

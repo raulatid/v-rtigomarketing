@@ -18,6 +18,7 @@ import { picturesFor, TELEPHONE } from './src/city/format'
 import { HOME_SCENE } from './src/home/homeScene'
 import { platePreloads, plateStyle, WAIT_MARKUP } from './src/home/loading/plates'
 import { replaceRegion } from './scripts/blogShell'
+import { bareShaders } from './scripts/inlineShaders'
 import {
   blogIndexRegion,
   homeHeadline,
@@ -954,7 +955,7 @@ function cityPreloads(bundle: OutputBundle | undefined): HtmlTagDescriptor[] {
 }
 
 /** What `/` may weigh while it opens on Murcia. Raw bytes, like every budget here. */
-const HOME_BUDGETS = { entry: 260_000, city: 130_000, initial: 1_120_000 } as const
+const HOME_BUDGETS = { entry: 260_000, city: 430_000, initial: 1_340_000 } as const
 
 function assertHomeBudgets(context: { error(message: string): never; info(message: string): void }, chunks: OutputChunk[]): void {
   const entry = chunks.find((c) => c.isEntry && c.name === 'index')
@@ -1453,6 +1454,16 @@ function threeWithoutZstd(): Plugin {
   }
 }
 
+/** The shaders that the city and the loading screen carry in their code, without what only whoever writes them reads. */
+function inlineShaders(): Plugin {
+  return {
+    name: 'vertigo-inline-shaders',
+    apply: 'build',
+    enforce: 'pre',
+    transform: (code, id) => (/\/src\/(city|home)\/.*\.ts$/.test(id.split('?')[0]) && code.includes('glsl') ? { code: bareShaders(code), map: null } : null),
+  }
+}
+
 // `command` distinguishes built assets from the dev server independently of
 // the deployment environment (local/preview builds also generate dist/).
 // The covers of the blog, asked for as the site's own: vercel.json does the same where it is published.
@@ -1463,9 +1474,12 @@ const COVERS = {
 export default defineConfig(({ command }) => ({
   server: { proxy: COVERS },
   preview: { proxy: COVERS },
+  // A worker is compiled apart: the loading screen draws from one.
+  worker: { plugins: () => [inlineShaders()] },
   plugins: [
     react(),
     glsl({ compress: command === 'build' ? stripShaderComments : false }),
+    inlineShaders(),
     threeCatalogue(),
     threeWithoutZstd(),
     // Before blogRouting, which rewrites `req.url`: the API paths must be

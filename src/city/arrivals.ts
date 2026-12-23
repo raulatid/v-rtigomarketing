@@ -16,19 +16,19 @@ interface Stage {
   joined(extra: Extra): void
 }
 
-export function createArrivals({ renderer, scene, camera, pause, joined }: Stage, builders: readonly (() => Extra)[]) {
+export function createArrivals({ renderer, scene, camera, pause, joined }: Stage, builders: readonly (() => Extra | Promise<Extra>)[]) {
   const waiting: Extra[] = [], fresh: THREE.Object3D[] = []
   let next = 0, all: Promise<void> | null = null
   /** Builds the next one. False when there are none left. */
-  const ahead = (): boolean => {
+  const ahead = async (): Promise<boolean> => {
     const build = builders[next]
     if (!build) return false
     next += 1
-    try { waiting.push(build()) } catch (error) { console.error('[city] a piece was left out', error) }
+    try { waiting.push(await build()) } catch (error) { console.error('[city] a piece was left out', error) }
     return true
   }
   const bring = async (): Promise<void> => {
-    while (waiting.length || ahead()) {
+    while (waiting.length || await ahead()) {
       const extra = waiting.shift()
       await pause()
       if (!extra) continue

@@ -1,0 +1,15 @@
+/**
+ * What joins the city once it is open, in a file of its own: whoever waits for the first picture does not wait for the
+ * code of the tram, the wheel or the cars. Only `createCity.ts` asks for it, and only by `import()`.
+ */
+export { buildCircular } from './circular'
+export { buildClocks } from './clocks'
+export { buildCourts } from './courts'
+export { buildHeavens } from './heavens'
+export { buildSantoDomingo } from './landmarks/santoDomingo'
+export { buildLife } from './life'
+export { buildRiverLights } from './riverLights'
+export { buildRoads } from './roads'
+export { buildStore } from './store'
+export { buildTram } from './tram'
+export { buildWheel } from './wheel'
