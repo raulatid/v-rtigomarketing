@@ -48,7 +48,7 @@ void main() {
   float layer = grass ? 3.0 : junction ? 0.0 : 7.0, size = grass ? 0.5 : junction ? 0.42 : 0.8;
   vec3 photo = px < 0.20 ? mix(texture(uSurface, vec3(p * size, layer)).rgb * 2.0, vec3(1.0), smoothstep(0.12, 0.20, px)) : vec3(1.0);
   vec3 relief = near > 0.0 ? texture(uSurface, vec3(p * size, layer + 8.0)).rgb : vec3(0.5);
-  vec3 albedo = grass ? vec3(0.055, 0.085, 0.030) * photo : vec3(0.058, 0.060, 0.064) * photo;
+  vec3 albedo = grass ? vec3(0.080, 0.138, 0.034) * photo : vec3(0.058, 0.060, 0.064) * photo;
   float hold = grass ? 0.30 : junction ? 0.84 : 0.56, slick = grass ? 0.0 : junction ? 1.0 : 0.75;
   vec2 tip = vec2(0.0);
   if (grass && vKind < 1.5) {

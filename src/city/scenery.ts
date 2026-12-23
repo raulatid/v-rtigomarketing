@@ -274,7 +274,8 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
     }
     camera.getWorldPosition(at)
     // From street level only its edge shows any water: the walls hide the rest.
-    if (!ready || fromBank(at.x, at.z) > 12 + Math.max(0, at.y) * 9) { uniforms.uMirrorTo.value.z = 0; return }
+    // Down in the channel there is no wall in between, however wide the river.
+    if (!ready || (at.y > -0.5 && fromBank(at.x, at.z) > 12 + Math.max(0, at.y) * 9)) { uniforms.uMirrorTo.value.z = 0; return }
     // Ripples hide a reflection one frame old, and the shader looks it up from where it was drawn.
     camera.getWorldDirection(gaze)
     rested = !rested && at.distanceToSquared(last) < 2.5 && gaze.dot(looked) > 0.9995

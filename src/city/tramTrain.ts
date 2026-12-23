@@ -136,15 +136,43 @@ function trainShape(close: boolean): THREE.InstancedBufferGeometry {
   return handOver(shape.build())
 }
 
-/** Cross sections of the light on the ground: before the nose, at each joint and behind the tail. */
+/** Cross sections of the light on the ground, by module and metres past its end: before the nose, at each joint and behind the tail. */
+const ROWS: readonly (readonly [number, number])[] = [[0, 18], [0, 14], [0, 10], [0, 6], [0, 3], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [5, 6]]
+/** The metre of the track under each, from the nose back. */
+const UNDER = ROWS.map(([k, z]) => (k ? MODULES.slice(0, k).reduce((sum, half) => sum + half * 2, 0) + z : -z))
 function glowShape(): THREE.InstancedBufferGeometry {
-  const geometry = new THREE.InstancedBufferGeometry(), rows: readonly (readonly [number, number])[] = [[0, 18], [0, 9], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [5, 6]]
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(rows.flatMap(([k, z]) => [5, k, z, 0, k, z, -5, k, z]), 3))
-  geometry.setIndex(rows.slice(1).flatMap((_, r) => [0, 1].flatMap((c) => { const a = r * 3 + c; return [a, a + 1, a + 4, a, a + 4, a + 3] })))
+  const geometry = new THREE.InstancedBufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(ROWS.flatMap(([k, z]) => [5, k, z, 0, k, z, -5, k, z]), 3))
+  geometry.setIndex(ROWS.slice(1).flatMap((_, r) => [0, 1].flatMap((c) => { const a = r * 3 + c; return [a, a + 1, a + 4, a, a + 4, a + 3] })))
   return geometry
 }
 
-const FIELDS = 24
+const FIELDS = 40
+/**
+ * How the ground lies under the light of a tram, which is not how the tram does: where a street crosses, the tramway
+ * goes down with it, and a sheet as low as the nose would stay under the grass until the wheels climb. A height for
+ * each of `ROWS`, never under the ground between it and its neighbours; and the first two stretches of grass, from
+ * and to, in metres ahead of the middle of the tram, the other way round where there are setts between the rails.
+ */
+function layLight({ line, s }: Tram, out: Float32Array, at: number): void {
+  const { bed, length, track: { beds } } = line, last = UNDER.length - 1
+  for (let i = 0; i <= last; i += 1) {
+    const ahead = Math.ceil(s - UNDER[Math.max(0, i - 1)]!), behind = Math.floor(s - UNDER[Math.min(last, i + 1)]!)
+    let high = -1
+    for (let m = behind; m <= ahead; m += 1) high = Math.max(high, bed[Math.max(0, Math.min(length, m))]!)
+    out[at + i] = high
+  }
+  const from = s - UNDER[last]!, to = s - UNDER[0]!, middle = s - LONG / 2
+  out.fill(1e4, at + 12, at + 16)
+  let n = 0
+  for (let k = beds.length - 2; k >= 0 && n < 2; k -= 2) {
+    const kind = beds[k + 1]!, a = beds[k]!, b = beds[k + 2] ?? length
+    if ((kind !== 1 && kind !== 3) || a >= to || b <= from) continue
+    out[at + 12 + n * 2] = (kind === 1 ? a : b) - middle
+    out[at + 13 + n * 2] = (kind === 1 ? b : a) - middle
+    n += 1
+  }
+}
 /** Up to so many trams at once, in one draw. */
 class Rank {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -155,6 +183,7 @@ class Rank {
     this.rows.setUsage(THREE.DynamicDrawUsage)
     for (let i = 0; i < 5; i += 1) geometry.setAttribute(`aM${i}`, new THREE.InterleavedBufferAttribute(this.rows, 4, i * 4))
     geometry.setAttribute('aState', new THREE.InterleavedBufferAttribute(this.rows, 4, 20))
+    for (let i = 0; i < 4; i += 1) geometry.setAttribute(`aLie${i}`, new THREE.InterleavedBufferAttribute(this.rows, 4, 24 + i * 4))
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
@@ -168,6 +197,7 @@ class Rank {
     array[at + 21] = tram.brake
     array[at + 22] = tram.speed
     array[at + 23] = tram.seed
+    layLight(tram, array as Float32Array, at + 24)
     this.used += 1
   }
   finish(): void {

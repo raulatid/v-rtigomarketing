@@ -368,6 +368,11 @@ ${OUTPUT}
 /** On the ground, under and beside it: its shadow, the light of its windows and lamps, and all of it again in the wet. */
 export const GLOW_VERTEX = /* glsl */ `
 ${PLACING}
+attribute vec4 aLie0; // how high the ground is under each cross section, the first one farthest ahead
+attribute vec4 aLie1;
+attribute vec4 aLie2;
+attribute vec4 aLie3; // two stretches of grass, from and to; the other way round, only outside the rails
+flat varying vec4 vGrass;
 varying vec3 vP;
 varying vec2 vAt;
 varying vec2 vSide;
@@ -385,6 +390,9 @@ void main() {
     side = turned(a, side) + turned(b, side);
     for (int i = 0; i < k; i++) along -= HALF[i] * 2.0;
   }
+  int row = gl_VertexID / 3;
+  w.y = row < 4 ? aLie0[row] : row < 8 ? aLie1[row - 4] : aLie2[row - 8];
+  vGrass = aLie3;
   vP = w + vec3(0.0, 0.012, 0.0);
   vAt = vec2(p.x, along);
   vSide = normalize(side.xz);
@@ -398,14 +406,19 @@ varying vec3 vP;
 varying vec2 vAt; // metres to its left, metres ahead of its middle
 varying vec2 vSide;
 flat varying vec4 vState;
+flat varying vec4 vGrass;
 const vec3 LAMPS = vec3(0.92, 1.0, 0.94);
 /** How much light comes out of its side there: more by an open door. */
 float lit(float along, float hand) {
   float a = abs(along), doors = min(abs(abs(a - 5.05) - 1.75) - 0.35, abs(a - 12.4) - 0.2);
   return smoothstep(12.9, 11.5, a) * (0.75 + 0.25 * noise(vec2(along * 1.3, hand + vState.w * 40.0))) + (hand > 0.0 ? 2.2 * vState.x * smoothstep(0.7, 0.0, doors) : 0.0);
 }
+/** Whether it is grass there. */
+float grassy(vec2 run, vec2 at) { return smoothstep(-0.12, 0.12, at.y - min(run.x, run.y)) * smoothstep(-0.12, 0.12, max(run.x, run.y) - at.y) * (run.x > run.y ? step(1.42, abs(at.x)) : 1.0); }
 void main() {
   float far = length(vP - cameraPosition), wide = abs(vAt.x), hand = sign(vAt.x);
+  // Grass takes the light in its own colour and gives nothing back like the wet does.
+  float grass = max(grassy(vGrass.xy, vAt), grassy(vGrass.zw, vAt)), slick = 1.0 - grass;
   vec2 d = vec2(wide - 1.02, abs(vAt.y) - 15.9);
   float out_ = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
   float shadow = 0.88 * smoothstep(0.75, -0.2, out_);
@@ -419,18 +432,19 @@ void main() {
     vec2 x = vec2(vAt.x - 0.7, vAt.x + 0.7) / w;
     light += vec3(1.0, 0.95, 0.86) * (exp(-x.x * x.x) + exp(-x.y * x.y)) * smoothstep(0.1, 2.4, ahead) / (1.0 + ahead * ahead * 0.035) * ground * 0.45;
   } else if (behind > 0.0) light += vec3(1.0, 0.03, 0.015) * exp(-vAt.x * vAt.x * 0.7 - behind * 0.8) * smoothstep(0.0, 0.6, behind) * ground * (0.14 + 0.36 * vState.y);
+  light *= mix(vec3(1.0), vec3(0.50, 0.85, 0.21), grass);
   // The wet gives the side of it back: up along the mirrored ray to where it meets the glass.
   vec3 V = (vP - cameraPosition) / far;
   float toSide = dot(V.xz, vSide), s = (hand * 1.2 - vAt.x) / (abs(toSide) < 1e-3 ? 1e-3 : toSide);
-  if (wide > 1.2 && s > 0.0 && far < 160.0) {
+  if (wide > 1.2 && s > 0.0 && far < 160.0 && slick > 0.0) {
     float height = -V.y * s, along = vAt.y + dot(V.xz, vec2(-vSide.y, vSide.x)) * s, soft = 0.10 + 0.10 * s;
     float ripple = noise(vP.xz * 3.7), panes = smoothstep(1.05 - soft, 1.05 + soft, height) * smoothstep(2.4 + soft, 2.4 - soft, height), roof = smoothstep(2.6 - soft, 2.6 + soft, height) * smoothstep(3.1 + soft, 3.1 - soft, height);
     float fres = 0.035 + 0.93 * pow(1.0 - max(-V.y, 0.0), 5.0), wet = smoothstep(0.30, 0.62, ripple * 0.5 + 0.5 * fbm(vP.xz * 0.17 + 9.0));
     vec4 m = streetLight(vP.xz);
-    light += fres * wet * smoothstep(16.6, 15.6, abs(along)) * (LAMPS * panes * lit(along, hand) * 0.11 + vec3(0.40, 0.57, 0.02) * roof * m.rgb * 0.4 + m.rgb * 0.06);
+    light += slick * fres * wet * smoothstep(16.6, 15.6, abs(along)) * (LAMPS * panes * lit(along, hand) * 0.11 + vec3(0.40, 0.57, 0.02) * roof * m.rgb * 0.4 + m.rgb * 0.06);
   }
   // Each lamp drawn out towards whoever looks at it.
-  if (far < 140.0) {
+  if (far < 140.0 && slick > 0.0) {
     vec2 forward = vec2(-vSide.y, vSide.x), flat_ = vP.xz - cameraPosition.xz;
     vec2 way = normalize(vec2(dot(flat_, vSide), dot(flat_, forward)));
     float height = cameraPosition.y - vP.y, reach = length(flat_);
@@ -440,7 +454,7 @@ void main() {
       float along = dot(to, way), off = to.x * way.y - to.y * way.x, ideal = (nose ? 0.90 : 1.24) * reach / max(height, 0.3);
       float streak = exp(-off * off * 40.0) * exp(-pow((along - ideal) / (0.45 + ideal * 0.7), 2.0)) * smoothstep(0.05, 0.6, along) * (0.35 + 0.65 * noise(vP.xz * 3.7));
       streak *= 0.05 + 0.95 * pow(1.0 - height / length(vec2(height, reach)), 3.0);
-      light += streak * (nose ? vec3(1.0, 0.95, 0.86) * 0.55 : vec3(1.0, 0.03, 0.015) * (0.20 + 0.45 * vState.y));
+      light += slick * streak * (nose ? vec3(1.0, 0.95, 0.86) * 0.55 : vec3(1.0, 0.03, 0.015) * (0.20 + 0.45 * vState.y));
     }
   }
   light *= smoothstep(5.0, 4.0, wide) * smoothstep(0.0, 2.5, 18.0 - ahead) * smoothstep(0.0, 1.5, 6.0 - behind) * smoothstep(-1496.0, -1478.0, vP.z);
