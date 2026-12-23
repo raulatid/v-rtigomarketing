@@ -349,7 +349,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   const back = (c: Carver, w: number, y0: number, y1: number, z: number, lean: number, n: number, padded: boolean): void => {
     const rim: [number, number][] = [[-w, y0]]
     // More of the steps go to the shoulders, where it bends most.
-    for (let i = 0; i <= n; i += 1) { const t = i / n, a = Math.PI * (1 - t + 0.1 * Math.sin(2 * Math.PI * t)); rim.push([Math.cos(a) * w * (0.93 + 0.07 * Math.abs(Math.cos(a))), y1 - 0.13 + Math.sin(a) * 0.13]) }
+    for (let i = 0; i <= n; i += 1) { const t = i / n, a = Math.PI * (1 - t + (n < 8 ? 0.04 : 0.1) * Math.sin(2 * Math.PI * t)); rim.push([Math.cos(a) * w * (0.93 + 0.07 * Math.abs(Math.cos(a))), y1 - 0.13 + Math.sin(a) * 0.13]) }
     rim.push([w, y0])
     const deep = (y: number): number => z + (y - y0) * lean, mid = (y0 + y1) / 2, many = rim.length
     let far = 0
@@ -377,9 +377,9 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     const seat = new Carver(true)
     back(seat, 0.265, 0.34, 1.0, 0.22, 0.14, steps, padded)
     seat.shade = 0.8
-    seat.add(new THREE.BoxGeometry(0.46, 0.13, 0.42), new THREE.Matrix4().makeTranslation(0, 0.42, -0.02), VELVET)
+    seat.box(-0.23, 0.23, 0.355, 0.485, -0.23, 0.19, VELVET, VELVET, true)
     seat.shade = 0.9
-    for (const x of [-0.275, 0.275]) { seat.box(x - 0.022, x + 0.022, 0.02, 0.6, -0.12, 0.2, IVORY); seat.box(x - 0.03, x + 0.03, 0.6, 0.64, -0.2, 0.24, IVORY) }
+    for (const x of [-0.275, 0.275]) { seat.box(x - 0.022, x + 0.022, 0.02, 0.6, -0.12, 0.2, IVORY, IVORY, true); seat.box(x - 0.03, x + 0.03, 0.6, 0.64, -0.2, 0.24, IVORY, IVORY, true) }
     return seat
   }
   const seats: { x: number; y: number; z: number; yaw: number; tier: number }[] = []
@@ -394,7 +394,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   // The visitor goes by those of the aisle and stops behind the front rows: those are the ones upholstered in full.
   const near = ({ x, z }: { x: number; z: number }): boolean => Math.abs(x) < 1.7 || (z < -24.4 && (!small || Math.abs(x) < 3.4))
   repeat(seatOf(small ? 10 : 14, true), seats.filter(near), 1)
-  repeat(seatOf(small ? 7 : 10, false), seats.filter((spot) => !near(spot)), 1)
+  repeat(seatOf(small ? 6 : 10, false), seats.filter((spot) => !near(spot)), 1)
   await breathe()
 
   const chair = new Carver(true)

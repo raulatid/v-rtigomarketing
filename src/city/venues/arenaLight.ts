@@ -6,8 +6,8 @@
  */
 import * as THREE from 'three'
 import { COMMON, MONUMENT_FRAGMENT, MONUMENT_VERTEX, OUTPUT } from '../glsl'
-import type { Shared } from '../materials'
-import { DOOR, RING } from './arenaBowl'
+import { LACED, type Shared } from '../materials'
+import { DOOR, RING, STANDS } from './arenaBowl'
 
 /** The last two lamps burn behind the slab in front, towards whoever looks. */
 export const LAMPS = 13, SLOTS = 12, BACK = LAMPS - 2
@@ -48,7 +48,7 @@ export function createLight(shared: Shared) {
 }
 export type Light = ReturnType<typeof createLight>
 
-const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`)
+const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${+n.toFixed(6)}`)
 const SHOW = /* glsl */ `
 #define LAMPS ${LAMPS}
 #define SLOTS ${SLOTS}
@@ -88,16 +88,7 @@ float past(vec3 p, vec3 l, int k, float px) {
 
 // --- The bullring itself, as the city draws it, with its lamps in the show's hand -----------------------------
 const LAST = 'gl_FragColor = vec4(air(albedo * light + glow, vP), 1.0);'
-export const houseFragment = (): string => MONUMENT_FRAGMENT
-  .replace('void main() {', `${SHOW}\nvoid main() {`)
-  .replace(LAST, /* glsl */ `
-  vec2 fromMiddle = vP.xz - RING;
-  float out_ = length(fromMiddle);
-  // The roof stays under the sky.
-  if (out_ < 48.0 && (vP.y < 14.3 || N.y < 0.3)) {
-    float lit = house(fromMiddle);
-    // Its lamps go down, never out: an empty bullring in the dark is a hole.
-    lit = max(lit, 0.74);
+const WORN = /* glsl */ `
     // One seat after another, and one board after another: too fine to be built.
     float along = atan(fromMiddle.y, fromMiddle.x) * out_, seen = 1.0 - smoothstep(0.03, 0.09, px), red = step(albedo.g * 2.2, albedo.r);
     bool stands = out_ > 28.2 && out_ < 42.2 && vP.y < 7.7, boards_ = out_ < 27.0 && vP.y > 0.3;
@@ -117,16 +108,21 @@ export const houseFragment = (): string => MONUMENT_FRAGMENT
       albedo *= (0.80 + 0.36 * own) * (1.0 - 0.6 * seen * smoothstep(0.40, 0.46, abs(fract(seat) - 0.5)));
     } else if (stands && albedo.r > 0.30) {
       // Whitewash over stone, coat upon coat: grey where they sit, black in the joints, and the number of each place on its riser.
-      float place_ = along / 0.5, block_ = (along / 0.5 + mod(floor(out_ / 0.965), 3.0)) / 3.0, fine = 1.0 - smoothstep(0.012, 0.045, px);
+      // Every block counts its places from its own aisle, and the last one that fits is the last one with a number.
+      float row_ = floor((out_ - ${f(STANDS.row0)}) / ${f(STANDS.tread)} + 0.5), middle = ${f(STANDS.half * 4)} * out_, turn = atan(fromMiddle.y, fromMiddle.x) - ${f(DOOR - STANDS.half * 4)}, on_ = mod(turn, ${f(STANDS.half * 8)}) * out_;
+      float place_ = (on_ - ${f(STANDS.aisle)}) / 0.5, block_ = (place_ + mod(row_, 3.0)) / 3.0, fine = 1.0 - smoothstep(0.012, 0.045, px);
       float dirt = fbm(vec2(along, out_) * 0.55 + vP.y) * 0.6 + noise(vec2(along * 2.3, vP.y * 5.0 + out_ * 2.0)) * 0.4;
       albedo *= 1.0 - 0.28 * smoothstep(0.42, 0.80, dirt) - 0.45 * fine * smoothstep(0.488, 0.496, abs(fract(block_) - 0.5));
       if (N.y < 0.3) {
         float up = fract((vP.y - 2.0) / 0.4);
         albedo *= mix(0.72, 1.0, smoothstep(0.0, 0.22, up)) * (1.0 + 0.10 * smoothstep(0.90, 0.98, up));
-        if (fine > 0.0) {
+        // Nobody sits on the steps of an aisle, nor over the mouths of the stands.
+        float seat = floor(place_);
+        bool mouth = mod(turn, ${f(STANDS.half * 16)}) < ${f(STANDS.half * 8)} && (row_ > 4.5 ? row_ > 5.5 && row_ < 12.5 : mod(turn, 3.14159265) < ${f(STANDS.half * 8)}) && abs(seat * 0.5 + ${f(STANDS.aisle + 0.25)} - middle) < ${f(STANDS.mouth + 0.25)};
+        if (fine > 0.0 && seat >= 0.0 && (seat + 1.0) * 0.5 < 2.0 * middle - ${f(STANDS.aisle * 2)} && !mouth) {
           vec2 on = vec2((fract(place_) - 0.5) * 0.5, (up - 0.5) * 0.4) / vec2(0.022, 0.026);
-          float which = mod(floor(place_), 90.0) + 10.0, right = step(0.0, on.x), digit = right > 0.5 ? mod(which, 10.0) : floor(which / 10.0);
-          vec2 dot_ = floor(vec2(on.x + (right > 0.5 ? -0.6 : 3.6), on.y + 2.5));
+          float which = seat + 1.0, right = which < 10.0 ? 1.0 : step(0.0, on.x), digit = right > 0.5 ? mod(which, 10.0) : floor(which / 10.0);
+          vec2 dot_ = floor(vec2(on.x + (which < 10.0 ? 1.5 : right > 0.5 ? -0.6 : 3.6), on.y + 2.5));
           // Three dots by five to a figure.
           int bits = int[10](31599, 9362, 29671, 29391, 23497, 31183, 31215, 29257, 31727, 31695)[int(digit)];
           if (dot_.x >= 0.0 && dot_.x < 3.0 && dot_.y >= 0.0 && dot_.y < 5.0) albedo = mix(albedo, vec3(0.10, 0.035, 0.03), 0.55 * fine * float((bits >> int(dot_.y * 3.0 + 2.0 - dot_.x)) & 1));
@@ -137,15 +133,36 @@ export const houseFragment = (): string => MONUMENT_FRAGMENT
     if (out_ < 42.2 && vP.y > 13.4 && N.y < 0.3 && albedo.g > albedo.r) albedo *= (0.86 + 0.28 * hash1(floor(along / 0.31))) * (1.0 - 0.5 * seen * smoothstep(0.38, 0.46, abs(fract(along / 0.31) - 0.5)));
     // None of it all at once: it comes as the eye comes down.
     albedo = mix(bare, albedo, smoothstep(0.0, 0.5, uHouse.y));
+`
+/** `openwork`: for what can be seen through, where there is nothing to draw but its light. */
+export const houseFragment = (openwork = false): string => MONUMENT_FRAGMENT
+  .replace('void main() {', `${SHOW}\nvoid main() {`)
+  .replace(LAST, /* glsl */ `
+  vec2 fromMiddle = vP.xz - RING;
+  float out_ = length(fromMiddle);
+  // The roof stays under the sky.
+  if (out_ < 48.0 && (vP.y < 14.3 || N.y < 0.3)) {
+    float lit = house(fromMiddle);
+    // Its lamps go down, never out: an empty bullring in the dark is a hole.
+    lit = max(lit, 0.74);
+    ${openwork ? '' : WORN}
     light = (light - wash * (1.0 - lit)) * mix(0.36, 1.0, lit);
     vec3 back = normalize(vec3(-fromMiddle.x, 2.0 - vP.y, -fromMiddle.y));
     light += uBounce * (0.25 + 0.75 * max(dot(N, back), 0.0)) / (1.0 + 0.01 * max(out_ - 25.0, 0.0) * max(out_ - 25.0, 0.0)) * vWash.a;
     glow *= mix(0.55, 1.0, lit);
   }
   ${LAST}`)
-/** Its railings are drawn apart, as everywhere (`raise.ts`), and nobody comes so close to the rest as to need the long half. */
-export const houseMaterial = (light: Light): THREE.ShaderMaterial =>
-  new THREE.ShaderMaterial({ uniforms: light, vertexShader: MONUMENT_VERTEX, fragmentShader: houseFragment(), side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } })
+/** Nobody comes so close to it as to need the long half. Its railings are drawn apart, as everywhere, and it brings theirs (`raise.ts`). */
+export function houseMaterial(light: Light): THREE.ShaderMaterial {
+  const dress = (fragmentShader: string, extra: THREE.ShaderMaterialParameters): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: light, vertexShader: MONUMENT_VERTEX, fragmentShader, ...extra })
+  const house = dress(houseFragment(), { side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } }), railings = dress(houseFragment(true), { ...LACED, defines: { ...LACED.defines, DISTANT: '' } })
+  house.userData.railings = railings
+  house.addEventListener('dispose', () => railings.dispose())
+  RAILINGS.set(light, railings)
+  return house
+}
+/** Theirs, for whoever has to have it ready before anybody sees it (`arenaAir.ts`). */
+export const RAILINGS = new WeakMap<Light, THREE.ShaderMaterial>()
 
 // --- Sand --------------------------------------------------------------------------------------------------------
 const PLACED = /* glsl */ `

@@ -174,7 +174,7 @@ export async function createCity(options: CityOptions) {
   await breathe()
   const christmas = buildChristmas(data, paths, terrain, materials, options.festive)
   await breathe()
-  const tiles = buildTiles(data, materials)
+  const tiles = buildTiles(data, materials, small)
   scene.add(tiles.group, landmarks, river.group, street.group, christmas)
 
   // --- What joins it later -------------------------------------------------------------------

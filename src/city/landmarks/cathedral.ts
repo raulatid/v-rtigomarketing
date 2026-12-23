@@ -467,7 +467,7 @@ function body(m: Mason, plan: readonly Point[]): void {
       for (let i = 0; i <= bays; i += 1) {
         const u = Math.min(l - 0.45, Math.max(0.45, (i * l) / bays))
         m.box(u - 0.45, u + 0.45, 0, low - 0.6, 0, 0.55, STONE)
-        m.turned(u, -0.1, low + 0.3, [[0.42, 0], [0.42, 1.3], [0.55, 1.4], [0.3, 1.9], [0.08, 3.4], [0, 3.5]], STONE, 8, 0.12)
+        m.turned(u, -0.1, low + 0.3, [[0.42, 0], [0.42, 1.3], [0.55, 1.4], [0.3, 1.9], [0, 3.6]], STONE, 8, 0.12)
       }
       m.balustrade(0.5, l - 0.5, low + 0.3, 1.1, 0.1, STONE, l / bays)
     }
@@ -478,7 +478,7 @@ function body(m: Mason, plan: readonly Point[]): void {
     corners.forEach((a, i) => {
       const l = m.at(a, corners[(i + 1) % 4]!), count = Math.max(1, Math.round(l / bay))
       m.wall(0, l, low - 0.5, top, 0, STONE, Array.from({ length: count }, (_, k) => ({ u: ((k + 0.5) * l) / count, y0: top - 6, y1: top - 2, w: 1.5, arch: 0.8, depth: 0.5 })))
-      for (let k = 0; k <= count; k += 1) { const u = (k * l) / count; m.box(u - 0.5, u + 0.5, low, top - 0.5, 0, 0.8, STONE); m.turned(u, 0.2, top + 0.3, [[0.45, 0], [0.45, 1.1], [0.6, 1.2], [0.1, 3], [0, 3.1]], STONE, 8, 0.12) }
+      for (let k = 0; k <= count; k += 1) { const u = (k * l) / count; m.box(u - 0.5, u + 0.5, low, top - 0.5, 0, 0.8, STONE); m.turned(u, 0.2, top + 0.3, [[0.45, 0], [0.45, 1.1], [0.6, 1.2], [0, 3.3]], STONE, 8, 0.12) }
       m.cornice(-0.3, l + 0.3, top - 0.6, 0.9, 0.7, STONE)
       const slope = Math.min(l, 16) * 0.5
       if (i % 2) m.quad([0, top + 0.2, 0], [l, top + 0.2, 0], [l, top + 3, -slope], [0, top + 3, -slope], paint(0x9b6a48, 'tile'))

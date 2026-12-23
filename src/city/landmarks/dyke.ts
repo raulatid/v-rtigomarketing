@@ -48,11 +48,12 @@ function stretch(m: Mason, a: Point, b: Point, l: number, before: number): void 
         floor(from, to, Math.min(inner, inner + strip), Math.max(inner, inner + strip), DYKE + 0.012, CREAM)
         m.flood = { colour: [0.1, 0.075, 0.045], from: [0], reach: 4 }
         side(m, from, to, 0, DYKE, edge, out, RUBBLE)
-        // Over the street, a coping and bars; over the garden, a low wall to sit on and the bars on it.
-        const top = south ? DYKE + 0.12 : DYKE + 0.52
+        // On both hands a low yellow wall to sit on, its coping, and the bars on it.
+        const top = DYKE + 0.52
+        side(m, from, to, DYKE, top - 0.12, edge, out, south ? OCHRE : RUBBLE)
+        side(m, from, to, DYKE, top - 0.12, edge - out * 0.18, -out, OCHRE)
         m.box(from, to, top - 0.12, top, edge - 0.24, edge + 0.24, COPING)
-        if (!south) { side(m, from, to, DYKE, top - 0.12, edge, out, RUBBLE); side(m, from, to, DYKE, top - 0.12, edge + 0.18, 1, OCHRE) }
-        bars(m, from + 0.4, to - 0.4, top, south ? 0.9 : 0.55, edge)
+        railing(m, from + 0.4, to - 0.4, top, 0.62, edge)
         for (const u of [from, to]) if (u > 0.1 && u < l - 0.1) pier(m, u, edge)
       }
       if (cut < l) flight(m, cut, inner, out)
@@ -67,6 +68,18 @@ export function bars(m: Mason, u0: number, u1: number, y: number, h: number, d: 
   m.quad([u0, y, d], [u1, y, d], [u1, y + h - 0.05, d], [u0, y + h - 0.05, d], BARS, 0.2)
   m.quad([u0, y + h - 0.05, d], [u1, y + h - 0.05, d], [u1, y + h, d], [u0, y + h, d], BARS, 0)
 }
+/** Plain bars between posts, off the ground by a hand. In one piece as far as its wall goes: the posts and the rails are for who walks by. */
+function railing(m: Mason, u0: number, u1: number, y: number, h: number, d: number): void {
+  m.quad([u0, y + 0.09, d], [u1, y + 0.09, d], [u1, y + h - 0.03, d], [u0, y + h - 0.03, d], BARS, 0.2)
+  close(m, () => {
+    m.box(u0, u1, y + 0.08, y + 0.11, d - 0.016, d + 0.016, IRON)
+    m.box(u0, u1, y + h - 0.035, y + h, d - 0.028, d + 0.028, IRON)
+    const n = Math.max(1, Math.round((u1 - u0) / 2.4))
+    for (let i = 0; i <= n; i += 1) { const u = u0 + ((u1 - u0) * i) / n; m.box(u - 0.02, u + 0.02, y, y + h, d - 0.02, d + 0.02, IRON) }
+  })
+}
+/** What only shows from the walk itself. */
+function close(m: Mason, draw: () => void): void { const { least } = m; m.least = 2; draw(); m.least = least }
 /** A face of the wall, looking out to one hand or the other. */
 function side(m: Mason, u0: number, u1: number, y0: number, y1: number, d: number, out: number, p: Paint): void {
   if (out > 0) m.quad([u0, y0, d], [u1, y0, d], [u1, y1, d], [u0, y1, d], p)
@@ -89,8 +102,25 @@ function flight(m: Mason, u: number, inner: number, out: number): void {
   const [near, far] = [Math.min(inner, inner + out * FLIGHT), Math.max(inner, inner + out * FLIGHT)]
   m.quad([l, 0, far], [l, 0, near], [l, DYKE, near], [l, DYKE, far], RUBBLE)
   m.quad([r, 0, near], [r, 0, far], [r, DYKE, far], [r, DYKE, near], RUBBLE)
+  // Bars, so that nobody falls into it from the walk, and a handrail down each side.
+  close(m, () => {
+    const edge = inner + out * (FLIGHT - 0.34), y = DYKE + 0.96
+    for (const s of [-1, 1]) {
+      const u = s < 0 ? l : r, hand = u - s * 0.09, slope = (d: number): number => DYKE * (1 - Math.abs(d - inner) / FLIGHT) + 0.9
+      m.quad([u, DYKE + 0.09, inner], [u, DYKE + 0.09, edge], [u, y, edge], [u, y, inner], BARS, 0.2)
+      const [a, b] = [Math.min(inner, edge), Math.max(inner, edge)]
+      m.box(u - 0.028, u + 0.028, y, y + 0.035, a, b, IRON)
+      m.box(u - 0.016, u + 0.016, DYKE + 0.08, DYKE + 0.11, a, b, IRON)
+      for (const d of [inner, (inner + edge) / 2]) m.box(u - 0.02, u + 0.02, DYKE, y, d - 0.02, d + 0.02, IRON)
+      m.quad([hand, slope(a), a], [hand, slope(b), b], [hand, slope(b) + 0.045, b], [hand, slope(a) + 0.045, a], IRON)
+      m.quad([hand - 0.022, slope(b) + 0.045, b], [hand + 0.022, slope(b) + 0.045, b], [hand + 0.022, slope(a) + 0.045, a], [hand - 0.022, slope(a) + 0.045, a], IRON, 0.5, 1, WIPED)
+      for (const d of [inner + out * 0.06, edge - out * 0.1]) m.box(hand - 0.018, hand + 0.018, slope(d) - 0.9, slope(d), d - 0.018, d + 0.018, IRON)
+    }
+  })
 }
 
+/** A handrail: whoever holds it leaves no snow on it. */
+const WIPED: readonly [Local, Local, Local, Local] = [[0.8, 0.6, 0], [0.8, 0.6, 0], [0.8, 0.6, 0], [0.8, 0.6, 0]]
 const SLABS = [0xa9a6a0, 0x9b9892, 0xb5b1a9, 0x94918c].map((hex) => paint(hex, 'plaster')), JOINT = paint(0x4a4742, 'plaster'), SHADE = paint(0x9c8257, 'plaster')
 /** Swept by feet in the middle, where the snow melts first, and white towards the ends. */
 const swept = (off: number): Local => { const t = Math.min(1, Math.max(0, (Math.abs(off) - 1.4) / 4)), up = 0.6 + 0.32 * t * t * (3 - 2 * t), side = Math.sqrt(1 - up * up); return [side * 0.58, up, side * 0.81] }

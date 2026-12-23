@@ -554,7 +554,8 @@ void main() {
   float u = position.x, v = 1.0 - uv.y; // 0 at the top
   float wave = sin(uTime * 1.1 + u * 0.55) * 0.05 * v * v + uSway * 0.32 * v * v * sin(u * 0.42 + uTime * 3.0);
   float deep = 0.15 * (1.0 + 0.5 * uRise * v), k = 0.05;
-  vec3 p = vec3(u, position.y + uRise * 7.6 + uSway * 0.05 * sin(u * 1.3) * v, ${(-33.42).toFixed(2)} + folds(u, v) * deep + wave);
+  // Down, however it sways, its hem never leaves the boards.
+  vec3 p = vec3(u, position.y + uRise * 7.6 + uSway * 0.05 * (sin(u * 1.3) - 1.0) * v, ${(-33.42).toFixed(2)} + folds(u, v) * deep + wave);
   float du = (folds(u + k, v) - folds(u - k, v)) * deep / (2.0 * k);
   vN = normalize(vec3(-du, 0.06, 1.0));
   vFold = folds(u, v);
@@ -570,6 +571,7 @@ export const CURTAIN_FRAGMENT = /* glsl */ `
 uniform vec3 uEye;
 uniform float uHouse;
 uniform vec3 uFoot; // the row of lamps at its feet
+uniform float uBelow; // 1 while it is drawn for the boards: they are told how far back it hangs
 uniform sampler2D uRelief;
 varying vec3 vP;
 varying vec3 vN;
@@ -597,7 +599,7 @@ void main() {
     vec3 gold = vec3(0.62, 0.40, 0.12) * (0.35 + 0.9 * g) * light * (0.35 + 0.65 * deep) * 1.5;
     color = mix(color, gold, smoothstep(0.12, 0.34, g));
   }
-  gl_FragColor = vec4(color, 1.0);
+  gl_FragColor = vec4(color, mix(1.0, (-30.0 - vP.z) / 13.0, uBelow));
 ${OUTPUT}
 }
 `

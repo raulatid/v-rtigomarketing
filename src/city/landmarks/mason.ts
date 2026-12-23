@@ -183,13 +183,20 @@ export class Mason {
       const n = normals?.[o], t = typeof tone === 'number' ? tone : tone[o], s = typeof shade === 'number' ? shade : shade[o]
       return n ? this.vertex(q[0], q[1], q[2], n[0], n[1], n[2], p, t, s) : this.vertex(q[0], q[1], q[2], nx, ny, nz, p, t, s)
     }
-    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || (thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1], at = into.add(6), { array } = into
-    array[at] = i
-    array[at + 1] = j
-    array[at + 2] = k
-    array[at + 3] = i
-    array[at + 4] = k
-    array[at + 5] = l
+    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || (thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1]
+    // Two corners in one spot make a triangle, and half of it would be nothing.
+    const foot = across > 1e-4, head = up > 1e-4 && Math.abs(c[0] - d[0]) + Math.abs(c[1] - d[1]) + Math.abs(c[2] - d[2]) > 1e-4, at = into.add(foot && head ? 6 : 3), { array } = into
+    if (foot) {
+      array[at] = i
+      array[at + 1] = j
+      array[at + 2] = k
+    }
+    if (head || !foot) {
+      const from = foot ? at + 3 : at
+      array[from] = i
+      array[from + 1] = k
+      array[from + 2] = l
+    }
   }
 
   /** A flat piece of wall in `nu` by `nv` pieces that share their corners. */

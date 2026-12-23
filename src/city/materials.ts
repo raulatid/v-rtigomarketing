@@ -35,6 +35,11 @@ export function createShared() {
 }
 export type Shared = ReturnType<typeof createShared>
 
+/** What can be seen through covers as many samples of a pixel as it would. The blending keeps its alpha out of the canvas. */
+export const LACED: THREE.ShaderMaterialParameters & { defines: Record<string, string> } = {
+  side: THREE.DoubleSide, defines: { COVERED: '' }, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+}
+
 export function createMaterials(shared: Shared, lite = false) {
   const make = (vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
     new THREE.ShaderMaterial({ ...extra, uniforms: { ...shared, ...extra.uniforms }, vertexShader, fragmentShader })
@@ -54,10 +59,8 @@ export function createMaterials(shared: Shared, lite = false) {
   const monument = make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide, defines: { SOLID: '' } })
   /** The same, for what stands too far off to tell its pores, what is behind a pane or who is in the hall. */
   const monumentFar = make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } })
-  /** Railings, balusters and hedges: they cover as many samples of a pixel as they would. The blending keeps their alpha out of the canvas. */
-  const laced = (defines: Record<string, string>): THREE.ShaderMaterial => make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, {
-    side: THREE.DoubleSide, defines: { COVERED: '', ...defines }, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  })
+  /** Railings, balusters and hedges. */
+  const laced = (defines: Record<string, string>): THREE.ShaderMaterial => make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { ...LACED, defines: { ...LACED.defines, ...defines } })
   wall.addEventListener('dispose', () => shared.uFolk.value.dispose())
   return {
     prop: prop({}),

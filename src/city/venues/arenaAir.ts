@@ -4,7 +4,7 @@ import { COMMON, OUTPUT } from '../glsl'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { ball, box, part, rod, seeded, weld } from '../shape'
 import { RING } from './arenaBowl'
-import { DISC, LAMPS, type Light, RISE, SHOW, SLAB, slabMaterial, SLOTS } from './arenaLight'
+import { DISC, LAMPS, type Light, RAILINGS, RISE, SHOW, SLAB, slabMaterial, SLOTS } from './arenaLight'
 
 const over: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide }
 
@@ -259,7 +259,10 @@ export function buildDrift(light: Light, small: boolean): THREE.Object3D[] {
     new THREE.Mesh(dust, new THREE.ShaderMaterial({ ...see, vertexShader: DUST_VERTEX, fragmentShader: DUST_FRAGMENT })),
   ]
   all.forEach((one, i) => { one.renderOrder = 7 + i })
-  return all
+  // Never drawn: the show has the card get ready whatever hangs here, and the galleries' railings need it too.
+  const railings = new THREE.Mesh(quad, RAILINGS.get(light))
+  railings.visible = false
+  return [...all, railings]
 }
 
 /** The sand: finer than the bowl's own, over it, with the drifts the wind leaves against the boards, always over the bowl's. */

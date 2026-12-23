@@ -14,6 +14,8 @@ export const DOOR = 2.0368
 const SIDES = 64, HALF = Math.PI / SIDES, DOOR_SIDE = 20
 const FIRST = DOOR - (DOOR_SIDE * 2 + 1) * HALF
 const ROWS = 14, TREAD = 0.965, RISE = 0.4, ROW0 = 28.35, SEAT0 = 2
+/** The stands, for whoever draws on them (`arenaLight.ts`): from aisle to aisle there are four sides, and one block in two has a mouth in its middle. */
+export const STANDS = { half: HALF, row0: ROW0, tread: TREAD, aisle: 0.62, mouth: 1.46 } as const
 const LOWER = SEAT0 + ROWS * RISE, UPPER = 11.05
 
 type Local = readonly [number, number, number]

@@ -107,7 +107,7 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
     group.userData.air = [beams, points]
   }
   const velvet = keep(new THREE.PlaneGeometry(12.6, 8.4, small ? 120 : 210, 10).translate(0, FLOOR + 4.18, 0))
-  const curtain = new THREE.Mesh(velvet, keep(new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRise: rise, uSway: sway, uFoot: foot }, vertexShader: CURTAIN_VERTEX, fragmentShader: CURTAIN_FRAGMENT, side: THREE.DoubleSide })))
+  const curtain = new THREE.Mesh(velvet, keep(new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRise: rise, uSway: sway, uFoot: foot, uBelow: air.uBelow }, vertexShader: CURTAIN_VERTEX, fragmentShader: CURTAIN_FRAGMENT, side: THREE.DoubleSide })))
   put(curtain)
   group.traverse((one) => { if (one !== group.children[0] && !(one as THREE.Points).isPoints) one.layers.enable(SEEN) })
 

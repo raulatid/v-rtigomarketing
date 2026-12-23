@@ -1,5 +1,6 @@
 /** The Banco de España, the González Campuzano and Vinader palaces and the Delegación del Gobierno, measured on their photographs, the cadastre and the aerial. */
 import { type Flood, GLASS, IRON, type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
+import { closer } from './santoDomingoKit'
 
 const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
 const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
@@ -480,7 +481,7 @@ const CREAM = paint(0xe2cf9e, 'plaster'), MAROON = paint(0x763836, 'plaster'), S
 const C = { base: 1.15, noble: 4.95, upper: 10.15, cornice: 13.75, strip: 14.25, eaves: 14.95, tile: 15.5, back: 12.8 } as const
 
 export function campuzano(m: Mason, plan: readonly Point[]): void {
-  const brick = paint(0x86705f, 'brick'), party = paint(0xb7a68c, 'plaster')
+  const brick = paint(0x94705c, 'brick'), party = paint(0xb7a68c, 'plaster')
   const ends = corners(plan)
   for (const [i, side] of sides(plan).entries()) {
     const [ox, oz] = facing(side), L = m.at(...side), turn = ends[i]!
@@ -639,20 +640,33 @@ function campuzanoRoofs(m: Mason, brick: Paint, party: Paint): void {
   roof(m, [[-194.9, -252.4], [-188.5, -251.6], [-187.6, -242.6], [-193.8, -243.1]], y + 0.01, 1.2, TILE, 0, party)
   // The glazed court and the terrace of machines behind it.
   hut(m, [[-199.8, -252.3], [-194.9, -251.4], [-195.3, -247.6], [-200.4, -248.6]], C.strip, y - 0.2, party, SHAFT)
+  // Two panes that lean on a ridge, with the light of the stairs under them.
+  for (const [a, b, c, d] of [[[-200.4, -248.6], [-195.3, -247.6], [-195.1, -249.5], [-200.1, -250.45]], [[-194.9, -251.4], [-199.8, -252.3], [-200.1, -250.45], [-195.1, -249.5]]] as const) {
+    m.at([0, 0], [1, 0])
+    m.quad([a[0], y - 0.15, a[1]], [b[0], y - 0.15, b[1]], [c[0], y + 0.75, c[1]], [d[0], y + 0.75, d[1]], paint(0x41361f, 'glow'), 0.5, [0.55, 0.8, 1, 0.7])
+    const l = m.at(a, b)
+    for (let k = 0; k <= 5; k += 1) { const u = (k * l) / 5; m.quad([u - 0.05, y - 0.12, 0.03], [u + 0.05, y - 0.12, 0.03], [u + 0.05, y + 0.8, -1.86], [u - 0.05, y + 0.8, -1.86], sheet) }
+  }
   hut(m, [[-205.8, -249], [-194.6, -246.4], [-195.4, -242.8], [-206.2, -244.6]], C.strip, y + 0.35, brick, paint(0xa35f48, 'plaster'))
   for (const [x, z, w, d] of [[-198.6, -246.6, 1.6, 1.2], [-204.4, -246.4, 1.2, 1]] as const) hut(m, block(x, z, w, d), y + 0.35, y + 1.5, pale)
-  // The new wing at the back: a terrace and five rows of louvres over the hall.
+  // The new wing at the back: a terrace, and over the hall a dark glazed roof under five beams with blades from one to the next.
   m.slab([[-206.6, -242.8], [-206.6, -241], [-209.6, -240.8], [-208.4, -228.7], [-187.5, -231.3], [-188.6, -242.8]], C.back, pale)
   m.at([-207, -242.8], [-188.6, -242.8])
   m.panel(0, 18.4, C.back, C.strip, 0, party)
+  m.slab([[-202.7, -240.8], [-201.6, -230.6], [-189.4, -232.1], [-190.5, -242.3]], C.back + 0.06, paint(0x23262c, 'slate'), 0.3)
   for (let i = 0; i < 5; i += 1) {
-    const z = -242.2 + i * 2.2, k = i * 0.17
-    m.at([0, 0], [1, 0])
-    plane(m, [-202.4 + k, C.back + 0.25, z + 2], [-190.2 + k, C.back + 0.25, z + 0.5], [-190.4 + k, C.back + 1.05, z - 1.3], [-202.6 + k, C.back + 1.05, z + 0.2], sheet)
-    m.at([-202.4 + k, z + 0.2], [-190.2 + k, z - 1.3])
-    m.panel(0, 12.3, C.back, C.back + 1.05, -0.02, paint(0x2c2a2e, 'glow'))
-    m.quad([12.3, C.back, -0.03], [0, C.back, -0.03], [0, C.back + 1.05, -0.03], [12.3, C.back + 1.05, -0.03], pale)
+    const z = -240.6 + i * 2.4, k = i * 0.26, l = m.at([-202.7 + k, z], [-190.5 + k, z - 1.5])
+    m.box(0, l, C.back + 0.62, C.back + 0.95, -0.24, 0, pale)
+    m.quad([l, C.back + 0.62, -0.24], [0, C.back + 0.62, -0.24], [0, C.back + 0.95, -0.24], [l, C.back + 0.95, -0.24], pale)
+    if (i) closer(m, 2, () => { for (let u = 0.5; u < l; u += 0.72) m.box(u - 0.04, u + 0.04, C.back + 0.3, C.back + 0.85, 0.24 - 2.4, -0.24, sheet) })
   }
+  // The edge of the terrace, and its machines.
+  for (const [a, b] of [[[-208.4, -228.7], [-187.5, -231.3]], [[-209.6, -240.8], [-208.4, -228.7]], [[-187.5, -231.3], [-188.6, -242.8]]] as const) {
+    const l = m.at(a, b)
+    m.quad([l, C.back, -0.25], [0, C.back, -0.25], [0, C.back + 0.6, -0.25], [l, C.back + 0.6, -0.25], pale)
+    m.box(0, l, C.back + 0.2, C.back + 0.62, -0.25, 0.02, brick)
+  }
+  for (const [x, z] of [[-206, -233.2], [-204.6, -232.9]] as const) hut(m, block(x, z, 1, 0.8, [0.99, -0.1]), C.back, C.back + 1.1, sheet)
   hut(m, block(-206.6, -237.6, 2.6, 4, [0.99, -0.1]), C.back, C.back + 1.9, pale)
 }
 

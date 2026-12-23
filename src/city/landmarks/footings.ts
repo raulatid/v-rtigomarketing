@@ -7,6 +7,9 @@ import type { Point } from './mason'
 import { SQUARE_SOLIDS } from './santoDomingoPlan'
 import { triangles } from './triangles'
 
+/** The fence of the bullring: its end by the avenue, its corner and its end by the lane (`bullring.ts`). */
+export const FORECOURT: readonly [Point, Point, Point] = [[485.2, -73], [502.3, -42], [536.8, -52.4]]
+
 /** The feet of all of them, on the map of what cannot be ridden or walked through. */
 export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   // The Banco de España's plan counts the vault under the pavement: there one walks.
@@ -20,6 +23,8 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   stand([[-202.3, -383], [-187.4, -382.6], [-188.4, -445], [-203.9, -444.6]], mask)
   stand([[-149, -379.3], [-134.2, -383], [-133.7, -391.2], [-135.5, -397], [-149.6, -392]], mask)
   stand([ZARAICHE.west, ZARAICHE.east, ZARAICHE.back, ZARAICHE.home], mask)
+  // What the fence of the bullring closes, as far as its wall.
+  stand([...FORECOURT, [527, -70], [495, -76]], mask)
   // The planters, the stands and the fence of Santo Domingo.
   for (const ring of SQUARE_SOLIDS) stand(ring, mask)
   // The Malecón is a wall as wide as a street.

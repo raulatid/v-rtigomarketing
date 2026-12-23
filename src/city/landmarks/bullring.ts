@@ -5,6 +5,7 @@
  * door a taller block with its crest. What is inside is `venues/arenaBowl.ts`.
  */
 import { bowl, RING } from '../venues/arenaBowl'
+import { FORECOURT } from './footings'
 import { type Flood, type Mason, paint, type Paint, type Point } from './mason'
 import { lettering } from './romea'
 
@@ -42,14 +43,26 @@ function pierced(m: Mason, u0: number, u1: number, y0: number, y1: number, d: nu
   fine(m, () => {
     m.quad([l, sill, d], [l, sill, deep], [l, low, deep], [l, low, d], jambs, 0.5, 0.6)
     m.quad([r, sill, deep], [r, sill, d], [r, end, d], [r, end, deep], jambs, 0.5, 0.6)
-    m.quad([l, sill, d], [r, sill, d], [r, sill, deep], [l, sill, deep], jambs)
+    if (sill) m.quad([l, sill, d], [r, sill, d], [r, sill, deep], [l, sill, deep], jambs)
+  })
+}
+/** A block with a face less than usual: one that stands on the ground and shows its top, or one that hangs from what covers it. */
+function stub(m: Mason, l: number, r: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade: number, top: boolean): void {
+  const front = (): void => m.panel(l, r, y0, y1, d1, p, 0.5, shade)
+  if (top) front()
+  fine(m, () => {
+    if (!top) front()
+    m.quad([l, y0, d0], [l, y0, d1], [l, y1, d1], [l, y1, d0], p, 0.5, shade)
+    m.quad([r, y0, d1], [r, y0, d0], [r, y1, d0], [r, y1, d1], p, 0.5, shade)
+    if (top) m.quad([l, y1, d1], [r, y1, d1], [r, y1, d0], [l, y1, d0], p, 0.5, shade)
+    else m.quad([l, y0, d0], [r, y0, d0], [r, y0, d1], [l, y0, d1], p, 0.5, shade * 0.8)
   })
 }
 /** Upright bars before a hole: for who stands close. */
 const bars = (m: Mason, l: number, r: number, y0: number, y1: number, d: number, every: number): void => { for (let u = l + every / 2; u < r; u += every) m.panel(u - 0.016, u + 0.016, y0, y1, d, IRON) }
 /** A course that runs along the wall: its face, the snow on it and its shadow. */
 function course(m: Mason, u0: number, u1: number, y: number, h: number, out: number, p: Paint, d = 0): void {
-  fine(m, () => m.quad([u0, y, d], [u1, y, d], [u1, y, d + out], [u0, y, d + out], p, 0.5, 0.4))
+  if (y) fine(m, () => m.quad([u0, y, d], [u1, y, d], [u1, y, d + out], [u0, y, d + out], p, 0.5, 0.4))
   m.panel(u0, u1, y, y + h, d + out, p)
   m.quad([u0, y + h, d + out], [u1, y + h, d + out], [u1, y + h, d], [u0, y + h, d], p)
 }
@@ -84,7 +97,7 @@ function pilaster(m: Mason, u: number, w: number, d: number, top: number): void 
     m.panel(l, r, y0, y1, out, p)
     for (const [x, a, b] of [[l, d - 0.06, out], [r, out, d - 0.06]] as const) m.quad([x, y0, a], [x, y0, b], [x, y1, b], [x, y1, a], p, 0.5, 0.75)
   }
-  m.box(l - 0.05, r + 0.05, 0, 0.72, d - 0.06, out + 0.06, ROSE, 0.85)
+  stub(m, l - 0.05, r + 0.05, 0, 0.72, d - 0.06, out + 0.06, ROSE, 0.85, true)
   fine(m, () => { for (const y of COURSES) m.box(l - 0.08, r + 0.08, y - 0.02, y + 0.36, d - 0.06, out + 0.13, y === COURSES[0] ? ROSE : OCHRE) })
   // The points it is dressed with, halfway up each of the two storeys of windows.
   for (const y of [9.35, 11.95]) for (const s of [-1, 1]) {
@@ -124,7 +137,7 @@ function bay(m: Mason, wide: number, door: boolean): void {
     bars(m, c - 0.98, c + 0.98, 2.2, 2.75, -0.08, 0.13)
   }
   for (const [a, b] of door ? [[0.4, c - 1.02], [c + 1.02, wide - 0.4]] as const : [[0.4, wide - 0.4]] as const) course(m, a, b, 0, 0.62, 0.07, ROSE)
-  m.box(c - 0.16, c + 0.16, 3.6, first, 0, 0.12, ROSE)
+  stub(m, c - 0.16, c + 0.16, 3.6, first, 0, 0.12, ROSE, 1, false)
   course(m, 0.38, wide - 0.38, first, 0.34, 0.14, ROSE)
   m.panel(0, wide, first, second, 0, CREAM)
   oculus(m, c, 5.85, 0)
@@ -210,6 +223,72 @@ function block(m: Mason, front: readonly [Point, Point], sides: readonly (readon
   }
 }
 
+/** What closes its forecourt: rendered piers with a stone cap, a low brick wall between them and dark red bars on it. */
+const PIER_WALL = paint(0xe4d1a8, 'plaster'), CAP = paint(0x9d9488, 'plaster'), FOOT = paint(0x8d857b, 'plaster'), LOW_BRICK = paint(0x966a55, 'brick'), COPING = paint(0xc9c0b2, 'plaster')
+const RED_IRON = paint(0x5c2427, 'iron'), RED_BARS = paint(0x5c2427, 'rail'), RED_SHEET = paint(0x54191e, 'plaster'), UPRIGHT = 0.2
+/** The lamps of the street, and not the ones that look up at the façade. */
+const STREET: Flood = { colour: [0.40, 0.30, 0.19], from: [0], reach: 5 }
+const [WEST, CORNER, EAST] = FORECOURT
+/** Along each street, metres from the corner to each pier, the last one against the ring; and which stretches open. */
+const FENCE = [
+  { to: WEST, piers: [0, 9, 12.4, 21.9, 25.3, 35.4], gates: [1, 3] },
+  { to: EAST, piers: [0, 5, 8.9, 11.7, 20.2, 23.4, 35.9], gates: [0, 2, 4] },
+] as const
+
+/** The face to the street of something low and long, and what lies on top of it: nobody sees the rest. */
+function ledge(m: Mason, l: number, r: number, y0: number, y1: number, d: number, p: Paint, shade = 1): void {
+  m.panel(l, r, y0, y1, d, p, 0.5, shade)
+  m.quad([l, y1, d], [r, y1, d], [r, y1, -d], [l, y1, -d], p)
+}
+/** A square pier with its corners cut off, on its foot and under two steps of stone. */
+function pier(m: Mason, u: number): void {
+  const ring = (y0: number, y1: number, half: number, cut: number, p: Paint, shade = 1, covered = false): void => {
+    const h = half, k = half - cut, line = [[-k, h], [k, h], [h, k], [h, -k], [k, -h], [-k, -h], [-h, -k], [-h, k]] as const
+    line.forEach(([a, d], i) => { const [b, e] = line[(i + 1) % 8]!; m.quad([u + a, y0, d], [u + b, y0, e], [u + b, y1, e], [u + a, y1, d], p, 0.5, [shade, shade, 1, 1]) })
+    if (!covered) for (const [w, d, v, e] of [[k, h, h, k], [h, k, h, -k], [h, -k, k, -h]] as const) m.quad([u - w, y1, d], [u + w, y1, d], [u + v, y1, e], [u - v, y1, e], p)
+  }
+  ring(0, 0.16, 0.52, 0.18, FOOT, 0.7)
+  ring(0.16, 2.48, 0.46, 0.17, PIER_WALL, 0.72, true)
+  ring(2.48, 2.64, 0.56, 0.19, CAP, 0.6)
+  ring(2.64, 2.78, 0.38, 0.13, CAP, 0.8)
+}
+function bracedBars(m: Mason, l: number, r: number, y0: number, y1: number): void {
+  m.panel(l, r, y0, y1, 0, RED_BARS, UPRIGHT)
+  for (const y of [y0 + 0.12, y1 - 0.14]) ledge(m, l, r, y - 0.018, y + 0.018, 0.02, RED_IRON)
+}
+function fence(m: Mason): void {
+  const { least, flood } = m
+  m.least = 1
+  m.flood = STREET
+  FENCE.forEach(({ to, piers, gates }, side) => {
+    // The corner is to the right of who looks at the first from the street, and to the left of who looks at the second.
+    const long = side ? m.at(CORNER, to) : m.at(to, CORNER), end = piers[piers.length - 1]!, along = (s: number): number => (side ? s : end - s) * (long / end)
+    piers.forEach((s, i) => {
+      if (i || side) pier(m, along(s))
+      const next = piers[i + 1]
+      if (next === undefined) return
+      const [a, b] = [along(s), along(next)].sort((p, q) => p - q) as [number, number], l = a + 0.46, r = b - 0.46
+      if ((gates as readonly number[]).includes(i)) {
+        const c = (l + r) / 2
+        for (const [u, v] of [[l + 0.03, c - 0.01], [c + 0.01, r - 0.03]] as const) {
+          m.panel(u, v, 0.06, 0.42, 0.02, RED_SHEET, 0.5, 0.8)
+          bracedBars(m, u, v, 0.42, 2.26)
+          for (const x of [u, v - 0.06]) m.box(x, x + 0.06, 0.06, 2.3, -0.03, 0.03, RED_IRON)
+        }
+        return
+      }
+      ledge(m, l, r, 0, 0.14, 0.21, FOOT, 0.7)
+      m.panel(l, r, 0.14, 0.66, 0.17, LOW_BRICK, 0.5, 0.85)
+      ledge(m, l, r, 0.66, 0.74, 0.21, COPING)
+      bracedBars(m, l, r, 0.78, 2.2)
+      const n = Math.max(1, Math.round((r - l) / 2.1))
+      for (let k = 1; k < n; k += 1) { const u = l + ((r - l) * k) / n; m.panel(u - 0.022, u + 0.022, 0.74, 2.2, 0.022, RED_IRON) }
+    })
+  })
+  m.least = least
+  m.flood = flood
+}
+
 export function bullring(m: Mason, plan: readonly Point[]): void {
   m.flood = LAMPS
   const at = (a: number, r: number): Point => [RING.x + Math.cos(a) * r, RING.z + Math.sin(a) * r]
@@ -225,5 +304,6 @@ export function bullring(m: Mason, plan: readonly Point[]): void {
   // The four corners of the block: the plan has nothing else outside the ring.
   const [left, right] = plan.filter(([x, z]) => Math.hypot(x - RING.x, z - RING.z) > FACE + 2).sort((p, q) => p[0] - q[0]) as [Point, Point]
   block(m, [left, right], [[at(FROM, FACE - 1.2), left], [right, at(TO, FACE - 1.2)]])
+  fence(m)
   bowl(m)
 }

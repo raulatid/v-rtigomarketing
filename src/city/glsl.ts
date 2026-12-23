@@ -2106,8 +2106,8 @@ void main() {
   float snow = smoothstep(0.55, 0.85, N.y) * uSnow * SNOWY;
   vec3 albedo = vColor.rgb;
   float px = max(length(dFdx(vP)), length(dFdy(vP)));
-  if (px < 0.06 && GLOSS < 0.2 && burn < 0.02) {
-    // Whatever is brown and small in this city is wood; the rest is paint that has seen some winters.
+  if (px < 0.06 && GLOSS < 0.2 && burn < 0.005) {
+    // Whatever is brown and small in this city is wood, but for who is about (stalls.ts); the rest is paint that has seen some winters.
     float fine = 1.0 - smoothstep(0.02, 0.06, px), wood = step(1.55 * albedo.g, albedo.r) * step(1.5 * albedo.b, albedo.g) * step(0.03, albedo.r) * step(albedo.r, 0.45);
     vec2 on = abs(N.y) > 0.6 ? vP.xz : vec2(vLocal.x, vLocal.y);
     if (wood > 0.5) albedo *= mix(vec3(1.0), 1.15 * boards(on.yx, 0.16, px), fine);

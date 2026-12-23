@@ -1,15 +1,18 @@
 /**
  * The Teatro de Romea, measured on its photographs: two pavilions, two wings
  * and a centre of three bays under three crests of zinc. A drawn-out ground
- * floor in grey, ochre over it, and all its ornament in the same grey.
+ * floor in grey, ochre over it, and all its ornament in the same grey. Behind
+ * the range over the square, the sides and the back have two floors and not
+ * three: that is in the cadastre, and how high they are is by eye.
  */
-import { facade, heightOf, type Skin } from './facade'
+import { dress, facade, heightOf, type Skin, type Storey } from './facade'
 import { type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
 import { canopy, FLOOD, forecourt, porch } from '../venues/theatreDoors'
+import { theatreRoof } from './romeaRoof'
 import { weathered } from './weather'
 
 const OCHRE = paint(0xe0a878, 'plaster'), PALE = paint(0xecc596, 'plaster'), GREY = paint(0xaba59a, 'plaster'), COURSED = paint(0xb0a99c, 'ashlar'), CREAM = paint(0xcfc4b0), ZINC = paint(0xc3cad0, 'metal'), WHITE = paint(0xe9e5da, 'lacquer'), WOOD = paint(0x3b2414, 'wood')
-const ROOF = paint(0x8d7b68), BRICKRED = paint(0x9c4a30, 'plaster')
+const BRICKRED = paint(0x9c4a30, 'plaster')
 /** Half the centre, from the middle of the façade; the pilaster where each pavilion starts, and the axes of a wing and of a pavilion. */
 const HALF = 6, CORNER = 12.35, WING = 9.05, PAVILION = 15.4
 /** Where the ground floor ends, where the first does, and the foot of the crown. */
@@ -24,14 +27,45 @@ const SKIN: Skin = {
   cornice: { h: 0.9, out: 0.8, dentils: true }, base: { h: 1.0, paint: CREAM }, flood: FLOOD,
 }
 
+/** Where the range over the square ends, and the top of what is behind it. */
+const RANGE = -301, SIDE = 13
+const LOW: Skin = {
+  ...SKIN, quoins: true, cornice: { h: 0.8, out: 0.55 },
+  storeys: [{ y: 0, h: FIRST, sill: 1.5, head: 4.6, w: 1.5, arch: 0.75 }, { y: FIRST, h: SIDE - FIRST, sill: 1.45, head: 4.7, w: 1.5, arch: 0.75 }],
+}
+
 export function romea(m: Mason, plan: readonly Point[]): void {
   for (const [a, b] of sides(plan)) {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (a[1] > -300 && b[1] > -300) { front(m, a, b, length); continue }
-    facade(m, a, b, SKIN)
-    for (const u of [0.6, length - 0.6]) { m.pilaster(u, 1.1, 0, TOP, 0, 0.2, GREY, 0.8); urn(m, u, 0.2, heightOf(SKIN) + 0.8) }
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), first = a[1] > RANGE, last = b[1] > RANGE
+    if (first && last) { front(m, a, b, length); continue }
+    if (!first && !last) { back(m, a, b, length); continue }
+    const t = (RANGE - a[1]) / (b[1] - a[1]), cut: Point = [a[0] + (b[0] - a[0]) * t, RANGE]
+    end(m, first ? a : cut, first ? cut : b)
+    low(m, first ? cut : a, first ? b : cut)
   }
-  m.slab(plan, heightOf(SKIN) + 0.4, ROOF)
+  theatreRoof(m, SIDE, heightOf(SKIN) + 0.3)
+}
+/** The short side of the range, as high as the front. */
+function end(m: Mason, a: Point, b: Point): void {
+  const length = facade(m, a, b, SKIN)
+  for (const u of [0.6, length - 0.6]) { m.pilaster(u, 1.1, 0, TOP, 0, 0.2, GREY, 0.8); urn(m, u, 0.2, heightOf(SKIN) + 0.8) }
+}
+function low(m: Mason, a: Point, b: Point, gap?: readonly [number, number]): void {
+  const length = facade(m, a, b, LOW, gap)
+  m.box(0, length, FIRST + 1.14, FIRST + 1.34, 0, 0.08, GREY)
+}
+/** The gate for the scenery, white in a grey frame, with a window over it. */
+function back(m: Mason, a: Point, b: Point, length: number): void {
+  const u = length / 2, l = u - 2.2, r = u + 2.2, [ground, upper] = LOW.storeys as readonly [Storey, Storey]
+  low(m, a, b, [l, r])
+  const gate: Opening = { u, y0: 0, y1: 4.7, w: 2.7, depth: 0.25, back: WHITE }, over: Opening = { u, y0: FIRST + upper.sill, y1: FIRST + upper.head, w: upper.w, arch: upper.arch, joinery: WHITE }
+  m.wall(l, r, 0, ground.h, 0, OCHRE, [gate])
+  m.surround(gate, 0.38, 0, 0.1, GREY, false)
+  for (const [p, q] of [[l, u - 1.73], [u + 1.73, r]] as const) m.box(p, q, 0, SKIN.base!.h, 0, 0.09, SKIN.base!.paint)
+  m.wall(l, r, FIRST, SIDE, 0, OCHRE, [over])
+  dress(m, over, upper, LOW)
+  m.mould(l, r, FIRST - 0.16, [[0, 0], [0.09, 0.04], [0.13, 0.2], [0.13, 0.3], [0, 0.34]], GREY)
+  m.cornice(l, r, SIDE - 0.16, 0.8, 0.55, GREY)
 }
 
 const urn = (m: Mason, u: number, d: number, y: number): void => m.turned(u, d, y, [[0.4, 0], [0.4, 0.5], [0.2, 0.6], [0.3, 1], [0, 1.5]], ZINC, 8)

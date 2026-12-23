@@ -108,14 +108,15 @@ export class Carver {
       this.index.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1)
     }
   }
-  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, f: Finish, front: Finish = f): void {
+  /** `standing`: nobody will see it from below. */
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, f: Finish, front: Finish = f, standing = false): void {
     const w = x1 - x0, h = y1 - y0, d = z1 - z0
     this.sheet([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], front, 1, 1, front.pattern ? 1 : w, front.pattern ? 1 : h)
     this.sheet([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], f, 1, 1, w, h)
     this.sheet([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], f, 1, 1, d, h)
     this.sheet([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], f, 1, 1, d, h)
     this.sheet([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], f, 1, 1, w, d)
-    this.sheet([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], f, 1, 1, w, d)
+    if (!standing) this.sheet([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], f, 1, 1, w, d)
   }
   /** Any solid of three's, put in its place. */
   add(source: THREE.BufferGeometry, place: THREE.Matrix4 | null, f: Finish): void {

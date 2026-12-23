@@ -295,7 +295,8 @@ export function raiseCrowd(all: readonly Stander[], seed: number): THREE.BufferG
   const random = seeded(seed), pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
   return weld(all.map(([x, z, turn, y = 0]) => {
     const coat = pick(COATS), child = random() < 0.16, tall = child ? 0.62 + 0.16 * random() : 0.93 + 0.13 * random(), long = random() < 0.4 ? 0.95 : 0.72, step = random() < 0.4 ? 0.12 : 0.03, parts: THREE.BufferGeometry[] = []
-    const add = (solid: THREE.BufferGeometry, paint: Colour | Paint, at: At, lean: At = [0, 0, 0], scale: At = [1, 1, 1]): void => { parts.push(thaw(part(solid, paint, { at, turn: lean, scale }), 0.5)) }
+    // Barely alight: it tells the shader that this brown is cloth and skin, and not wood.
+    const add = (solid: THREE.BufferGeometry, colour: Colour, at: At, lean: At = [0, 0, 0], scale: At = [1, 1, 1]): void => { parts.push(thaw(part(solid, { colour, burn: 0.01 }, { at, turn: lean, scale }), 0.5)) }
     for (const s of [-1, 1]) add(pipe(0.075, 0.06, 0.85, 4), pick(LEGS), [s * 0.09, 0.43, s * step])
     add(pipe(0.15, 0.23, long, 6), coat, [0, 1.45 - long / 2, 0], [0, 0, 0], [1.12, 1, 0.72])
     for (const s of [-1, 1]) add(pipe(0.06, 0.055, 0.6, 4), shade(coat, 0.85), [s * 0.25, 1.14, 0.05], [random() < 0.3 ? -1.1 : -0.15, 0, s * 0.12])

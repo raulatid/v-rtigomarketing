@@ -13,7 +13,7 @@ import { handOver } from './shape'
 const EYE = new THREE.Vector3()
 
 /** `rooftops`: what stands on the roofs, that is not told from afar and may come later. */
-export function buildTiles(data: CityData, materials: Materials): { group: THREE.Group; rooftops: THREE.Group } {
+export function buildTiles(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; rooftops: THREE.Group } {
   const group = new THREE.Group(), rooftops = new THREE.Group(), street = { asked: false, ready: false }
   for (const tile of data.tiles) {
     const from = group.children.length
@@ -21,7 +21,7 @@ export function buildTiles(data: CityData, materials: Materials): { group: THREE
     if (tile.walls) group.add(shared(meshOf(tile.walls, group.children.length ? materials.distantWall : materials.farWall), materials, street))
     if (tile.roofs) group.add(meshOf(tile.roofs, materials.roof))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
-    if (tile.roofs) rooftops.add(buildRooftops(tile.roofs, materials.rooftop))
+    if (tile.roofs) rooftops.add(buildRooftops(tile.roofs, materials.rooftop, !small))
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
     if (tile.ground) {

@@ -7,6 +7,7 @@ import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
 import { condomina } from './condomina'
+import { constancia } from './constancia'
 import { dyke } from './dyke'
 import { flomesta } from './flomesta'
 import { glorieta } from './glorieta'
@@ -47,6 +48,7 @@ const BUILDERS: Record<string, (m: Mason, plan: readonly Point[], courts: readon
   banco: bancoDeEspana,
   campuzano,
   vinader,
+  delegacion,
   mubam,
   arqueologico,
   palaciosanesteban: palacioSanEsteban,
@@ -54,6 +56,9 @@ const BUILDERS: Record<string, (m: Mason, plan: readonly Point[], courts: readon
   almacenes: departmentStore,
   auditorio: auditorium,
 }
+
+/** The ones that go in the mesh of a neighbour, for being seen together: one thing less to draw each. */
+export const JOINED: Record<string, string> = { delegacion: 'sanjuan', campuzano: 'vinader', banco: 'vinader', consejo: 'malecon' }
 
 /** `cut`: its triangles already told apart, what is solid from what can be seen through. */
 export interface Landmark { name: string; stone: Stone; cut: Cut }
@@ -71,22 +76,21 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
     else all.push(landmark)
   }
   for (const [name, plans] of Object.entries(index.plans)) {
-    if (name === 'consejo') continue // by the gates of the dyke, and with them
-    if (name === 'delegacion') continue // with San Juan
+    if (JOINED[name]) continue
     if (name === 'cerda') carve(name, casaCerda)
-    // The square in front goes with the town hall, the roundabout with the Almudí and the Delegación with San Juan: they are seen together, and it is one mesh less each.
+    // The square in front goes with the town hall and the roundabout with the Almudí: they are seen together, and it is one mesh less each.
     else carve(name, (m) => {
       BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? [])
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
-      const beside = name === 'sanjuan' && index.plans.delegacion?.[0]
-      if (beside) delegacion(m, beside)
+      for (const beside of Object.keys(JOINED)) if (JOINED[beside] === name && index.plans[beside]) BUILDERS[beside]!(m, index.plans[beside][0]!, index.courts[beside] ?? [])
     })
   }
   carve('puente', oldBridge)
   // Apart from the bridge: each by itself falls out of the opening view, and the two together do not.
   carve('amarilla', yellowHouse)
   carve('tornel', tornel)
+  carve('constancia', constancia)
   carve('condomina', condomina)
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)

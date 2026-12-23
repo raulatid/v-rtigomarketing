@@ -29,6 +29,8 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-264, 184, 0],
   // The block between Martínez Tornel and the town hall, but for what its new roof covers (`tornel.ts`)
   [-242.5, 78.5, 0], [-259.1, 76.6, 0], [-233.3, 72.3, 0], [-234.2, 76.9, 0], [-237.4, 87.5, 0], [-205.2, 80.4, 0], [-228.1, 95.1, 0], [-237.2, 71.5, 0], [-229, 92.3, 0], [-210.6, 82.5, 0], [-228.6, 82.2, 0], [-203.5, 91.6, 0],
+  // La Constancia, the flats around it and the two blocks by the bridge, across the river: the shops of those stay (`constancia.ts`)
+  [-111.5, 286.5, 0], [-92.6, 262.8, 0], [-110, 269.2, 0], [-132.1, 289, 0], [-103.7, 271.1, 0], [-124.8, 279.4, 0], [-122.6, 273.1, 0], [-130.9, 260.5, 0], [-127.6, 266.7, 0], [-76.9, 275.4, 1], [-62.1, 282.7, 0], [-84.3, 293.4, 0],
   // The yellow house where it lands (`yellowHouse.ts`)
   [-240, 222, 0],
   // Santa Clara la Real, whole (`santaClara.ts`)

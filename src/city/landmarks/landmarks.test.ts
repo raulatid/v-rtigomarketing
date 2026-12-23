@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { type CityIndex, MAP_SIZE, WATER_LEVEL } from '../format'
 import { Terrain } from '../paths'
 import { standLandmarks } from './footings'
-import { carveLandmarks } from './index'
+import { carveLandmarks, JOINED } from './index'
 import { raise, trimTo } from './raise'
 
 const index = JSON.parse(gunzipSync(fs.readFileSync('public/city/murcia.json.gz')).toString()) as CityIndex
@@ -18,7 +18,7 @@ const box = (name: string): THREE.Box3 => new THREE.Box3().setFromObject(group.g
 describe('the landmarks', () => {
   // Real heights in metres, from the photographs and the cadastre, chimneys and lift housings included.
   it.each([
-    ['catedral', 91, 95], ['ayuntamiento', 19.5, 22.5], ['episcopal', 17, 21], ['moneo', 19.5, 22], ['romea', 16, 20.5],
+    ['catedral', 91, 95], ['ayuntamiento', 19.5, 22.5], ['episcopal', 17, 21], ['moneo', 19.5, 22], ['romea', 16, 22],
     ['cerda', 30, 42], ['casino', 13, 22], ['almudi', 11, 17], ['circo', 12, 24], ['domingo', 29, 34], ['victoria', 19, 22.5], ['fuertes', 95, 102],
   ])('%s stands between %d and %d metres', (name, low, high) => {
     const { min, max } = box(name)
@@ -30,7 +30,7 @@ describe('the landmarks', () => {
   it('draws every plan the data brings', () => {
     for (const [name, [plan]] of Object.entries(index.plans)) {
       // Some share the mesh of what they are always seen with, so what counts is the stone over the plan itself.
-      const mesh = (group.getObjectByName(name) ?? group.getObjectByName(name === 'delegacion' ? 'sanjuan' : 'malecon')) as THREE.Mesh, at = mesh.geometry.getAttribute('position')
+      const mesh = group.getObjectByName(JOINED[name] ?? name) as THREE.Mesh, at = mesh.geometry.getAttribute('position')
       const over = new THREE.Box2().setFromPoints(plan!.map(([x, z]) => new THREE.Vector2(x, z))).expandByScalar(1), p = new THREE.Vector2()
       let count = 0
       for (let i = 0; i < at.count; i += 1) if (over.containsPoint(p.set(at.getX(i), at.getZ(i)))) count += 1

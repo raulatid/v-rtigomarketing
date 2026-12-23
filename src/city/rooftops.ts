@@ -5,7 +5,9 @@
  */
 import * as THREE from 'three'
 import type { Mesh } from './cityWorker'
+import { heightOf } from './format'
 import { COMMON, OUTPUT } from './glsl'
+import { refaced } from './landmarks/remade'
 import { seeded } from './shape'
 
 /** Metres from the eye. Over the last of them things sink into the roof, instead of going out. */
@@ -15,8 +17,10 @@ const SINK = 50
 const FINE = 145
 /** Metres to a cell of the map of what is free. */
 const CELL = 0.5
+/** How far a roof of tile stands out from its walls (`build_city.py`). */
+const EAVE = 0.4
 
-const COOLER = 0, RENDER = 1, IRON = 2, GLASS = 3, FIBRE = 4, PANEL = 5, DISH = 6, SHADE = 7, BRICK = 8, STEEL = 9
+const COOLER = 0, RENDER = 1, IRON = 2, GLASS = 3, FIBRE = 4, PANEL = 5, DISH = 6, SHADE = 7, BRICK = 8, STEEL = 9, DRAIN = 10, EAVES = 11
 
 export const ROOFTOP_VERTEX = /* glsl */ `
 attribute vec4 aAt; // the foot of its middle, and which way it is turned
@@ -33,11 +37,15 @@ void main() {
   // Nothing is drawn thinner than a pixel: what it lacks, it is seen through.
   vec3 size = aBox.xyz / 100.0, drawn = kind == ${SHADE}.0 ? size : max(size, vec3(2.0 * far / (uHeight * projectionMatrix[1][1])));
   vThin = min(size.x / drawn.x, min(size.y / drawn.y, size.z / drawn.z));
-  if (kind == ${IRON}.0) vThin *= smoothstep(${FINE}.0, ${FINE - 35}.0, far);
+  if (kind == ${IRON}.0 || kind >= ${DRAIN}.0) vThin *= smoothstep(${FINE}.0, ${FINE - 35}.0, far);
   vec2 along = vec2(cos(aAt.w), sin(aAt.w)), across = vec2(-along.y, along.x), eye = cameraPosition.xz - aAt.xz;
   // Of its four sides, the two that face the eye.
   vec3 turn = vec3(dot(eye, along) < 0.0 ? -1.0 : 1.0, 1.0, dot(eye, across) < 0.0 ? -1.0 : 1.0), p = position * drawn * turn, n = normal * turn;
+  // What hangs from the eaves shows its underside to the street.
+  if (kind >= ${DRAIN}.0 && cameraPosition.y < aAt.y) { p.y = drawn.y - p.y; n.y = -n.y; }
   vOn = p;
+  // The two faces seen of a pipe are half of something round, and the ones of a gutter curl under it.
+  if (kind == ${DRAIN}.0) n = size.y > size.x ? vec3(p.x, 0.0, p.z) : n + vec3(0.0, (p.y / drawn.y - 1.0) * (1.0 - normal.y), 0.0);
   p.y += lean * (drawn.z * 0.5 - p.z);
   n.z += lean * n.y;
   vP = vec3(aAt.x, aAt.y + p.y - 4.5 * smoothstep(${REACH - SINK}.0, ${REACH}.0, far), aAt.z);
@@ -114,6 +122,21 @@ ${OUTPUT}
     albedo = mix(vec3(0.44, 0.19, 0.105), vec3(0.34, 0.20, 0.14), tone) * grain * (1.0 + 0.25 * (hash1(floor(q.y / 0.07)) - 0.5));
     albedo = mix(albedo, vec3(0.30, 0.27, 0.23), joint * 0.7);
     albedo *= 0.55 + 0.45 * smoothstep(0.0, 0.5, vSize.y - vOn.y);
+  } else if (kind == ${DRAIN}) {
+    // Zinc, or painted like the eaves. Each of the two faces seen is half of something round; the gutter has its irons, the pipe its rings and a shoe of cast iron.
+    bool pipe = vSize.y > vSize.x;
+    vec3 tint = tone < 0.5 ? vec3(0.27, 0.265, 0.25) : tone < 0.75 ? vec3(0.21, 0.13, 0.088) : vec3(0.40, 0.36, 0.285);
+    float ring = abs(fract((pipe ? vOn.y : vOn.x) / (pipe ? 1.9 : 0.75)) - 0.5) * (pipe ? 1.9 : 0.75), held = 1.0 - smoothstep(0.02, 0.025 + px, ring);
+    albedo = (pipe && vOn.y < 1.9 ? vec3(0.085, 0.088, 0.09) : tint) * grain * (1.0 - (pipe ? 0.0 : 0.45) * held + (pipe ? 0.35 : 0.0) * held);
+    snow = top ? 0.85 : pipe ? 0.0 : smoothstep(0.022, 0.010, vSize.y - vOn.y);
+    shine = 0.05;
+  } else if (kind == ${EAVES}) {
+    // Seen from the street: boards or plaster between the ends of the rafters, and darker towards the wall.
+    float rafter = smoothstep(0.045 + px, 0.045 - px, abs(fract(vOn.x / 0.52) - 0.5) * 0.52);
+    vec3 wood = mix(vec3(0.20, 0.125, 0.078), vec3(0.30, 0.215, 0.14), hash1(tone * 91.0));
+    albedo = mix(tone < 0.6 ? wood * 0.72 : vec3(0.47, 0.42, 0.34), wood, mix(rafter, 0.17, smoothstep(0.06, 0.2, px)));
+    albedo *= grain * (0.78 - 0.9 * vOn.z);
+    snow = 0.0;
   } else { albedo = vec3(0.48, 0.49, 0.50) * grain; shine = 0.25; }
   if (!top) albedo *= 0.62 + 0.38 * smoothstep(0.0, 0.45, vOn.y + (vSize.y < 0.4 ? 0.4 : 0.0));
   albedo = mix(albedo, vec3(0.70, 0.765, 0.87) * (0.92 + 0.16 * noise(vP.xz * 2.1)), snow * uSnow);
@@ -142,8 +165,8 @@ const BLOCK = ((): { position: THREE.BufferAttribute; normal: THREE.BufferAttrib
 
 interface Boxes { at: Float32Array; box: Uint16Array; count: number }
 
-/** Everything that stands on the roofs of a tile. */
-export function furnishRoofs({ position: p, info, tint, index, bounds: [x0, , z0, x1, , z1] }: Mesh, seed: number): Boxes {
+/** Everything that stands on the roofs of a tile. `drained`: with the gutters that hang from them. */
+export function furnishRoofs({ position: p, info, tint, index, bounds: [x0, , z0, x1, , z1] }: Mesh, seed: number, drained = false): Boxes {
   const wide = Math.ceil((x1 - x0) / CELL) + 1, deep = Math.ceil((z1 - z0) / CELL) + 1, high = new Float32Array(wide * deep), random = seeded(seed)
   const at: number[] = [], box: number[] = []
   const between = (a: number, b: number): number => a + (b - a) * random()
@@ -201,6 +224,54 @@ export function furnishRoofs({ position: p, info, tint, index, bounds: [x0, , z0
     foot(dx, 0, r * 1.7, r * 1.7)
     // Four slabs crossed make eight sides.
     for (let k = 0; k < 4; k += 1) put(dx, 0.12, 0, r * 1.848, tall, r * 0.765, FIBRE, tone, 0, k * 0.7854)
+  }
+
+  // --- Gutters: along the lowest edge of every roof of tile, and a pipe from each down to whatever is under it ---
+  const eaves = new Map<string, readonly [number, number, number, number, number, number]>(), name = (x: number, z: number, y: number): string => `${Math.round(x * 10)},${Math.round(z * 10)},${Math.round(y * 10)}`
+  if (drained) for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k += 1) {
+    const [a, b, c] = [index[i + k]!, index[i + ((k + 1) % 3)]!, index[i + ((k + 2) % 3)]!], y = p[a * 3 + 1]!
+    if (!info[a * 4 + 3] || Math.abs(y - p[b * 3 + 1]!) > 0.02 || p[c * 3 + 1]! < y - 0.02 || Math.abs(y - heightOf(info[a * 4 + 1]!) - (info[a * 4 + 1]! > 1 ? 0.8 : 0.2)) > 0.03) continue
+    let [ax, az, bx, bz] = [p[a * 3]!, p[a * 3 + 2]!, p[b * 3]!, p[b * 3 + 2]!]
+    // As its front is told: from left to right for who looks at it.
+    if ((bz - az) * (p[c * 3]! - ax) - (bx - ax) * (p[c * 3 + 2]! - az) > 0) [ax, az, bx, bz] = [bx, bz, ax, az]
+    // Shared by two triangles, it is no edge.
+    if (!eaves.delete(name(bx, bz, y) + name(ax, az, y))) eaves.set(name(ax, az, y) + name(bx, bz, y), [ax, az, bx, bz, y, info[a * 4 + 2]! / 256])
+  }
+  // Which way the eaves come to each corner, which way they leave it, and how much they turn there.
+  const came = new Map<string, number>(), left = new Map<string, number>()
+  for (const [ax, az, bx, bz, y] of eaves.values()) {
+    const yaw = Math.atan2(bz - az, bx - ax)
+    came.set(name(bx, bz, y), yaw)
+    left.set(name(ax, az, y), yaw)
+  }
+  const turned = (corner: string): number => {
+    const a = came.get(corner), b = left.get(corner)
+    return a === undefined || b === undefined ? 0 : Math.atan2(Math.sin(b - a), Math.cos(b - a))
+  }
+  // Where the roof passes over a corner of its walls.
+  const corners = new Set<string>()
+  if (drained) for (let v = 0; v < p.length / 3; v += 1) if (info[v * 4 + 3]) corners.add(name(p[v * 3]!, p[v * 3 + 2]!, 0))
+  const cornered = (x: number, z: number): boolean => [-0.1, 0, 0.1].some((i) => [-0.1, 0, 0.1].some((j) => corners.has(name(x + i, z + j, 0))))
+  let nth = 0
+  for (const [ax, az, bx, bz, y, tone] of eaves.values()) {
+    const long = Math.hypot(bx - ax, bz - az)
+    if (long < 0.5) continue
+    const c = (bx - ax) / long, s = (bz - az) / long, yaw = Math.atan2(s, c), { put } = about(ax, y, az, yaw)
+    const under = (u: number): number => Math.max(0, heightAt(ax + c * u + s * 0.8, az + s * u - c * 0.8))
+    const wall = (u: number): readonly [number, number] => [ax + c * u - s * EAVE, az + s * u + c * EAVE]
+    // The fronts drawn by hand bring their own cornice.
+    if (under(long / 2) > y - 1 || refaced(...wall(long * 0.4), ...wall(long * 0.6))) continue
+    put(long / 2, -0.1, -0.055, long + 0.06, 0.12, 0.13, DRAIN, tone)
+    // The underside of the eaves, that nobody drew. A square corner belongs to the front that leaves it; an open one, to both, one a hair lower.
+    const bend = turned(name(bx, bz, y)), reach = Math.max(0.3, long - (bend > 0 && bend < 1.2 ? 0 : EAVE * Math.tan(Math.max(-1.6, Math.min(1.9, bend)) / 2)))
+    put(reach / 2, -0.05 - 0.01 * (nth++ % 2), EAVE / 2, reach, 0.04, EAVE, EAVES, tone)
+    // One pipe to a front, a hand from the corner of its wall, which is not that of the eaves: these stand out from it.
+    const start = name(ax, az, y), turn = turned(start)
+    if (came.has(start) && Math.abs(turn) < 0.3) continue
+    const corner = EAVE * Math.tan(turn / 2), u = corner + 0.34, foot = under(u)
+    if (u > long - 1.5 || y - foot < 2.5 || !cornered(...wall(corner))) continue
+    put(u, -0.36, 0.14, 0.085, 0.085, 0.42, DRAIN, tone, 0.5)
+    put(u, foot - y, 0.335, 0.095, y - foot - 0.3, 0.095, DRAIN, tone)
   }
 
   let owed = random()
@@ -316,7 +387,7 @@ function blocks({ at, box, count }: Boxes, material: THREE.Material): THREE.Mesh
     else kept.set(key, [i])
   }
   return [...kept.values()].map((all) => {
-    const fine = (i: number): boolean => box[i * 4 + 3]! % 16 === IRON, list = [...all.filter((i) => !fine(i)), ...all.filter(fine)], stout = list.findIndex(fine)
+    const fine = (i: number): boolean => { const kind = box[i * 4 + 3]! % 16; return kind === IRON || kind >= DRAIN }, list = [...all.filter((i) => !fine(i)), ...all.filter(fine)], stout = list.findIndex(fine)
     const place = new Float32Array(list.length * 4), size = new Uint16Array(list.length * 4), bounds = new THREE.Box3()
     list.forEach((i, k) => {
       place.set(at.subarray(i * 4, i * 4 + 4), k * 4)
@@ -334,7 +405,7 @@ function blocks({ at, box, count }: Boxes, material: THREE.Material): THREE.Mesh
 }
 
 /** Draws nothing itself: it waits for somebody to come near, and then hangs its blocks from it. */
-export function buildRooftops(roofs: Mesh, material: THREE.Material): THREE.Mesh {
+export function buildRooftops(roofs: Mesh, material: THREE.Material, drained: boolean): THREE.Mesh {
   const [x0, y0, z0, x1, y1, z1] = roofs.bounds, bounds = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1 + 4, z1))
   const geometry = shapeOf(new Float32Array(4), new Uint16Array(4), bounds), mesh = new THREE.Mesh(geometry, material)
   geometry.instanceCount = 0
@@ -344,7 +415,7 @@ export function buildRooftops(roofs: Mesh, material: THREE.Material): THREE.Mesh
     const { frame } = renderer.info.render
     if (!left || frame === worked || farOff(camera, bounds) > REACH) return
     worked = frame
-    mesh.add(...blocks(furnishRoofs(left, Math.round(x0 * 7 + z0 * 13) & 0xffff), material))
+    mesh.add(...blocks(furnishRoofs(left, Math.round(x0 * 7 + z0 * 13) & 0xffff, drained), material))
     left = null
   }
   return mesh
