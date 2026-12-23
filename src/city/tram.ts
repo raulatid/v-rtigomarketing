@@ -13,6 +13,7 @@ import { INBOUND, OUTBOUND } from './tramRoute'
 import { buildStops } from './tramStops'
 import { buildTrains, LONG, setDown, type Tram } from './tramTrain'
 import { buildWay, type Stop } from './tramWay'
+import type { Turns } from './turns'
 
 /** What a tram needs to know of a car, and the metres it may still go before stopping, which it may shorten (`life.ts`). */
 export interface Car { x: number; z: number; yaw: number; speed: number; half: number; halt: number }
@@ -31,9 +32,13 @@ class Stage extends THREE.LOD {
 
 interface Running extends Tram { stops: readonly number[]; next: number; wait: number; patience: number }
 
-export function buildTram(host: ExtraHost, cars: readonly Car[] = []): Extra {
+export function* buildTram(host: ExtraHost, cars: readonly Car[] = []): Turns<Extra> {
   const out = new Line(OUTBOUND), back = new Line(INBOUND), random = seeded(302)
-  const way = buildWay(host, out, back, STOPS), stops = buildStops(host, out, back, STOPS)
+  yield
+  const way = buildWay(host, out, back, STOPS)
+  yield
+  const stops = buildStops(host, out, back, STOPS)
+  yield
   /** Where the nose of a tram is when it stands in the middle of each platform. */
   const halts = [out, back].map((line) => STOPS.map((stop) => {
     const { x, z } = out.at((stop.from + stop.to) / 2, spot())
@@ -49,7 +54,9 @@ export function buildTram(host: ExtraHost, cars: readonly Car[] = []): Extra {
   const trams = host.still
     ? [start(out, halts[0]![1]!, true), start(back, halts[1]![2]!, true), start(out, halts[0]![2]!, true)]
     : [start(out, halts[0]![1]!, true), start(out, 330, false), start(out, 1905, false), start(back, 1325, false), start(back, 610, false), start(back, 2060, false)]
-  const trains = buildTrains(host, trams.length), ground = reserveTramway(host.data, [out, back])
+  const trains = buildTrains(host, trams.length)
+  yield
+  const ground = reserveTramway(host.data, [out, back])
   ground.watch(trams)
 
   // --- Who goes first ---------------------------------------------------------------------

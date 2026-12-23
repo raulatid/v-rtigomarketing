@@ -14,23 +14,30 @@ import { CENTRE, HOOP, plazaLamps, plazaWater } from './circularLamps'
 import { fountainSolids, market, treeSolids } from './circularSolids'
 import type { Extra, ExtraHost } from './extra'
 import { spill } from './spill'
+import type { Turns } from './turns'
 
-export function buildCircular(host: ExtraHost): Extra {
+export function* buildCircular(host: ExtraHost): Turns<Extra> {
   const { data, festive, still, materials, shared, small } = host
   const object = new THREE.Group()
   // Its own clock, that stands still for whoever asked for no motion.
   const clock = { value: 6 }
   const stalls = festive ? market(data) : []
-  const solids = new THREE.InstancedMesh(festive ? treeSolids(stalls) : fountainSolids(), materials.prop, 1)
+  yield
+  const solids = new THREE.InstancedMesh(festive ? yield* treeSolids(stalls) : fountainSolids(), materials.prop, 1)
   solids.setMatrixAt(0, new THREE.Matrix4().makeTranslation(CENTRE.x, 0, CENTRE.z))
+  yield
   const garden = hedges(shared, bushes(), [CENTRE.x, CENTRE.z], 66), far = (solids.geometry.userData as { far?: number }).far ?? 0
   object.add(islandGround(shared, [CENTRE.x, CENTRE.z], 12.5), solids, garden)
   object.children[0]!.updateMatrix()
+  yield
   if (festive) {
     const corral = buildCorral(shared, clock)
+    yield
     object.add(plazaLamps(shared, clock, corral.feet, stalls, small), corral.mesh)
+    yield
     // The tree lights its square: the ground, the crowns and the fronts read the same map as under the street lamps.
     spill(data.light, [CENTRE.x, CENTRE.z], 62, [0.42, 0.36, 0.44])
+    yield
     spill(data.light, [CENTRE.x, CENTRE.z], HOOP.radius + 9, [0.95, 1.0, 1.15])
     for (const [x, z, a] of stalls) spill(data.light, [CENTRE.x + x - Math.sin(a) * 2.4, CENTRE.z + z - Math.cos(a) * 2.4], 7, [0.5, 0.33, 0.16])
   } else {

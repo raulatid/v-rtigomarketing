@@ -12,6 +12,7 @@ import { weld } from './shape'
 import { cast, palm } from './storeCast'
 import { clockHouse } from './storeClock'
 import { DIAL, FLOOR, front, FRONTAGE, type Parts, type Play, RIDGE, SLOPE } from './storeParts'
+import type { Turns } from './turns'
 
 /** Middle of the stage along the long wall, half its width and its height. */
 export const STAGE = 57.5, HALF = 18
@@ -163,7 +164,7 @@ ${OUTPUT}
 }
 `
 
-export function storeStage(shared: Shared, clock: { value: number }, data: CityData): THREE.Mesh {
+export function* storeStage(shared: Shared, clock: { value: number }, data: CityData): Turns<THREE.Mesh> {
   const pieces: Parts = []
   const play: Play = (parts, { pivot = [0, 0], swing = 0, spin = 0, elbow = [0, 0], bend = 0, lean = 0, turn = 0, phase = 0, centre = 0, role = 0 } = {}) => {
     const piece = weld(parts), many = piece.getAttribute('position').count
@@ -171,13 +172,16 @@ export function storeStage(shared: Shared, clock: { value: number }, data: CityD
     pieces.push(piece)
   }
   const against: Play = (parts, act) => play(parts.map(front), act)
-  clockHouse(against, HALF, HIGH)
+  yield* clockHouse(against, HALF, HIGH)
+  yield
   // From afar one tells the house, not who lives in it.
   const far = pieces.reduce((n, piece) => n + piece.getAttribute('position').count, 0)
-  cast(against)
+  yield* cast(against)
+  yield
   const at = frame(LONG[0], LONG[1]), free = (u: number, d: number): boolean => { const [x, z] = at(STAGE + u, d); return data.mask[Math.floor(z - MAP_MIN.z) * MAP_SIZE + Math.floor(x - MAP_MIN.x)] === 0 }
   // Wherever the pavement is free; their floor is the street, a storey under the stage.
   for (const [u, high] of [[-15, 3.4], [-10.8, 1.5], [10.8, 1.6], [15, 3.2]] as const) for (const d of [7.4, 6.4]) if ([-1.8, 1.8].every((k) => free(u + k, d) && free(u, d + k))) { play(palm([u, -DECK, d], high)); break }
+  yield
   const mesh = new THREE.Mesh(weld(pieces), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms: { ...shared, uClock: clock } }))
   const [x, z] = at(STAGE, 0), [x1, z1] = at(STAGE + 1, 0)
   mesh.matrix.makeBasis(new THREE.Vector3(x1 - x, 0, z1 - z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(z - z1, 0, x1 - x)).setPosition(x, DECK, z)

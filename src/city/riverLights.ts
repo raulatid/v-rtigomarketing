@@ -9,6 +9,7 @@ import type { Extra, ExtraHost } from './extra'
 import { crossed, MAST, shores } from './landmarks/riverside'
 import { MIRROR, within } from './scenery'
 import { type At, type Change, type Rgb, Trace, traceMaterial } from './trace'
+import type { Turns } from './turns'
 
 const RED: Rgb = [1.7, 0.1, 0.07], GREEN: Rgb = [0.07, 1.25, 0.25], ICE: Rgb = [0.8, 1, 1.4]
 const WEST = -384, EAST = 945, APART = 19
@@ -17,7 +18,7 @@ const CLEAR: readonly (readonly [number, number])[] = [[0, 0], [3.5, 0], [-3.5, 
 const mix = (a: At, b: At, t: number): At => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 const dim = (c: Rgb, by: number): Rgb => [c[0] * by, c[1] * by, c[2] * by]
 
-export function buildRiverLights({ data, shared, festive, still }: ExtraHost): Extra {
+export function* buildRiverLights({ data, shared, festive, still }: ExtraHost): Turns<Extra> {
   const object = new THREE.Group()
   if (!festive) return { object }
   const trace = new Trace(420), glare = new Trace(420), { river, decks } = data.index
@@ -35,6 +36,7 @@ export function buildRiverLights({ data, shared, festive, still }: ExtraHost): E
   const isDeck = (x: number, z: number): boolean => crossed(x, z) || within(decks, x, z)
   let walked = APART, last: At | null = null, count = 0
   for (const { pillars } of shores(river[0]!.slice(0, -1), isDeck)) for (const [foot, head] of pillars) {
+    yield
     if (last) walked += Math.hypot(foot[0] - last[0], foot[2] - last[2])
     last = foot
     if (walked < APART || foot[0] < WEST || foot[0] > EAST || CLEAR.some(([x, z]) => isDeck(head[0] + x, head[2] + z) || isDeck(foot[0] + x, foot[2] + z))) continue
@@ -45,6 +47,7 @@ export function buildRiverLights({ data, shared, festive, still }: ExtraHost): E
   }
   for (const side of [-0.75, 0.75]) draw([MAST[0] + side, MAST[1] + 0.4, MAST[2] + side], [MAST[0] + side, MAST[1] + 23, MAST[2] + side], GREEN, RED, 0.9)
   trace.dot([MAST[0], MAST[1] + 28.8, MAST[2]], ICE, 2.6)
+  yield
   const material = traceMaterial(shared, 0.02), lines = trace.build(material), shown = glare.build(material)
   for (const mesh of shown.children) {
     mesh.userData.mirrored = true

@@ -19,16 +19,19 @@ Quien recibía la portada la veía a tirones. Medido con el motor de Safari y so
 - **Los sombreadores se escriben de dos en dos** (`src/city/shaders.ts`) desde que la ciudad está abierta. Con alguien ya en la puerta de un edificio, todos los que hagan falta: ahí no hay movimiento que cortar.
 - **El Romea se monta antes de que nadie lo pida** (`city.expect()`), solo en los ratos en que nadie toca la ciudad. Pulsar «Servicios» es entonces nada más que el vuelo. Queda oculto hasta el primer paso dentro y se usa una vez: tras salir, la siguiente visita lo vuelve a montar.
 - **Nada entra en la ciudad mientras una mano la gira** (`calm()`): las piezas que llegan tras abrir esperan a que suelte, y como mucho segundo y medio cada una. Los rótulos de los tres edificios no esperan. Los sombreadores largos de cerca (`sharpen()`), que son la parada más larga, van uno a uno y solo con la ciudad quieta.
+- **Las piezas grandes se construyen por turnos** (`src/city/turns.ts`, 24-12-2026). El reparto anterior partía los sombreadores y los envíos, pero no la construcción: los coches tardaban 115 ms seguidos, El Corte Inglés 150 y las carreteras 125, y en esos ratos no se dibujaba nada. Ahora cada una es un generador que cede el paso y trabaja unos 4 ms por imagen.
+- **Lo que ya tiene la tarjeta no se guarda dos veces** (`handOver` y `handOverPicture` en `shape.ts`): ni la geometría ni las imágenes que nadie vuelve a leer. Con poca memoria el sistema la saca al disco, y volver a por ella para el dibujo.
 - **Un ensayo que falla no cuesta una imagen** (`arrivals.ts`): se avisa en la consola y se sigue con el resto.
 
 ## Cómo se comprueba
 
-- `seen.test.ts`, `strength.test.ts`, `quality.test.ts`, `shaders.test.ts` y `arrivals.test.ts`.
+- `seen.test.ts`, `strength.test.ts`, `quality.test.ts`, `shaders.test.ts`, `arrivals.test.ts` y `turns.test.ts`.
 - A mano, siempre con sombreadores nuevos: en un segundo intento el navegador ya los tiene y todo parece ir bien.
 
 ## Consecuencias
 
 - Una pieza nueva con muchos triángulos tiene que pasar por `intoBlocks()` y `onlySeen()`.
+- Una pieza que tarde más de unos 5 ms en construirse se escribe como generador (`function*` que devuelve `Turns<Extra>`), con un `yield` donde pueda dejarse a medias.
 - Fuera de la carga no se usa `renderer.compileAsync()`: se usa `writeShaders()`.
 - Un edificio que se abre espera con `host.rest()`, no con su propio `requestAnimationFrame`, o trabajaría mientras alguien gira la ciudad.
 - Si vuelve el patinete, hay que poner `street.wanted` al montar para que los muros usen su sombreador largo.

@@ -8,6 +8,7 @@ import type { Materials, Shared } from './materials'
 import { Crowd, Places } from './nearField'
 import { box, lathe, own, ownBars, part, rod, tube, weld } from './shape'
 import { buildTrees, type Planted } from './trees'
+import type { Made, Turns } from './turns'
 
 const IRON = [0.018, 0.022, 0.022] as const
 const WARM = [1, 0.66, 0.34] as const
@@ -15,11 +16,11 @@ const WARM = [1, 0.66, 0.34] as const
 /** The trees as they are seen from the air; and `nearby`, for later, all that is modelled for whoever comes down among the houses. */
 export function buildStreet(data: CityData, materials: Materials, shared: Shared, small: boolean, planted: Planted) {
   const trees = buildTrees(data, materials, shared, small, planted)
-  let hang: ReturnType<typeof hangings> | null = null
+  let hang: Made<typeof hangings> | null = null
   return {
     group: trees.group,
-    nearby(): THREE.Group {
-      hang = hangings(data, materials, small)
+    *nearby(): Turns<THREE.Group> {
+      hang = yield* hangings(data, materials, small)
       return hang.group.add(trees.nearby)
     },
     update(eye: THREE.Vector3, camera?: THREE.Camera): void {
@@ -29,7 +30,7 @@ export function buildStreet(data: CityData, materials: Materials, shared: Shared
   }
 }
 
-function hangings(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; update: (eye: THREE.Vector3) => void } {
+function* hangings(data: CityData, materials: Materials, small: boolean): Turns<{ group: THREE.Group; update: (eye: THREE.Vector3) => void }> {
   const group = new THREE.Group()
   const reach = small ? 0.7 : 1
 
@@ -58,6 +59,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
       part(rod(0.21, 0.13, 0.52, 6), { colour: WARM, burn: 1.5 }, { at: [0, 4.56, 0.72 * s] }), part(rod(0.03, 0.25, 0.2, 6), IRON, { at: [0, 4.92, 0.72 * s] }), part(rod(0.13, 0.05, 0.1, 6), IRON, { at: [0, 4.25, 0.72 * s] }),
     ]),
   ])
+  yield
   const masts = new Crowd(mast, materials.prop, 420), lanterns = new Crowd(lantern, materials.prop, 420), pairs = new Crowd(pair, materials.prop, 40)
 
   // --- Balconies and glazed bays -------------------------------------------------------
@@ -66,6 +68,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
   const hung: number[] = [], painted: (readonly [number, number, number])[] = []
   const w = data.wallList
   for (let i = 0; i < w.length; i += WALL_FIELDS) {
+    if (i % (WALL_FIELDS * 64) === 0) yield
     const style = w[i + 9]!, L = w[i + 5]!, seed = w[i + 10]!, floors = w[i + 7]!, base = w[i + 6]!, record = w[i + 11]!
     if (w[i + 8] !== 0 || style > 4 || L <= 1.7) continue
     const front = new Facade(data.facades, record)
@@ -85,6 +88,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
     }
   }
   const balconies = new Places(new Float32Array(hung), 7)
+  yield
   const STONE = [0.42, 0.37, 0.30] as const, GLASS = [0.02, 0.026, 0.034] as const
   /** Unit wide: the instance stretches it to its bay. */
   const slab = (deep: number): THREE.BufferGeometry[] => [
@@ -131,6 +135,7 @@ function hangings(data: CityData, materials: Materials, small: boolean): { group
     [...slab(0.55), ...rail(0.55)], [...slab(0.9), ...rail(0.9)], [...slab(1), ...wallRail(1)], [...slab(1), ...glassRail(1)],
   ].map((parts) => new Crowd(weld(parts), materials.balcony, 1400, true))
   fronts.push(...[false, true].map((lit) => new Crowd(mirador(lit), materials.balcony, 500, true)))
+  yield
   const grilles = [bars(0.55), bars(0.9)].map((parts) => new Crowd(weld(parts), materials.railing, 1400, true))
 
   const all = [masts, lanterns, pairs, ...fronts, ...grilles]

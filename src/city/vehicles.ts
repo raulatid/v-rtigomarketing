@@ -9,6 +9,8 @@ import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/Buffer
 import { raised } from './grounds'
 import type { Materials } from './materials'
 import { Places } from './nearField'
+import { handOverPicture } from './shape'
+import type { Turns } from './turns'
 import { POOL_FRAGMENT, POOL_VERTEX } from './vehicleShader'
 
 type Rgb = readonly [number, number, number]
@@ -761,7 +763,6 @@ const NEAR = 30, MIDDLE = 90, FAR = 190
 
 export class Fleet {
   readonly group = new THREE.Group()
-  private readonly batches: Batch[][]
   private readonly pools: Batch
   private readonly glare: THREE.Points
   private readonly lampPlaces: Places | null
@@ -769,11 +770,23 @@ export class Fleet {
   private all = true
 
   /** `lamps`: x, z, which way their arm goes, and 0 for a mast or 1 for a lantern. */
-  constructor(materials: Materials, small: boolean, private readonly lamps?: Float32Array) {
-    const sheet = new Sheet(small ? 1024 : 2048)
-    materials.car.uniforms.uSheet!.value = sheet.texture
+  static* of(materials: Materials, small: boolean, lamps?: Float32Array): Turns<Fleet> {
+    const sheet = new Sheet(small ? 1024 : 2048), batches: Batch[][] = []
+    for (const [i, model] of MODELS.entries()) {
+      const grades: Batch[] = []
+      for (const [grade, capacity] of [40, 120, 420, 420].entries()) {
+        yield
+        grades.push(new Batch(buildShell(model, sheet, i, grade), materials.car, model === BUS ? 12 : capacity, FIELDS, true))
+      }
+      batches.push(grades)
+    }
+    yield
+    return new Fleet(materials, sheet, batches, lamps)
+  }
+
+  private constructor(materials: Materials, sheet: Sheet, private readonly batches: Batch[][], private readonly lamps?: Float32Array) {
+    materials.car.uniforms.uSheet!.value = handOverPicture(sheet.texture)
     materials.car.addEventListener('dispose', () => sheet.texture.dispose())
-    this.batches = MODELS.map((model, i) => [40, 120, 420, 420].map((capacity, grade) => new Batch(buildShell(model, sheet, i, grade), materials.car, model === BUS ? 12 : capacity, FIELDS, true)))
 
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
     this.pools = new Batch(flat, new THREE.ShaderMaterial({

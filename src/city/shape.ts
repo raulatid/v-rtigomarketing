@@ -62,6 +62,15 @@ export function seeded(seed: number): () => number {
 }
 
 function forget(this: THREE.BufferAttribute): void { (this as { array: unknown }).array = null }
+/** For a picture nobody paints on or reads again: the same, and what one takes is what thirty buildings do. */
+export function handOverPicture<T extends THREE.Texture>(texture: T): T {
+  texture.onUpdate = () => {
+    const { width, height, depth } = texture.image as { width: number; height: number; depth?: number }
+    texture.onUpdate = () => {}
+    texture.source.data = { width, height, depth }
+  }
+  return texture
+}
 /** For geometry nobody reads again: once the card has it, the page's own copy goes. Ninety megabytes in all, and a phone has few to spare. */
 export function handOver<T extends THREE.BufferGeometry>(geometry: T): T {
   // Measured while it can be: the river asks for it later, when a small window grows.

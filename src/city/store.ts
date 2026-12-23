@@ -13,19 +13,25 @@ import { DIAL, FLOOR, RIDGE, SLOPE } from './storeParts'
 import { storeShop } from './storeShop'
 import { storeSign } from './storeSign'
 import { frame, STAGE, storeStage } from './storeStage'
+import type { Turns } from './turns'
 
 type Rgb = readonly [number, number, number]
 const WARM: Rgb = [1.5, 0.98, 0.46]
 
-export function buildStore({ data, festive, materials, shared, still }: ExtraHost): Extra {
+export function* buildStore({ data, festive, materials, shared, still }: ExtraHost): Turns<Extra> {
   const object = new THREE.Group(), clock = { value: 4 }, update = (_seconds: number, elapsed: number): void => { if (!still) clock.value += elapsed }
-  object.add(storeSign(materials.prop), storeShop(shared, clock, festive))
+  object.add(storeSign(materials.prop))
+  yield
+  object.add(storeShop(shared, clock, festive))
+  yield
   if (!festive) return { object, update }
-  const stage = storeStage(shared, clock, data), { far } = stage.geometry.userData as { far: number }
+  const stage = yield* storeStage(shared, clock, data), { far } = stage.geometry.userData as { far: number }
+  yield
   object.add(storeCurtain(shared, clock), stage, garlands(materials.bulb))
   // The curtain whitens the avenue and the Gran Vía before it, and the stage tints it.
   const wall = frame(LONG[0], LONG[1]), other = frame(SOUTH[0], SOUTH[1])
   for (const [side, from, to] of [[wall, -4, 90], [other, 4, 128]] as const) for (let u = from; u < to; u += 8.5) {
+    yield
     spill(data.light, side(u, 6), 17, [0.80, 0.90, 0.95])
     spill(data.light, side(u, 15), 38, [0.30, 0.34, 0.37])
   }

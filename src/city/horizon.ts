@@ -10,6 +10,7 @@ import type { Shared } from './materials'
 import { buildMonteagudo } from './monteagudo'
 import { buildSierra, PLAIN_AIR, sierraLamps } from './sierra'
 import { groundAt } from './sierraRelief'
+import type { Turns } from './turns'
 
 /** Bearing from the north in degrees, half its width, and metres over the city. */
 type Peak = readonly [bearing: number, spread: number, height: number]
@@ -194,7 +195,7 @@ function lampField(): THREE.BufferGeometry {
 }
 
 /** `sierra`: the one of the south, behind the visitor when the city opens. */
-export function buildHorizon(shared: Shared): { group: THREE.Group; sierra: () => THREE.Group } {
+export function buildHorizon(shared: Shared): { group: THREE.Group; sierra: () => Turns<THREE.Group> } {
   const group = new THREE.Group()
   const far: number[] = [], top: number[] = [], index: number[] = []
   RANGES.forEach((range, r) => {

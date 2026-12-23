@@ -8,28 +8,33 @@ import { Places, Sight } from './nearField'
 import { along, isRoad, type Path, type Spot, type Terrain } from './paths'
 import { seeded } from './shape'
 import { isAvenue, signalAt } from './signals'
+import type { Made } from './turns'
 import { aBus, anyVehicle, Fleet, halfLength, halfWidth, OMNIBUS, type Stance, type Vehicle } from './vehicles'
 
 interface Driver extends Stance { path: Path; lane: number; s: number; way: 1 | -1; what: Vehicle; half: number; stuck: number; halt: number }
 /** What the traffic needs of the town besides its streets: x, z, along x, along z, width; and x, z, arm x, arm z, sort. */
 interface Town { crossings: Float32Array; lamps: Float32Array }
 
-export function buildLife(paths: Path[], terrain: Terrain, materials: Materials, small: boolean, town?: Town) {
+export type Life = Made<typeof buildLife>
+export function* buildLife(paths: Path[], terrain: Terrain, materials: Materials, small: boolean, town?: Town) {
   const group = new THREE.Group()
   const random = seeded(1711)
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
   const CARS = small ? 22 : 38, CAR_REACH = 260
   let many = CARS
 
-  const fleet = new Fleet(materials, small, town?.lamps)
+  const fleet = yield* Fleet.of(materials, small, town?.lamps)
   group.add(fleet.group)
+  yield
 
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }
   const roads = paths.filter((p) => isRoad(p) && p.kind < 11 && p.length > 14)
   const roadStarts = startsOf(roads, 24)
+  yield
 
   // Junctions: which roads touch each point.
   const joints = jointsOf(roads)
+  yield
 
   // Parked in line along the kerbs of the residential streets, clear of corners and zebras.
   const crossings = town ? new Places(town.crossings, 5) : null
@@ -44,6 +49,7 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
   }
   const corners = new Map<string, number[][]>()
   for (const [key, joint] of joints) {
+    yield
     if (joint.length < 3 && new Set(joint.map((j) => j.path)).size < 2) continue
     const [x, z] = key.split(',').map(Number) as [number, number], r = Math.max(...joint.map((j) => j.path.width)) / 2 + 2.2
     for (let i = -1; i <= 1; i += 1) for (let j = -1; j <= 1; j += 1) {
@@ -56,6 +62,7 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
   /** Narrow streets with a line of cars on their right: whoever drives keeps to what is left of them. */
   const lined = new Set<Path>()
   for (const path of roads) {
+    yield
     if (path.kind < 7 || path.kind > 10 || path.width < 5 || path.length < 25) continue
     // Whole stretches full, with a gap now and then.
     for (let s = 7 + random() * 3; s < path.length - 7;) {
@@ -74,6 +81,7 @@ export function buildLife(paths: Path[], terrain: Terrain, materials: Materials,
   for (const [x, z, yaw] of yardCars()) { parkedList.push(x, z, yaw, standing.length); standing.push(anyVehicle(random, false)) }
   const parkedPlaces = new Places(new Float32Array(parkedList), 4)
   for (let i = 0; i < parkedList.length; i += 4) {
+    if (i % 64 === 0) yield
     const yaw = parkedList[i + 2]!, half = halfLength(standing[parkedList[i + 3]!]!.model)
     for (let d = 0.4 - half; d < half; d += 0.8) terrain.block(parkedList[i]! + Math.sin(yaw) * d, parkedList[i + 1]! + Math.cos(yaw) * d)
   }

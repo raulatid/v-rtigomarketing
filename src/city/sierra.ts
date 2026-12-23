@@ -10,6 +10,7 @@ import type { Shared } from './materials'
 import { BRICK, CONCRETE, EARTH, HOUSE, IRON, Model, PANE, ROCK, STATUE, TILE, TREE, mix, smooth, type Flood, type Vec } from './monteagudoModel'
 import { seeded } from './shape'
 import { TERRACE, groundAt } from './sierraRelief'
+import type { Turns } from './turns'
 
 type Way = readonly (readonly [number, number])[]
 /** The road up from Santo Angel, till the hill hides it, and the one that comes down to Algezares. */
@@ -61,12 +62,13 @@ const PATCH = { x: 1030, z: 5130, half: 330, step: 13.2 }
 const patched = (x: number, z: number): number => smooth(PATCH.half, PATCH.half - 60, Math.max(Math.abs(x - PATCH.x), Math.abs(z - PATCH.z)))
 
 /** On a fan of bearings that opens from the cathedral: every column is as wide on the screen as any other, near or far. */
-function land(m: Model): void {
+function* land(m: Model): Turns<void> {
   const ways: [number, number][] = [], rows: number[] = []
   for (let i = 0; i <= COLUMNS; i += 1) { const a = (mix(FROM, TO, i / COLUMNS) * Math.PI) / 180; ways.push([Math.sin(a), -Math.cos(a)]) }
   for (let r = NEAR; r < 18500; r *= r < 4550 ? 1.026 : r < 6200 ? 1.0185 : r < 9600 ? 1.026 : 1.05) rows.push(r)
   const wide = COLUMNS + 1, n = rows.length, high = new Float32Array(wide * n), rise = new Float32Array(wide * n), crest = new Float32Array(wide * n)
   for (let i = 0; i < wide; i += 1) {
+    yield
     const [e, s] = ways[i]!
     // Nothing ends at a wall: at both ends it sinks into the plain.
     const edge = smooth(0, 10, i) * smooth(COLUMNS, COLUMNS - 33, i)
@@ -98,6 +100,7 @@ function land(m: Model): void {
     return (id[k] = m.vertex([e * r, y, s * r], nx / long, 1 / long, nz / long, ROCK, 1, open * 2.5, none))
   }
   for (let j = 0; j + 1 < n; j += 1) for (let i = 0; i < COLUMNS; i += 1) {
+    if (i === 0) yield
     if (!seen(i, j) && !seen(i + 1, j) && !seen(i, j + 1) && !seen(i + 1, j + 1)) continue
     // Nor what turns its back on it, wherever one looks from.
     const a = j * wide + i, near = rows[j]!, long = rows[j + 1]! - near, broad = ((TO - FROM) / COLUMNS / 180) * Math.PI * near
@@ -302,18 +305,26 @@ export function facesSierra({ matrixWorld: { elements: e }, projectionMatrix: { 
   const half = Math.atan(1 / p[0]! / flat), off = Math.atan2(-e[8]!, e[10]!) - (MIDDLE * Math.PI) / 180
   return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half + (WIDE * Math.PI) / 360
 }
-export function buildSierra(shared: Shared, uTowns: THREE.IUniform<THREE.Texture>): THREE.Group {
+export function* buildSierra(shared: Shared, uTowns: THREE.IUniform<THREE.Texture>): Turns<THREE.Group> {
   const { white, amber } = shrineFloods(), street: Flood[] = sierraLamps().filter((lamp) => !lamp[4]).map(([x, y, z]) => ({ at: [x, y, z], far: 9, power: 2.2 }))
   const model = new Model({ castle: amber, christ: white, street, streetTop: 170 }, 110000, 0)
+  yield
   shrine(model)
+  yield
   aerials(model)
   villages(model)
+  yield
   roads(model)
+  yield
   orchards(model)
+  yield
   pines(model, (x, z) => ROADS.some((way) => way.some(([px, pz], k) => { const q = way[k + 1]; if (!q) return false; const dx = q[0] - px, dz = q[1] - pz, t = Math.min(1, Math.max(0, ((x - px) * dx + (z - pz) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - px - dx * t, z - pz - dz * t) < 10 })))
   const things = model.index.length
+  yield
   hill(model)
-  land(model)
+  yield
+  yield* land(model)
+  yield
 
   const { count, at, face, lit, index } = model, geometry = new THREE.BufferGeometry(), strip = new THREE.BufferGeometry(), group = new THREE.Group()
   geometry.setAttribute('position', new THREE.BufferAttribute(at.slice(0, count * 3), 3))

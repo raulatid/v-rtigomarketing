@@ -4,6 +4,7 @@
  */
 import { box, type Paint, part, tube } from './shape'
 import { ball, cloth, facets, FLOOR, FRONTAGE, GILT, lacquer, lathe, limb, metal, OAK, type Parts, type Play, ring, rod, skin, SNOW, type V3, WHITE, wood } from './storeParts'
+import type { Turns } from './turns'
 
 const FACE = skin(0.8, 0.47, 0.32), BLUSH = skin(0.82, 0.38, 0.27), INK = lacquer(0.018, 0.014, 0.014), FUR = cloth(0.8, 0.79, 0.76), IVORY = lacquer(0.85, 0.82, 0.74)
 const RED = cloth(0.52, 0.018, 0.024), GREEN = cloth(0.03, 0.2, 0.055), BLUE = cloth(0.03, 0.07, 0.32), OCHRE = cloth(0.62, 0.34, 0.06), PLUM = cloth(0.24, 0.03, 0.17), STEEL = metal(0.55, 0.57, 0.6)
@@ -71,25 +72,33 @@ function cog(r: number, teeth: number, paint: Paint, at: V3): Parts {
   return parts
 }
 
-export function cast(play: Play): void {
+export function* cast(play: Play): Turns<void> {
   const drum = (paint: Paint): Parts => [part(rod(0.34, 0.34, 0.42, 20), paint, { at: [0, 1.3, 0.62], turn: [0.25, 0, 0] }), ...[-0.2, 0.2].map((y) => part(ring(0.345, 0.035, 6, 22), GILT, { at: [0, 1.3 + y * 0.97, 0.62 + y * 0.25], turn: [Math.PI / 2 + 0.25, 0, 0] })), part(rod(0.325, 0.325, 0.02, 20), IVORY, { at: [0, 1.505, 0.672], turn: [0.25, 0, 0] }), part(tube([[-0.3, 1.5, 0.5], [-0.33, 1.9, 0.2], [0.05, 2.05, 0.28], [0.34, 1.62, 0.42]], 0.022, 12, 4), IVORY)]
   const stick = (s: number): Parts => [part(limb([0, 0, 0], [-s * 0.36, 0.12, 0.28], 0.018, 0.014, 6), OAK), part(ball(0.04, 7, 5), IVORY, { at: [-s * 0.38, 0.13, 0.3] })]
   const trumpet = (): Parts => [part(limb([-0.3, 0.42, 0], [0.42, 0.62, 0.35], 0.022, 0.03, 8), GILT), part(limb([0.42, 0.62, 0.35], [0.66, 0.68, 0.46], 0.035, 0.15, 14), GILT), part(tube([[-0.05, 0.48, 0.12], [0.05, 0.32, 0.18], [0.22, 0.38, 0.26], [0.2, 0.56, 0.25]], 0.02, 12, 5), GILT), part(facets([0.02, 0.44, 0.17, 0.36, 0.54, 0.33, 0.04, 0.02, 0.17, 0.36, 0.54, 0.33, 0.38, 0.12, 0.33, 0.04, 0.02, 0.17]), RED)]
   const soldier = (x: number, coat: Paint, plume: Paint, hair: Paint, left: Arm, right: Arm, chest: Parts = [], size = 0.98): void => automaton(play, { x, size, coat, hair, elf: false, skirt: 0.41, hat: shako(plume), face: jaw(hair), left, right, chest: [...[-1, 1].map((s) => part(limb([s * 0.33, 2.02, 0.12], [-s * 0.22, 1.42, 0.27], 0.03, 0.03, 5), IVORY)), ...chest] })
   const beat = (s: number): Arm => ({ up: 0.45, fore: -0.55, held: stick(s), swing: 0.08, bend: 0.62 })
+  yield
   soldier(-16.1, RED, WHITE, HAIRS[0], beat(-1), beat(1), drum(BLUE)); soldier(16.1, RED, WHITE, HAIRS[2], beat(-1), beat(1), drum(GREEN))
+  yield
   soldier(-12.9, BLUE, RED, HAIRS[3], { up: 0.2, fore: 0.15 }, { up: 0.9, fore: 2.5, held: trumpet(), swing: 0.1, bend: 0.12 }); soldier(12.9, BLUE, RED, HAIRS[1], { up: 0.2, fore: 0.15 }, { up: 0.9, fore: 2.5, held: trumpet(), swing: 0.1, bend: 0.12 })
   const lantern = (): Parts => [part(rod(0.012, 0.012, 0.24, 4), GILT, { at: [0, -0.16, 0] }), part(rod(0.03, 0.14, 0.1, 6), GILT, { at: [0, -0.3, 0] }), part(rod(0.11, 0.13, 0.28, 6), lacquer(1, 0.6, 0.2, 1.3), { at: [0, -0.49, 0] }), part(rod(0.15, 0.15, 0.04, 6), GILT, { at: [0, -0.65, 0] })]
   const gift = (paint: Paint, bow: Paint): Parts => [part(box(0.56, 0.44, 0.4), paint, { at: [-0.18, 0.16, 0.16] }), part(box(0.09, 0.45, 0.41), bow, { at: [-0.18, 0.16, 0.16] }), part(box(0.57, 0.09, 0.41), bow, { at: [-0.18, 0.16, 0.16] }), ...[-1, 1].map((s) => part(ball(0.11, 8, 5), bow, { at: [-0.18 + s * 0.1, 0.44, 0.16], scale: [1.2, 0.6, 0.5], turn: [0, 0, s * 0.5] }))]
   const plaits = (paint: Paint): Parts => [-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => part(ball(0.075 - i * 0.008, 8, 6), paint, { at: [s * (0.27 + i * 0.02), 2.42 - i * 0.12, 0.1 + i * 0.02] })))
   const hammer = (): Parts => [part(limb([0, -0.2, 0], [0, 0.6, 0.06], 0.026, 0.022, 7), OAK), part(rod(0.09, 0.09, 0.36, 10), STEEL, { at: [0, 0.6, 0.06], turn: [0, 0, Math.PI / 2] })]
+  yield
   automaton(play, { x: -8.0, coat: GREEN, hair: HAIRS[2], hat: cap(RED, -1), face: plaits(HAIRS[2]), left: { up: 1.0, fore: 2.0, held: lantern(), swing: 0.12, bend: 0.1 }, right: { up: 0.25, fore: 0.1, swing: 0.3 }, skirt: 0.56 })
+  yield
   automaton(play, { x: -5.5, coat: PLUM, hair: HAIRS[3], hat: cap(GREEN, 1), face: beard(HAIRS[3], 0.42), left: { up: 0.5, fore: -0.4, held: cog(0.3, 12, GILT, [0, 0.12, 0.16]), swing: 0.05, bend: 0.06 }, right: { up: 1.2, fore: 2.7, held: hammer(), swing: 0.2, bend: 0.55 } })
+  yield
   automaton(play, { x: 5.5, coat: RED, hair: HAIRS[1], hat: cap(GREEN, -1), left: { up: 0.35, fore: -0.5, held: gift(BLUE, GILT).map((one) => one.translate(0.42, 0, 0.1)), swing: 0.05, bend: 0.05 }, right: { up: 0.35, fore: -0.5, swing: 0.05, bend: 0.05 } })
+  yield
   automaton(play, { x: 8.0, coat: OCHRE, hair: HAIRS[0], hat: cap(PLUM, 1), face: plaits(HAIRS[0]), left: { up: 0.2, fore: 0.1, swing: 0.3 }, right: { up: 1.3, fore: 2.6, held: [part(lathe([[0.17, 0], [0.15, 0.03], [0.1, 0.12], [0.08, 0.22], [0, 0.26]], 14), GILT, { at: [0, 0.1, 0.06] }), part(ball(0.035, 6, 5), INK, { at: [0, 0.08, 0.06] })], swing: 0.12, bend: 0.8 }, skirt: 0.56 })
   // The two clockmakers either side of the bird: he with the key that winds it, she with the oil.
   const key = (): Parts => [part(limb([0, -0.25, 0], [0, 0.72, 0.1], 0.035, 0.035, 8), GILT), ...[-1, 1].map((s) => part(ring(0.14, 0.035, 6, 16), GILT, { at: [s * 0.15, 0.82, 0.11] })), part(box(0.2, 0.1, 0.05), GILT, { at: [0.1, -0.2, 0] }), part(box(0.14, 0.07, 0.05), GILT, { at: [0.08, -0.06, 0] })]
+  yield
   automaton(play, { x: 2.75, size: 1.5, coat: GREEN, hair: HAIRS[3], hat: felt(GREEN), face: [...beard(HAIRS[3], 0.3), ...[-1, 1].map((s) => part(ring(0.072, 0.011, 5, 16), GILT, { at: [s * 0.1, 2.59, 0.29] })), part(box(0.07, 0.012, 0.012), GILT, { at: [0, 2.6, 0.31] })], left: { up: 0.3, fore: -0.3, swing: 0.1, bend: 0.12 }, right: { up: 1.0, fore: 2.75, held: key(), swing: 0.14, bend: 0.25 }, chest: [part(tube([[-0.12, 1.62, 0.33], [-0.2, 1.48, 0.34], [-0.28, 1.56, 0.28]], 0.012, 8, 4), GILT)] })
+  yield
   automaton(play, { x: -2.75, size: 1.42, coat: RED, hair: HAIRS[1], hat: felt(PLUM), face: plaits(HAIRS[1]), left: { up: 1.0, fore: 2.0, held: [part(lathe([[0, 0], [0.17, 0], [0.18, 0.12], [0.06, 0.24], [0.05, 0.3], [0, 0.31]], 14), STEEL, { at: [0, 0.02, 0.1] }), part(limb([-0.05, 0.28, 0.1], [-0.42, 0.42, 0.14], 0.022, 0.01, 6), STEEL), part(ring(0.08, 0.018, 5, 12), STEEL, { at: [0.16, 0.12, 0.1] })], swing: 0.12, bend: 0.2 }, right: { up: 0.3, fore: -0.3, swing: 0.1, bend: 0.12 }, skirt: 0.58, chest: [part(lathe([[0.42, 0.76], [0.37, 1.0], [0.31, 1.3]], 10), IVORY, { at: [0, 0, 0.055], scale: [0.85, 1, 0.9] })] })
 }
 /** Palms in white planters before the arch: what stands there all year round. */

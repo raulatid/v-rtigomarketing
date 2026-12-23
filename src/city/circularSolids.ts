@@ -5,13 +5,14 @@ import { CENTRE, HOOP, MAST, RING, STAR, type Stall } from './circularLamps'
 import type { CityData } from './cityWorker'
 import { MAP_MIN, MAP_SIZE } from './format'
 import { box, type Colour, type Paint, part, rod, weld } from './shape'
+import type { Turns } from './turns'
 
 const GOLD: Paint = { colour: [1.0, 0.55, 0.12], burn: 0.75 }, WHITE: Paint = { colour: [0.92, 0.97, 1.0], burn: 0.9 }
 /** Red, gold, pine, cream and clay. */
 const WARES: readonly Colour[] = [[0.4, 0.025, 0.03], [0.55, 0.31, 0.06], [0.03, 0.13, 0.05], [0.5, 0.44, 0.35], [0.3, 0.12, 0.05]]
 const LYING = [Math.PI / 2, 0, 0] as const, UP = new THREE.Vector3(0, 1, 0)
 
-export function treeSolids(market: readonly Stall[]): THREE.BufferGeometry {
+export function* treeSolids(market: readonly Stall[]): Turns<THREE.BufferGeometry> {
   const parts: THREE.BufferGeometry[] = []
   // The mast: a square lattice that narrows as it climbs.
   const half = (y: number): number => 1.0 - 0.42 * (y / MAST), corner = (k: number, y: number): At => around(half(y) * Math.SQRT2, (k / 4 + 0.125) * Math.PI * 2, y)
@@ -22,6 +23,7 @@ export function treeSolids(market: readonly Stall[]): THREE.BufferGeometry {
       parts.push(bar(corner(k + (i % 2), y0), corner(k + 1 - (i % 2), y1), 0.13, GOLD, 3), bar(corner(k, y1), corner(k + 1, y1), 0.13, GOLD, 3))
     }
   }
+  yield
   // Its star: a spike over each face of an icosahedron.
   const core = new THREE.IcosahedronGeometry(0.95, 0), corners = core.getAttribute('position'), middle: At = [0, STAR.y, 0], tip = new THREE.Vector3()
   parts.push(part(core, WHITE, { at: middle }), part(rod(0.09, 0.12, 2.6, 6), IRON, { at: [0, MAST + 0.9, 0] }))
@@ -37,7 +39,9 @@ export function treeSolids(market: readonly Stall[]): THREE.BufferGeometry {
   parts.push(part(new THREE.CylinderGeometry(HOOP.radius, HOOP.radius, HOOP.y - 0.72, 72, 1, true), { colour: [0.03, 0.09, 0.3], burn: 0.5 }, { at: [0, (HOOP.y + 0.72) / 2, 0] }))
   // The floor one walks on inside the tree, laid over the water of the fountain. It burns a little: that keeps the snow off it.
   parts.push(part(new THREE.CylinderGeometry(HOOP.radius, HOOP.radius, 0.1, 48), { colour: [0.10, 0.075, 0.062], burn: 1 }, { at: [0, 0.66, 0] }))
+  yield
   parts.push(...truss())
+  yield
   // The projectors: a box, its yoke and the lens looking up.
   for (const [many, radius] of [[36, RING.radius + 0.9], [18, HOOP.radius + 2.4]] as const) for (let i = 0; i < many; i += 1) {
     const [x, , z] = around(radius, ((i + 0.5) / many) * Math.PI * 2, 0)
@@ -46,7 +50,10 @@ export function treeSolids(market: readonly Stall[]): THREE.BufferGeometry {
   // Posts of the way in from the north.
   for (const side of [-7.4, 1]) for (let i = 0; i <= 5; i += 1) parts.push(bar([side - 0.6 * i, 0, -24 - 6.8 * i], [side - 0.6 * i, 4.75, -24 - 6.8 * i], 0.12, IRON))
   // First what one makes out from the other end of the city; `far` is where that ends.
-  const tree = above(weld(parts)), far = tree.getAttribute('position').count, whole = weld([tree, above(weld([...stalls(market), ...letters(), ...masts(), ...garden()]))])
+  yield
+  const tree = above(weld(parts)), far = tree.getAttribute('position').count, booths = stalls(market)
+  yield
+  const whole = weld([tree, above(weld([...booths, ...letters(), ...masts(), ...garden()]))])
   whole.userData = { far }
   return whole
 }

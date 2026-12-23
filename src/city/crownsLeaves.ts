@@ -3,7 +3,7 @@
  * because what tells a tree from a stone at a hundred metres is its outline.
  */
 import * as THREE from 'three'
-import { seeded } from './shape'
+import { handOverPicture, seeded } from './shape'
 
 /** Which layer of the pile holds which bough. */
 export const SHEET = { orange: 0, orange2: 1, plane: 2, plane2: 3, fig: 4, fig2: 5, laurel: 6, cypress: 7, frond: 8, dates: 9, jacaranda: 10, pine: 11 } as const
@@ -212,7 +212,7 @@ export function paintBoughs(side: number, cell: number): { boughs: THREE.DataArr
     texture.anisotropy = 4
     texture.needsUpdate = true
   }
-  return { boughs, flat: old }
+  return { boughs: handOverPicture(boughs), flat: old }
 }
 
 /** The gaps take the leaves' own average colour: black ones would darken every leaf far away. */

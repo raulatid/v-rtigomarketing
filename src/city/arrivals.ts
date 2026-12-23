@@ -6,6 +6,7 @@
 import type * as THREE from 'three'
 import type { Extra } from './extra'
 import { programsOf, writeShaders } from './shaders'
+import { byTurns, type Turns } from './turns'
 
 interface Stage {
   renderer: THREE.WebGLRenderer
@@ -73,15 +74,15 @@ export function createVanguard(renderer: THREE.WebGLRenderer, camera: THREE.Came
   }
 }
 
-export function createArrivals({ renderer, scene, camera, pause, calm = pause, joined }: Stage, builders: readonly (() => Extra | Promise<Extra>)[]) {
+export function createArrivals({ renderer, scene, camera, pause, calm = pause, joined }: Stage, builders: readonly (() => Extra | Turns<Extra> | Promise<Extra | Turns<Extra>>)[]) {
   const waiting: Extra[] = [], line: THREE.Mesh[] = [], known = new WeakSet<object>()
   let next = 0, all: Promise<void> | null = null
-  /** Builds the next one. False when there are none left. */
+  /** Builds the next one, a little in each picture if it can be left halfway. False when there are none left. */
   const ahead = async (): Promise<boolean> => {
     const build = builders[next]
     if (!build) return false
     next += 1
-    try { waiting.push(await build()) } catch (error) { console.error('[city] a piece was left out', error) }
+    try { waiting.push(await byTurns(await build(), pause)) } catch (error) { console.error('[city] a piece was left out', error) }
     return true
   }
   /** Before a picture, on a corner of it that it will paint over: a few of those in line, and no more than one that the card has to get ready for. */

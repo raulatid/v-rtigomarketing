@@ -9,6 +9,7 @@ import { LAID, OLD_BRIDGE, SLOPE } from './grounds'
 import type { Materials } from './materials'
 import { along, isRoad, type Path, type Spot, type Terrain } from './paths'
 import { seeded } from './shape'
+import type { Turns } from './turns'
 
 const LEVEL = -0.13, ASPHALT = 0, KERB = 5, PAINT = 6, IRON = 7
 /** Side of the square each mesh covers, in metres: what is behind the eye is not drawn. */
@@ -44,7 +45,7 @@ const CHEVRONS = [
   { from: -423.5, to: -401.5, near: (x: number): number => 141.95 + Math.max(0, x + 413) * 0.045, far: (x: number): number => 139.6 + (x + 428.3) * 0.06, lean: 1.1 },
 ]
 
-export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, materials: Materials): THREE.Group {
+export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, materials: Materials): Turns<THREE.Group> {
   const random = seeded(4030)
   const cells = new Map<string, { marks: Sheet; tracks: Sheet }>()
   const cellAt = (x: number, z: number): { marks: Sheet; tracks: Sheet } => {
@@ -60,6 +61,7 @@ export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, mate
   const arms = new Map<string, { arms: number; reach: number }>()
   const keyOf = (x: number, z: number): string => `${Math.round(x)},${Math.round(z)}`
   for (const path of roads) {
+    yield
     const n = path.at.length
     for (let i = 0; i < n; i += 1) {
       const key = keyOf(path.points[i * 2]!, path.points[i * 2 + 1]!), arm = arms.get(key) ?? { arms: 0, reach: 0 }
@@ -94,6 +96,7 @@ export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, mate
   const bar = (f0: number, f1: number, s0: number, s1: number): [number, number][] => [[f0, s0], [f1, s0], [f1, s1], [f0, s1]]
 
   for (const path of roads) {
+    yield
     const { lanes, width } = path, lane = (width - 0.8) / lanes, first = -width / 2 + 0.4
     // Tracks in the snow, all along.
     ribbon(path, first, lane, lanes)
@@ -133,6 +136,7 @@ export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, mate
 
   // --- Zebra crossings, with the line where cars wait --------------------------------------
   for (let i = 0; i < c.length; i += 5) {
+    yield
     const width = c[i + 4]! / 10, at: Spot = { x: c[i]!, z: c[i + 1]!, dx: c[i + 2]!, dz: c[i + 3]! }
     const n = Math.max(2, Math.floor((width - 0.3) / 1)), from = -(n - 0.5) / 2
     for (let k = 0; k < n; k += 1) lay(at, bar(-1.9, 1.9, from + k, from + k + 0.5), PAINT)
@@ -200,6 +204,7 @@ export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, mate
 
   const group = new THREE.Group()
   for (const { marks, tracks } of cells.values()) {
+    yield
     if (tracks.position.length) {
       const mesh = meshOf(tracks, materials.track, 2)
       mesh.geometry.setAttribute('aLane', new THREE.BufferAttribute(Float32Array.from(tracks.lane), 3))

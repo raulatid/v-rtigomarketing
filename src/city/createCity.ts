@@ -16,6 +16,7 @@ import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
 import { createQuality, type Quality } from './quality'
 import { nextPicture, writeShaders } from './shaders'
+import { handOverPicture } from './shape'
 import { Orbit } from './orbit'
 import { createNamer, PLACES, type Place } from './places'
 import { advance, nearestFree, type Controls, type Ride } from './ride'
@@ -184,8 +185,9 @@ export async function createCity(options: CityOptions) {
   photo.flipY = false
   photo.anisotropy = 4
   photo.needsUpdate = true
+  handOverPicture(photo)
   shared.uLight.value = light
-  shared.uSurface.value = surfaces
+  shared.uSurface.value = handOverPicture(surfaces)
   shared.uAerial.value = photo
   shared.uFacade.value = facadeTexture(data.facades)
 
@@ -206,7 +208,7 @@ export async function createCity(options: CityOptions) {
   // --- What joins it later -------------------------------------------------------------------
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
-  let life: ReturnType<typeof import('./life').buildLife> | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
+  let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
   /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. */
   const calm = async (): Promise<void> => {
     const since = performance.now()
@@ -214,14 +216,14 @@ export async function createCity(options: CityOptions) {
   }
   const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
     () => ({ object: beacons.group }),
-    () => ({ object: (sierra = horizon.sierra()) }),
+    function* () { return { object: (sierra = yield* horizon.sierra()) } },
     ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks'] as const).map((build) => async () => (await afterwards)[build](host)),
-    async () => ({ object: (roads = (await afterwards).buildRoads(data, paths, terrain, materials)) }),
-    async () => ({ object: (life = (await afterwards).buildLife(paths, terrain, materials, small, data)).group }),
+    async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials)) } })() },
+    async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
     async () => (await afterwards).buildCourts(host),
     async () => (await afterwards).buildTram(host, life!.drivers),
     () => ({ object: new THREE.Group().add(tiles.rooftops, river.banks()) }),
-    () => ({ object: street.nearby() }),
+    function* () { return { object: yield* street.nearby() } },
   ])
   /** The landmarks again with all their detail, each in the place of the plain one it opened with. */
   const polish = (): Promise<void> => new Promise((done, failed) => {
@@ -238,10 +240,9 @@ export async function createCity(options: CityOptions) {
   const unhurried = async (): Promise<void> => { do await nextPicture(); while (!still()) }
   /** Every piece in its place. */
   const gather = (): Promise<void> => (gathered ??= (async () => {
-    const lit = data.light.slice()
     await arrivals.all()
-    // Some brought their own lamps: the map of the light goes to the card again.
-    if (lit.some((value, i) => value !== data.light[i])) light.needsUpdate = true
+    // Some brought their own lamps, at Christmas and out of it: the map of the light goes to the card again.
+    light.needsUpdate = true
     await polish()
     complete = true
   })().catch((error: unknown) => console.error('[city] it stays as it is', error)))
