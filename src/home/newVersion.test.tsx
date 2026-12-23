@@ -9,7 +9,7 @@ const reload = vi.fn()
 let stop: () => void
 const fail = (): void => { window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: new Error('Unable to preload CSS for /old/BlogSurface.css') })) }
 /** A building on the way in: somebody is waiting for the piece. */
-const GOING = '<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="cases" data-away="true"></div></div>'
+const GOING = '<div class="app__scene"><div class="home-visit" data-show="cases" data-away="true"></div></div>'
 const page = (version: string, rest = GOING): void => { document.body.innerHTML = `<script type="module" src="/${version}/index.js"></script>${rest}` }
 /** The same tab, loaded again. */
 const again = (): void => { stop(); stop = followVersions(reload) }
@@ -36,14 +36,14 @@ describe('a page whose version is gone', () => {
   })
 
   it.each([['services', '#servicios'], ['cases', '#casos'], ['blog', '#blog']])('goes back into %s', (id, hash) => {
-    page('one', `<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="${id}" data-away="true"></div></div>`)
+    page('one', `<div class="app__scene"><div class="home-visit" data-show="${id}" data-away="true"></div></div>`)
     fail()
     expect(location.hash).toBe(hash)
   })
 
   it('goes back to the article by its own address', () => {
     history.replaceState(null, '', '/blog/15-seo-tips')
-    page('one', '<div class="app__scene" data-hidden="true"><div class="home-visit" data-show="blog"></div></div>')
+    page('one', '<div class="app__scene" inert><div class="home-visit" data-show="blog"></div></div>')
     fail()
     expect(reload).toHaveBeenCalled()
     expect(location.pathname + location.hash).toBe('/blog/15-seo-tips')
@@ -63,15 +63,15 @@ describe('a page whose version is gone', () => {
   })
 
   it('does not start again for what the city fetches on its own', () => {
-    page('one', '<div class="app__scene" data-hidden="false"><div class="home-city" data-ready="true"></div></div>')
+    page('one', '<div class="app__scene"><div class="home-city" data-ready="true"></div></div>')
     fail()
-    page('one', '<div class="app__scene" data-hidden="false"><div class="home-visit" data-show="services" data-away="false"></div></div>')
+    page('one', '<div class="app__scene"><div class="home-visit" data-show="services" data-away="false"></div></div>')
     fail()
     expect(reload).not.toHaveBeenCalled()
   })
 
   it('starts again if it was the city that did not come', () => {
-    page('one', '<div class="app__scene" data-hidden="false"><div class="home-city" data-ready="false"></div></div>')
+    page('one', '<div class="app__scene"><div class="home-city" data-ready="false"></div></div>')
     fail()
     expect(reload).toHaveBeenCalledTimes(1)
   })

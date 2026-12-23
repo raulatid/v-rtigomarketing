@@ -43,7 +43,7 @@ const WAIT = "@font-face{font-family:'Vertigo Display';font-weight:200 700;font-
   + '.home-wait[data-drawn] p{visibility:hidden}'
   + '.home-wait b{font-weight:inherit;counter-reset:said var(--home-said)}.home-wait b:empty::before{content:counter(said)}'
   + '.home-wait span{display:block;margin-top:6px;font-size:1.0625rem;font-weight:500;line-height:1.3}'
-  + '@media (orientation:landscape){.home-wait{padding-top:max(58px,10.4vh)}.home-wait p{font-size:clamp(48px,11vh,120px)}}'
+  + '@media (orientation:landscape){.home-wait{padding-top:max(76px,10.4vh)}.home-wait p{font-size:clamp(48px,11vh,120px)}}'
 
 /** What the number says already, when the script gets here. */
 export function saidSoFar(): number {

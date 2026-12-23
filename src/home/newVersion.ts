@@ -6,7 +6,7 @@ import { SECTIONS } from '../components/SiteNav'
 
 const KEY = 'vertigo:reloaded'
 /** The page is waiting for what it asked for: a building on the way in, the blog, or the city itself. */
-const AWAITED = '.home-visit[data-away="true"], .app__scene[data-hidden="true"], .home-city[data-ready="false"]'
+const AWAITED = '.home-visit[data-away="true"], .app__scene[inert], .home-city[data-ready="false"]'
 const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea'
 
 let leaving = false, written = false, missing: string | null = null, reload = (): void => location.reload()
@@ -22,7 +22,7 @@ function firstTime(version: string, what: string): boolean {
 
 /** So that the page opens again in the building they were going into. An article has its own address. */
 function markPlace(): void {
-  if (document.querySelector<HTMLElement>('.app__scene')?.dataset.hidden === 'true') return
+  if (document.querySelector('.app__scene[inert]')) return
   const shown = document.querySelector<HTMLElement>('.home-visit')?.dataset.show, section = SECTIONS.find(({ id }) => id === shown)
   if (section) history.replaceState(history.state, '', `#${section.href.split('#')[1] ?? section.id}`)
 }
