@@ -200,7 +200,7 @@ export async function createCity(options: CityOptions) {
 
   // --- What joins it later -------------------------------------------------------------------
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
-  const extras: Extra[] = [], beacons = buildBeacons(shared, options.festive, options.still)
+  const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
   let life: ReturnType<typeof import('./life').buildLife> | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
   /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. */
   const calm = async (): Promise<void> => {

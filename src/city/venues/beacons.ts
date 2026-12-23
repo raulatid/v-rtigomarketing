@@ -45,9 +45,9 @@ void main() {
 }
 `
 
-export function buildBeacons(shared: Shared, festive: boolean, still: boolean) {
+export function buildBeacons(shared: Shared, still: boolean) {
   const hot = new THREE.Vector3(), wanted = new THREE.Vector3(), show = { value: 0 }, rise = { value: 0 }
-  const signs = buildSigns(shared, hot, show, festive, still)
+  const signs = buildSigns(shared, hot, show, still)
   const strip = new THREE.PlaneGeometry(2, 1, 1, 18), geometry = new THREE.InstancedBufferGeometry()
   geometry.index = strip.index
   geometry.setAttribute('position', strip.getAttribute('position')!)
