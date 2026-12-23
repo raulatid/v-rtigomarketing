@@ -74,13 +74,16 @@ export function buildMaquette(city: THREE.Scene, { wall, farWall, distantWall, r
     // From here the streets take the short half of their shaders, as they do seen from the air.
     const material = reduce(mesh.material === wall || mesh.material === distantWall ? farWall : mesh.material === ground ? farGround : mesh.material === monument ? monumentFar : mesh.material === lace ? laceFar : mesh.material)
     if (!material) return
-    const copy = new THREE.Mesh(mesh.geometry, material), upTo = mesh.userData.upTo as DrawnUpTo | undefined, { drawRange } = mesh.geometry
+    const copy = new THREE.Mesh(mesh.geometry, material)
+    // Always the one that stands in the city: a landmark is given another when the rest of its detail comes (`refine`).
+    Object.defineProperty(copy, 'geometry', { get: () => mesh.geometry })
     copy.matrixAutoUpdate = copy.frustumCulled = false
     copy.onBeforeRender = (_renderer, _scene, camera) => {
       uniforms.uSeenFrom.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(model).invert())
       material.uniformsNeedUpdate = true
       // Its own mesh leaves out what is not seen from where the visitor is in the city.
-      Object.assign(whole, drawRange)
+      Object.assign(whole, mesh.geometry.drawRange)
+      const upTo = mesh.userData.upTo as DrawnUpTo | undefined
       mesh.geometry.setDrawRange(0, upTo ? upTo[2] : Infinity)
     }
     copy.onAfterRender = () => { mesh.geometry.setDrawRange(whole.start, whole.count) }
