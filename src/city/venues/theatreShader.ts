@@ -119,24 +119,27 @@ void main() {
   float rough = vSkin.x / 255.0, metal = vSkin.y / 255.0, sheen = vSkin.z / 255.0, open = vLight.b;
   int pattern = int(vSkin.w + 0.5);
   // What is finer than a pixel stops standing out, or it would glitter.
-  float px = length(fwidth(vP)), crisp = 1.0 - smoothstep(0.012, 0.05, px);
+  float px = length(fwidth(vP)), crisp = 1.0 - smoothstep(0.012, 0.05, px), dim = 1.0, lean = 0.5;
   if (pattern >= 1 && pattern <= 7) {
     // Carved, cast or woven: gold wherever it stands out of the ground.
     vec2 at = vec2(vUv.x, (float(pattern - 1) + 0.03 + 0.94 * clamp(vUv.y, 0.0, 1.0)) / 8.0);
     float h = texture2D(uRelief, at).r;
     float gold = pattern == 5 ? smoothstep(0.30, 0.42, h) : smoothstep(0.10, 0.30, h);
-    N = bump(N, h * (pattern == 7 ? 0.012 : 0.03) * (0.25 + 0.75 * crisp));
+    N = bump(N, h * (pattern == 7 ? 0.012 : 0.022) * (0.25 + 0.75 * crisp));
     vec3 leaf = pattern == 7 ? vec3(0.62, 0.44, 0.13) : vec3(0.68, 0.46, 0.16);
-    albedo = mix(albedo * (pattern == 1 ? 1.0 : 0.75 + 0.25 * gold), leaf * (0.42 + 0.75 * h), gold);
+    // A century of gilding: brown in the hollows, bright where the cloth goes by, and a yard of it duller than the next.
+    float old = fbm(vec2(vP.x - vP.z, vP.y * 1.7) * 1.5);
+    leaf = mix(vec3(0.22, 0.085, 0.028), leaf, smoothstep(0.16, 0.70, h + 0.5 * (old - 0.5))) * (0.55 + 0.90 * old);
+    albedo = mix(albedo * (pattern == 1 ? 1.0 : (0.75 + 0.25 * gold) * (0.80 + 0.40 * old)), leaf * (0.42 + 0.75 * h), gold);
     metal = mix(metal, pattern == 7 ? 0.35 : 0.85, gold);
-    rough = mix(rough, pattern == 7 ? 0.62 : 0.36 + 0.22 * (1.0 - crisp), gold);
+    rough = mix(rough, pattern == 7 ? 0.62 : 0.34 + 0.30 * (1.0 - old) + 0.22 * (1.0 - crisp), gold);
   } else if (pattern == 8) {
     // Buttoned satin: a pillow in every lozenge.
     vec2 q = vUv / 0.2, r = vec2(q.x + q.y, q.x - q.y) * 0.5, f = fract(r) - 0.5;
     float pillow = (1.0 - 4.0 * f.x * f.x) * (1.0 - 4.0 * f.y * f.y);
     float fine = 1.0 - smoothstep(0.02, 0.07, px);
     N = bump(N, pillow * 0.014 * fine);
-    albedo *= mix(0.72, 0.42 + 0.7 * smoothstep(0.0, 0.5, pillow), fine);
+    albedo *= mix(0.80, 0.60 + 0.42 * smoothstep(0.0, 0.5, pillow), fine) * (0.78 + 0.44 * fbm(vP.xz * 0.8));
     rough = mix(0.62, rough, fine);
   } else if (pattern == 9) {
     // Coffers: gilded ribs, a stepped frame and a red ground with its rose.
@@ -159,8 +162,12 @@ void main() {
     // Boards of oak.
     vec2 q = vec2(vUv.x / 0.12, vUv.y / 1.7 + 0.37 * floor(vUv.x / 0.12));
     float id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453), w = fwidth(q.x);
-    float joint = smoothstep(0.42 - w, 0.5, abs(fract(q.x) - 0.5)) * (1.0 - smoothstep(0.2, 0.7, w));
-    albedo *= (0.72 + 0.4 * id) * (0.8 + 0.4 * noise(vec2(vUv.x * 40.0, vUv.y * 2.0))) * (1.0 - 0.5 * joint);
+    float joint = max(smoothstep(0.475 - w, 0.5, abs(fract(q.x) - 0.5)), smoothstep(0.498 - fwidth(vUv.y) * 0.6, 0.5, abs(fract(q.y) - 0.5))) * (1.0 - smoothstep(0.2, 0.7, w)), worn = fbm(vP.xz * vec2(1.7, 0.8));
+    albedo *= (0.70 + 0.44 * id) * (0.72 + 0.56 * noise(vec2(vUv.x * 46.0 + id * 31.0, vUv.y * 2.6))) * (1.0 - 0.6 * joint) * (0.80 + 0.40 * worn);
+    // Wax gone where shoes have been, and next to no light between the rows.
+    rough += 0.45 * (worn - 0.35);
+    float row = (fract((vP.z + vP.x * vP.x * 0.011 + 28.35) / 0.95 + 0.5) - 0.5) * 0.95;
+    dim = 1.0 - 0.66 * smoothstep(0.46, 0.08, abs(row)) * step(0.8, abs(vP.x)) * step(-28.8, vP.z) * step(vP.z, -13.7);
   } else if (pattern == 13 || pattern == 23) {
     // Wool: tufts that stand and tufts that feet have laid down.
     float w = fwidth(vUv.x), fine = 1.0 - smoothstep(0.004, 0.018, w), laid = fbm(vUv * vec2(2.6, 1.7));
@@ -188,8 +195,13 @@ void main() {
     // Polished, but for the way everybody takes.
     rough = 0.10 + 0.16 * fbm(vUv * 1.1 + 4.0) + 0.5 * joint;
   } else if (pattern == 16) {
-    float vein = veins(vUv * 0.9 + vPaint.r * 40.0), cloud = fbm(vUv * vec2(1.5, 1.1) + vPaint.g * 60.0);
-    albedo = mix(albedo * (0.70 + 0.62 * cloud), albedo * 0.5 + vec3(0.30, 0.27, 0.22), vein * (vPaint.g < 0.09 ? 0.55 : 0.28));
+    // Cloud on the slant as it lay in the hill, veins that fork at two sizes, and the crystal of it near by.
+    bool dark = vPaint.g < 0.09, pale = vPaint.g > 0.5;
+    vec2 q = mat2(0.86, 0.51, -0.51, 0.86) * (pale ? vec2(vP.x + vP.z * 0.8, vP.y) : vUv);
+    float own = vPaint.r * 40.0, w = max(fwidth(vUv.x), fwidth(vUv.y)), cloud = fbm(q * vec2(4.2, 1.6) + own), blot = noise(q * vec2(9.0, 5.0) + own + 3.0);
+    float vein = max(veins(q * vec2(2.3, 1.5) + own), 0.6 * veins(q * 5.1 + own + 17.0) * (1.0 - smoothstep(0.004, 0.016, w)));
+    albedo *= mix(pale ? vec3(0.90, 0.87, 0.82) : vec3(0.74, 0.62, 0.55), pale ? vec3(1.05) : vec3(1.30, 1.28, 1.25), smoothstep(0.26, 0.74, cloud * 0.7 + blot * 0.3)) * (1.0 + 0.22 * (noise(vUv * 130.0) - 0.5) * (1.0 - smoothstep(0.002, 0.008, w)));
+    albedo = mix(albedo, albedo * 0.4 + (dark ? vec3(0.27, 0.27, 0.23) : vec3(0.40, 0.33, 0.27)), vein * (dark ? 0.62 : 0.50));
   } else if (pattern == 0 && metal > 0.5) {
     // Leaf laid by hand: a square here and there duller than the next, and the red ground where cloths have rubbed.
     vec2 q = vec2(vP.x + vP.z, vP.y + (abs(vN.y) > 0.6 ? vP.z : 0.0));
@@ -197,25 +209,44 @@ void main() {
     albedo = mix(albedo * (0.62 + 0.70 * old), vec3(0.20, 0.050, 0.018), 0.42 * rubbed);
     rough = clamp(rough + 0.34 * (old - 0.5) + 0.25 * rubbed, 0.12, 1.0);
     N = normalize(N + 0.10 * (vec3(noise(q * 13.0), noise(q * 13.0 + 5.0), noise(q * 13.0 + 11.0)) - 0.5) * (0.4 + 0.6 * fine));
-  } else if (pattern == 0 && sheen > 0.5) {
-    // Velvet keeps the mark of every back and every hand.
-    sheen *= 0.55 + 0.9 * fbm(vP.xy * 2.7 + vP.z * 1.9);
+  } else if ((pattern == 0 || pattern == 24) && sheen > 0.5) {
+    // Velvet keeps the mark of every back and every hand: there the pile leans the other way.
+    vec2 q = abs(vN.y) > 0.6 ? vP.xz : vec2(vP.x + vP.z * 0.7, vP.y);
+    float fine = 1.0 - smoothstep(0.0025, 0.011, px);
+    lean = smoothstep(0.22, 0.74, fbm(q * 2.3 + floor(vP.z) * 1.7) + 0.16 * (noise(q * 11.0) - 0.5));
+    albedo *= 1.0 + 0.55 * fine * (noise(q * vec2(230.0, 170.0)) - 0.5);
+    if (pattern == 24) dim = 1.0 - 0.62 * smoothstep(0.80, 1.0, vUv.x);
+    if (vP.y < 1.1 && vP.z < -9.4) dim *= 0.34 + 0.66 * smoothstep(0.05, 0.78, vP.y);
+  } else if (pattern == 25) {
+    // Beech under old ivory paint: bare on the crown, where hands and coats go by, and what is left of a gilded fillet.
+    bool rim = vUv.x > 5.0;
+    vec2 q = rim ? vec2(vUv.x, vUv.y * 0.07) : vec2(vP.x + vP.z, vP.y);
+    float fine = 1.0 - smoothstep(0.004, 0.018, px), crown = rim ? smoothstep(0.22, 0.46, vUv.y) * smoothstep(0.86, 0.60, vUv.y) : smoothstep(0.55, 0.95, vN.y) * 0.8;
+    float bare = crown * smoothstep(0.38, 0.62, 0.6 * noise(rim ? q * vec2(31.0, 60.0) + vP.zx * 7.0 : vP.xz * 43.0) + 0.4 * fbm(vP.xz * 1.9)), fillet = rim ? smoothstep(0.05, 0.02, abs(vUv.y - 0.15)) * fine : 0.0;
+    albedo = mix(albedo * (0.82 + 0.24 * fbm(vP.xy * 2.3 + vP.z)), vec3(0.17, 0.080, 0.034) * (0.6 + 0.8 * noise(q * vec2(6.0, 210.0))), bare * 0.38);
+    albedo = mix(albedo, vec3(0.46, 0.27, 0.075), fillet * 0.85);
+    metal = fillet * 0.8;
+    rough = mix(rough, 0.6, bare);
+    if (vP.y < 1.1 && vP.z < -9.4) dim = 0.28 + 0.72 * smoothstep(0.05, 0.80, vP.y);
   } else if (pattern == 0) {
     // Stucco, by the hand of whoever laid it.
-    albedo *= 0.93 + 0.14 * fbm(vec2(vP.x + vP.z, vP.y) * 1.6) + 0.05 * (noise(vec2(vP.x + vP.z, vP.y) * 40.0) - 0.5) * (1.0 - smoothstep(0.004, 0.02, px));
+    float smoke = fbm(vec2(vP.x + vP.z, vP.y) * 1.6);
+    albedo *= mix(vec3(0.95, 0.92, 0.87), vec3(1.03), smoothstep(0.25, 0.65, smoke)) + 0.06 * (noise(vec2(vP.x + vP.z, vP.y) * 40.0) - 0.5) * (1.0 - smoothstep(0.004, 0.02, px));
   }
 
   // Where the light comes from, for what stands in relief: the lamps round the hall, and the stage.
   vec3 n = normalize(vN), toHall = normalize(vec3(-vP.x * 0.8, 8.2 - vP.y, -21.0 - vP.z)), toStage = normalize(vec3(0.0, 4.2, -33.6) - vP);
   float house = vLight.r * clamp((max(dot(N, toHall), 0.0) + 0.22) / (max(dot(n, toHall), 0.0) + 0.22), 0.25, 2.2);
   float stage = vLight.g * clamp((max(dot(N, toStage), 0.0) + 0.15) / (max(dot(n, toStage), 0.0) + 0.15), 0.25, 2.2);
-  vec3 light = LAMP * house * uHouse + uStage * stage * 1.5 + (LAMP * 0.035 * (0.25 + uHouse) + uStage * 0.028) * open;
+  vec3 light = (LAMP * house * uHouse + uStage * stage * 1.5 + (LAMP * 0.035 * (0.25 + uHouse) + uStage * 0.028) * open) * dim;
   vec3 color = albedo * (1.0 - metal * 0.72) * light;
 
   float nv = max(dot(N, V), 0.0);
   if (sheen > 0.0) {
-    float nap = pow(1.0 - nv, 3.0) * 0.9 + 0.12;
-    color += (albedo * 0.8 + vec3(0.05, 0.008, 0.008)) * light * sheen * nap * 2.2;
+    // Straight down the pile the light gets lost; it comes back from where the cloth turns away, or leans to whoever looks.
+    float edge = 1.0 - nv, nap = edge * edge * (0.55 + 0.75 * lean) + 0.20 * lean;
+    color *= mix(1.0, 0.62 + 0.30 * lean + 0.45 * edge, sheen);
+    color += (albedo * 0.9 + vec3(0.050, 0.007, 0.008)) * light * sheen * nap * 2.2;
   }
   vec3 R = reflect(-V, N), f0 = mix(vec3(0.035), albedo * 1.35, metal);
   vec3 fres = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8;
@@ -476,8 +507,12 @@ void main() {
   vec3 V = normalize(uEye - vP), N = vec3(0.0, 1.0, 0.0);
   float board = floor(vP.x / 0.19), id = fract(sin(board * 91.7) * 4375.5), w = fwidth(vP.x) / 0.19;
   float joint = smoothstep(0.5 - 0.05 - w, 0.5, abs(fract(vP.x / 0.19) - 0.5)) * (1.0 - smoothstep(0.25, 0.8, w));
-  float worn = fbm(vP.xz * vec2(1.4, 0.35) + id * 9.0);
-  vec3 albedo = vec3(0.052, 0.036, 0.028) * (0.75 + 0.18 * id + 0.5 * worn) * (1.0 - 0.3 * joint), light = vec3(0.0);
+  float along = vP.z / 2.6 + id * 5.0, worn = fbm(vP.xz * vec2(1.4, 0.35) + id * 9.0);
+  joint = max(joint, smoothstep(0.497 - fwidth(vP.z) * 0.4, 0.5, abs(fract(along) - 0.5)) * (1.0 - smoothstep(0.25, 0.8, w)));
+  // Varnish gone in the middle and along the front, where everybody stands, and the grain grey underneath; scuffs of heels and of scenery.
+  float trod = smoothstep(0.42, 0.62, 0.55 * worn + 0.45 * fbm(vP.xz * 0.55 + 7.0) + 0.10 * exp(-vP.x * vP.x * 0.10)), scuff = smoothstep(0.70, 0.80, noise(vP.xz * vec2(3.0, 17.0) + id)) * (1.0 - smoothstep(0.1, 0.5, w));
+  float grain = noise(vec2(vP.x * 130.0, vP.z * 3.0 + id * 40.0));
+  vec3 albedo = mix(vec3(0.052, 0.036, 0.028) * (0.75 + 0.18 * id + 0.5 * worn), vec3(0.115, 0.086, 0.064) * (0.55 + 0.75 * grain), 0.62 * trod) * (1.0 - 0.45 * joint) + 0.030 * scuff, light = vec3(0.0);
   for (int i = 0; i < ${LAMPS}; i++) {
     vec3 L = uLampAt[i] - vP;
     float d2 = dot(L, L), beam = 1.0;
@@ -487,7 +522,7 @@ void main() {
   float dark = left(uShadeA, uShift.x, uShift.y) * left(uShadeB, uShift.z, uShift.w);
   vec3 color = albedo * (light * dark * 0.8 + vec3(1.0, 0.76, 0.46) * uHouse * 0.12 * smoothstep(-34.5, -32.0, vP.z));
   float nv = max(V.y, 0.0), fres = 0.16 + 0.76 * pow(1.0 - nv, 3.2);
-  gl_FragColor = vec4(color, 1.0 - fres * (0.82 + 0.18 * worn) * (1.0 - 0.22 * joint));
+  gl_FragColor = vec4(color, 1.0 - fres * (0.82 + 0.18 * worn) * (1.0 - 0.42 * trod) * (1.0 - 0.3 * scuff) * (1.0 - 0.22 * joint));
 ${OUTPUT}
 }
 `
@@ -534,12 +569,16 @@ ${NOISE}
 void main() {
   if (vP.y > 10.6) discard;
   vec3 N = normalize(vN), V = normalize(uEye - vP);
+  // Little creases along the big ones, and the marks of being gathered every night.
+  float crease = noise(vec2(vUv.x * 7.0 + 0.6 * noise(vec2(vUv.x, vUv.y * 3.0)), vUv.y * 2.2)), lean = smoothstep(0.32, 0.66, fbm(vec2(vUv.x * 1.9, vUv.y * 2.6)));
+  N = normalize(N + vec3((crease - 0.5) * 0.9, 0.0, 0.0));
   float nv = max(dot(N, V), 0.0), deep = smoothstep(-1.5, 0.9, vFold), h = vP.y - ${FLOOR.toFixed(2)};
   vec3 red = vec3(0.150, 0.0045, 0.010), hall = normalize(vec3(-vP.x * 0.6, 4.0, 14.0)), foot = normalize(vec3(-vP.x * 0.12, -2.2, 1.5));
   vec3 light = vec3(1.0, 0.76, 0.46) * uHouse * (0.35 + 0.75 * max(dot(N, hall), 0.0)) * 0.95;
   light += uFoot * exp(-h * 0.42) * (0.25 + 0.95 * max(dot(N, foot), 0.0) + 0.6 * abs(N.x));
-  float nap = pow(1.0 - nv, 2.2), pile = 0.86 + 0.28 * noise(vec2(vUv.x * 34.0, vUv.y * 9.0));
-  vec3 color = red * light * (0.10 + 0.90 * deep * deep) * pile + (red * 1.5 + vec3(0.030, 0.005, 0.005)) * nap * light * (0.3 + 0.7 * deep) * 1.6;
+  float edge = 1.0 - nv, nap = pow(edge, 1.5) * (0.6 + 0.8 * lean) + 0.10 * lean, pile = 0.82 + 0.36 * noise(vec2(vUv.x * 34.0, vUv.y * 9.0));
+  // Dark straight down the pile, bright where the fold turns away.
+  vec3 color = red * light * (0.08 + 0.92 * deep * deep) * pile * (0.50 + 0.28 * lean + 0.9 * edge) + (red * 1.7 + vec3(0.034, 0.005, 0.006)) * nap * light * (0.22 + 0.78 * deep) * 1.7;
   // A band of gold thread over the hem, and its fringe.
   float hem = (1.0 - vUv.y) * 8.4;
   if (hem < 1.35) {

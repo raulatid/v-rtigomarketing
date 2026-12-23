@@ -5,20 +5,13 @@
  * so their light is worked out here once and kept with each vertex.
  */
 import * as carving from './carving'
+import { GLASS, KINDS, RAIL, type Paint } from './paint'
 import { triangles } from './triangles'
+
+export * from './paint'
 
 export type Point = readonly [number, number]
 type Local = readonly [number, number, number]
-
-const KINDS = { stone: 0, plaster: 1, brick: 2, glass: 3, iron: 4, rail: 5, baluster: 6, curtain: 7, tile: 8, glow: 9, wood: 10, leaf: 11, ashlar: 12, metal: 13, lacquer: 14, pane: 15, slate: 16 } as const
-export type Kind = keyof typeof KINDS
-export interface Paint { rgb: readonly [number, number, number]; kind: number }
-
-const linear = (c: number): number => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
-export const paint = (hex: number, kind: Kind = 'stone'): Paint => ({
-  rgb: [linear((hex >> 16) & 255), linear((hex >> 8) & 255), linear(hex & 255)], kind: KINDS[kind],
-})
-export const GLASS = paint(0x10161c, 'glass'), IRON = paint(0x15171a, 'iron'), RAIL = paint(0x15171a, 'rail')
 
 /** Lamps on the ground, or on a ledge, some metres in front of the wall and looking up at it. */
 export interface Flood { colour: readonly [number, number, number]; from: readonly number[]; reach: number }
@@ -41,24 +34,46 @@ export interface Opening {
 /** What a wall has gone through at one spot: its share of the floodlights, how much dirt and shade lie on it, and how far its paint has faded (or, under nought, not). */
 export interface Wear { light: number; shade: number; faded: number; /** What a lantern hung close by leaves there, whichever way it faces. */ lamp?: number }
 
-/** How many of a landmark's indices to draw from afar, from the middle distance and from its foot. */
-export type DrawnUpTo = [number, number, number]
+/** How many of a landmark's indices to draw from across the city, from afar, from the middle distance and from its foot. */
+export type DrawnUpTo = [number, number, number, number]
 
 /** A landmark carved and ready to be drawn: plain arrays, to be carried from one thread to another. */
 export interface Stone { position: Float32Array; face: Int8Array; paint: Uint8Array; wash: Uint8Array; index: Uint32Array; upTo: DrawnUpTo }
 
+/** A list of numbers that grows as it is written: over two million corners go through these, and plain arrays took three times as long. */
+class Growing<T extends Float32Array | Int8Array | Uint8Array | Uint32Array> {
+  length = 0
+  constructor(public array: T) {}
+  /** Makes room for `more` and answers where they go. */
+  add(more: number): number {
+    const at = this.length
+    this.length += more
+    if (this.length > this.array.length) {
+      const wider = new (this.array.constructor as new (length: number) => T)(Math.max(this.length, this.array.length * 2))
+      wider.set(this.array)
+      this.array = wider
+    }
+    return at
+  }
+  done(): T { return this.array.slice(0, this.length) as T }
+}
+const byte = (v: number): number => Math.round((v < 0 ? 0 : v > 1 ? 1 : v) * 255)
+
 /** Less than a pixel from 420 metres. */
 const SLIGHT = 0.37
 
+/** Metres of what is under a pixel from across the city, some 500 metres away. */
+const SLIM = 0.2
+
 export class Mason {
-  private position: number[] = []
-  private face: number[] = []
-  private paints: number[] = []
-  private wash: number[] = []
+  private position = new Growing(new Float32Array(3072))
+  private face = new Growing(new Int8Array(4096))
+  private paints = new Growing(new Uint8Array(4096))
+  private wash = new Growing(new Uint8Array(4096))
   /** The window whose glass is being laid. */
   private window: Opening | null = null
   /** Triangles by the distance they are worth drawing from: any, 420 metres, 150 metres. */
-  private readonly index: [number[], number[], number[]] = [[], [], []]
+  private readonly index = [new Growing(new Uint32Array(1536)), new Growing(new Uint32Array(1536)), new Growing(new Uint32Array(1536)), new Growing(new Uint32Array(1536))] as const
   private ox = 0; private oz = 0; private ux = 1; private uz = 0
   private seed = 1
   flood: Flood = DARK
@@ -70,6 +85,9 @@ export class Mason {
   private slight = 0.1
   /** What the lamps leave at the foot of a wall that starts on a ledge: more, the thinner it is. */
   ledge = 0.32
+
+  /** `finest`: what is only drawn from nearer than that is not even carved, as in `least`. */
+  constructor(private readonly finest: 0 | 1 | 2 = 2) {}
 
   /** Stands before the wall from `a` to `b`, `a` on the left. Answers its length. */
   at(a: Point, b: Point): number {
@@ -86,28 +104,45 @@ export class Mason {
     return this.seed / 2147483647
   }
 
-  private vertex([u, y, d]: Local, [nu, ny, nd]: Local, p: Paint, tone: number, shade: number): number {
+  private vertex(u: number, y: number, d: number, nu: number, ny: number, nd: number, p: Paint, tone: number, shade: number): number {
     const { ux, uz, flood } = this
-    const x = this.ox + ux * u - uz * d, z = this.oz + uz * u + ux * d
-    const i = this.position.length / 3, pane = p.kind === KINDS.glass || p.kind === KINDS.pane, worn = this.weather && !pane ? this.weather.at(u, y, d, [nu, ny, nd]) : null
+    const at = this.position.add(3), i = at / 3, four = i * 4
+    const pane = p.kind === KINDS.glass || p.kind === KINDS.pane, worn = this.weather && !pane ? this.weather.at(u, y, d, [nu, ny, nd]) : null
     if (worn) shade = Math.min(1, shade * worn.shade)
     else if (shade > 1) shade = 1
-    this.position.push(x, y, z)
-    this.face.push(Math.round((ux * nu - uz * nd) * 127), Math.round(ny * 127), Math.round((uz * nu + ux * nd) * 127), p.kind)
-    this.paints.push(...p.rgb.map((c) => Math.round(Math.sqrt(Math.min(1, worn ? c + (worn.faded > 0 ? (0.8 - c) : c) * worn.faded : c)) * 255)), Math.round(tone * 255))
+    const { array: position } = this.position
+    position[at] = this.ox + ux * u - uz * d
+    position[at + 1] = y
+    position[at + 2] = this.oz + uz * u + ux * d
+    this.face.add(4)
+    const { array: face } = this.face
+    face[four] = Math.round((ux * nu - uz * nd) * 127)
+    face[four + 1] = Math.round(ny * 127)
+    face[four + 2] = Math.round((uz * nu + ux * nd) * 127)
+    face[four + 3] = p.kind
+    this.paints.add(4)
+    const { array: paints } = this.paints
+    for (let k = 0; k < 3; k += 1) {
+      const c = p.rgb[k]!
+      paints[four + k] = Math.round(Math.sqrt(Math.min(1, worn ? c + (worn.faded > 0 ? 0.8 - c : c) * worn.faded : c)) * 255)
+    }
+    paints[four + 3] = Math.round(tone * 255)
+    this.wash.add(4)
+    const { array: wash } = this.wash
+    wash[four + 3] = Math.round(shade * 255)
     if (pane) {
       // Glass shines with what is behind it, so instead of floodlights it carries how far it is from the middle and the sill of its window.
-      const w = this.window, byte = (v: number): number => Math.round(Math.max(0, Math.min(1, v)) * 255)
-      this.wash.push(w ? byte((u - w.u) / 4 + 0.5) : 0, w ? byte((y - w.y0) / 5) : 0, w ? 255 : 0, Math.round(shade * 255))
+      const w = this.window
+      if (w) { wash[four] = byte((u - w.u) / 4 + 0.5); wash[four + 1] = byte((y - w.y0) / 5); wash[four + 2] = 255 }
       return i
     }
     let level = flood.from[0]!
     for (const from of flood.from) if (from <= y + 0.05) level = from
     // The lamp stands five metres off: undersides catch it, tops do not.
-    const h = Math.max(0, y - level) + 0.6, far = Math.hypot(5, h)
+    const h = Math.max(0, y - level) + 0.6, far = Math.sqrt(25 + h * h)
     const facing = Math.max(0, (nd * 5 - ny * h) / far) * 0.85 + 0.15 * Math.max(0, 1 - ny)
     const strength = (facing * shade * (worn?.light ?? 1)) / (1 + (h / flood.reach) ** 2) + (worn?.lamp ?? 0)
-    this.wash.push(...flood.colour.map((c) => Math.round(Math.sqrt(Math.min(1, (c * strength) / 2)) * 255)), Math.round(shade * 255))
+    for (let k = 0; k < 3; k += 1) wash[four + k] = Math.round(Math.sqrt(Math.min(1, (flood.colour[k]! * strength) / 2)) * 255)
     return i
   }
 
@@ -121,34 +156,62 @@ export class Mason {
 
   /** Four corners, anticlockwise as seen from outside. */
   quad(a: Local, b: Local, c: Local, d: Local, p: Paint, tone: number | readonly [number, number, number, number] = 0.5, shade: number | readonly [number, number, number, number] = 1, normals?: readonly [Local, Local, Local, Local]): void {
-    let n: Local = [0, 0, 1]
+    const ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], fx = d[0] - a[0], fy = d[1] - a[1], fz = d[2] - a[2]
+    const { weather, finest } = this
+    // The gravest measure first: most of what is carved is small, and from afar none of it is wanted.
+    if (this.least > finest) return
+    let nx = 0, ny = 0, nz = 1
     if (!normals) {
-      const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const
-      let m: [number, number, number] = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]
-      const l = Math.hypot(...m) || 1
-      m = [m[0] / l, m[1] / l, m[2] / l]
-      n = m
+      nx = ey * fz - ez * fy
+      ny = ez * fx - ex * fz
+      nz = ex * fy - ey * fx
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1
+      nx /= l
+      ny /= l
+      nz /= l
     }
-    const { weather } = this
-    if (weather && !normals && n[2] > 0.99 && a[1] === b[1] && c[1] === d[1] && a[0] === d[0] && b[0] === c[0]) {
+    if (weather && !normals && nz > 0.99 && a[1] === b[1] && c[1] === d[1] && a[0] === d[0] && b[0] === c[0]) {
       const nu = Math.ceil((b[0] - a[0]) / weather.cell), nv = Math.ceil((d[1] - a[1]) / weather.cell)
       if (nu > 1 || nv > 1) { this.sheet(a, c, nu, nv, p, tone, typeof shade === 'number' ? [shade, shade, shade, shade] : shade); return }
     }
-    const [i, j, k, l] = [a, b, c, d].map((q, o) => this.vertex(q, normals ? normals[o]! : n, p, typeof tone === 'number' ? tone : tone[o]!, typeof shade === 'number' ? shade : shade[o]!)) as [number, number, number, number]
-    const across = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), up = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2])
+    const across = Math.sqrt(ex * ex + ey * ey + ez * ez), up = Math.sqrt(fx * fx + fy * fy + fz * fz)
     const size = Math.max(across, up), thin = Math.min(across, up)
     // Under a pixel at 150 metres, and at 270 (`trimTo`).
-    this.index[Math.max(this.least, size < 0.3 || thin < 0.09 ? 2 : size < 0.45 || thin < this.slight ? 1 : 0) as 0 | 1 | 2].push(i, j, k, i, k, l)
+    const level = Math.max(this.least, size < 0.3 || thin < 0.09 ? 2 : size < 0.45 || thin < this.slight ? 1 : 0) as 0 | 1 | 2
+    if (level > finest) return
+    const corner = (q: Local, o: 0 | 1 | 2 | 3): number => {
+      const n = normals?.[o], t = typeof tone === 'number' ? tone : tone[o], s = typeof shade === 'number' ? shade : shade[o]
+      return n ? this.vertex(q[0], q[1], q[2], n[0], n[1], n[2], p, t, s) : this.vertex(q[0], q[1], q[2], nx, ny, nz, p, t, s)
+    }
+    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || (thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1], at = into.add(6), { array } = into
+    array[at] = i
+    array[at + 1] = j
+    array[at + 2] = k
+    array[at + 3] = i
+    array[at + 4] = k
+    array[at + 5] = l
   }
 
   /** A flat piece of wall in `nu` by `nv` pieces that share their corners. */
   private sheet(a: Local, c: Local, nu: number, nv: number, p: Paint, tone: number | readonly [number, number, number, number], [s0, s1, s2, s3]: readonly [number, number, number, number]): void {
+    const thin = Math.min(c[0] - a[0], c[1] - a[1]), level = Math.max(this.least, thin < 0.09 ? 2 : thin < this.slight ? 1 : 0) as 0 | 1 | 2
+    if (level > this.finest) return
     const at = Array.from({ length: (nu + 1) * (nv + 1) }, (_, k) => {
       const s = (k % (nu + 1)) / nu, t = Math.floor(k / (nu + 1)) / nv
-      return this.vertex([a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2]], [0, 0, 1], p, typeof tone === 'number' ? tone : (tone[0] * (1 - s) + tone[1] * s) * (1 - t) + (tone[3] * (1 - s) + tone[2] * s) * t, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
+      return this.vertex(a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2], 0, 0, 1, p, typeof tone === 'number' ? tone : (tone[0] * (1 - s) + tone[1] * s) * (1 - t) + (tone[3] * (1 - s) + tone[2] * s) * t, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
     })
-    const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[Math.max(this.least, thin < 0.09 ? 2 : thin < this.slight ? 1 : 0) as 0 | 1 | 2]
-    for (let j = 0; j < nv; j += 1) for (let i = 0; i < nu; i += 1) { const k = j * (nu + 1) + i; into.push(at[k]!, at[k + 1]!, at[k + nu + 2]!, at[k]!, at[k + nu + 2]!, at[k + nu + 1]!) }
+    for (let j = 0; j < nv; j += 1) for (let i = 0; i < nu; i += 1) {
+      const k = j * (nu + 1) + i
+      this.corner(level, at[k]!, at[k + 1]!, at[k + nu + 2]!)
+      this.corner(level, at[k]!, at[k + nu + 2]!, at[k + nu + 1]!)
+    }
+  }
+
+  private corner(level: 0 | 1 | 2, a: number, b: number, c: number): void {
+    const into = this.index[level && (level + 1) as 2 | 3], at = into.add(3)
+    into.array[at] = a
+    into.array[at + 1] = b
+    into.array[at + 2] = c
   }
 
   /** All that `draw` lays is glass of this window, and knows its place in it. */
@@ -400,10 +463,11 @@ export class Mason {
 
   /** A flat shape hung on the wall, its outline and then its holes: whole, or not drawn, whatever the size of its pieces. */
   figure(rings: readonly (readonly Point[])[], d: number, p: Paint): void {
-    const at = rings.flat().map(([u, y]) => this.vertex([u, y, d], [0, 0, 1], p, 0.5, 1)), all = rings.flat()
+    if (this.least > this.finest) return
+    const all = rings.flat(), at = all.map(([u, y]) => this.vertex(u, y, d, 0, 0, 1, p, 0.5, 1))
     for (const [a, b, c] of triangles(rings[0]!, rings.slice(1))) {
       const [p0, p1, p2] = [all[a]!, all[b]!, all[c]!], turn = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])
-      this.index[this.least].push(at[a]!, at[turn > 0 ? b : c]!, at[turn > 0 ? c : b]!)
+      this.corner(this.least, at[a]!, at[turn > 0 ? b : c]!, at[turn > 0 ? c : b]!)
     }
   }
 
@@ -413,17 +477,17 @@ export class Mason {
     ;[this.ox, this.oz, this.ux, this.uz] = [0, 0, 1, 0]
     const base = this.position.length / 3
     const side = Math.sqrt(1 - up * up)
-    for (const [x, z] of ring) this.vertex([x, y, z], [side * 0.58, up, side * 0.81], p, 0.5, up < 1 ? 0.8 : 0.6)
-    for (const [a, b, c] of triangles(ring)) this.index[0].push(base + a, base + b, base + c)
+    for (const [x, z] of ring) this.vertex(x, y, z, side * 0.58, up, side * 0.81, p, 0.5, up < 1 ? 0.8 : 0.6)
+    for (const [a, b, c] of triangles(ring)) this.corner(0, base + a, base + b, base + c)
     ;[this.ox, this.oz, this.ux, this.uz] = saved
   }
 
   carve(): Stone {
-    const [bulk, trim, fine] = this.index
+    const index = new Uint32Array(this.index.reduce((sum, { length }) => sum + length, 0)), upTo: DrawnUpTo = [0, 0, 0, 0]
+    let end = 0
+    this.index.forEach((part, k) => { index.set(part.done(), end); upTo[k] = end += part.length })
     return {
-      position: Float32Array.from(this.position), face: Int8Array.from(this.face), paint: Uint8Array.from(this.paints), wash: Uint8Array.from(this.wash),
-      index: Uint32Array.from([...bulk, ...trim, ...fine]),
-      upTo: [bulk.length, bulk.length + trim.length, bulk.length + trim.length + fine.length],
+      position: this.position.done(), face: this.face.done(), paint: this.paints.done(), wash: this.wash.done(), index, upTo,
     }
   }
 }

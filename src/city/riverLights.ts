@@ -12,6 +12,8 @@ import { type At, type Change, type Rgb, Trace, traceMaterial } from './trace'
 
 const RED: Rgb = [1.7, 0.1, 0.07], GREEN: Rgb = [0.07, 1.25, 0.25], ICE: Rgb = [0.8, 1, 1.4]
 const WEST = -384, EAST = 945, APART = 19
+/** Where to look for a bridge: against one, a line of light would be cut in two by its stone. */
+const CLEAR: readonly (readonly [number, number])[] = [[0, 0], [3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]]
 const mix = (a: At, b: At, t: number): At => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 const dim = (c: Rgb, by: number): Rgb => [c[0] * by, c[1] * by, c[2] * by]
 
@@ -35,7 +37,7 @@ export function buildRiverLights({ data, shared, festive, still }: ExtraHost): E
   for (const { pillars } of shores(river[0]!.slice(0, -1), isDeck)) for (const [foot, head] of pillars) {
     if (last) walked += Math.hypot(foot[0] - last[0], foot[2] - last[2])
     last = foot
-    if (walked < APART || foot[0] < WEST || foot[0] > EAST || isDeck(head[0], head[2]) || isDeck(foot[0], foot[2])) continue
+    if (walked < APART || foot[0] < WEST || foot[0] > EAST || CLEAR.some(([x, z]) => isDeck(head[0] + x, head[2] + z) || isDeck(foot[0] + x, foot[2] + z))) continue
     walked = 0
     count += 1
     if (count % 2) draw(foot, head, GREEN, RED, 0.95)

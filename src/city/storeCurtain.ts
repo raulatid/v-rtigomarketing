@@ -45,7 +45,7 @@ float glitter(vec2 p, float cell, float px) {
   float level = max(0.0, log2(px * 3.6 / cell)), low = exp2(floor(level)) * cell, near = lamps(p, low, px);
   if (level <= 0.0) return near;
   // The coarse grain of one step is the fine one of the next, or a seam would show between them.
-  return mix(1.0, mix(near, lamps(p, low * 2.0, px), smoothstep(0.0, 1.0, fract(level))), max(0.3, pow(0.74, level)));
+  return mix(1.0, mix(near, lamps(p, low * 2.0, px), smoothstep(0.0, 1.0, fract(level))), max(0.16, pow(0.6, level)));
 }
 /** A line every so many metres: how much of it falls in this pixel. */
 float lines(float x, float every, float wide, float px) {
@@ -53,7 +53,7 @@ float lines(float x, float every, float wide, float px) {
   return exp(-d * d / (w * w)) * wide / w * (1.0 - smoothstep(0.3, 0.6, px / every));
 }
 void main() {
-  float u = vSpot.x, y = vSpot.y, edge = vSpot.z, px = max(fwidth(u), fwidth(y)), stone = step(0.5, vKind), fine = 1.0 - smoothstep(0.12, 0.5, px);
+  float u = vSpot.x, y = vSpot.y, edge = vSpot.z, px = max(fwidth(u), fwidth(y)), stone = step(0.5, vKind), fine = 1.0 - smoothstep(0.12, 0.5, px), away = smoothstep(0.035, 0.09, px);
   vec3 white = vec3(0.93, 1.0, 0.98), color;
   // The wall behind, that one still makes out between string and string.
   if (stone < 0.5) {
@@ -69,11 +69,11 @@ void main() {
   color += white * full * glitter(vec2(u, y), 0.092, px);
   // A brighter string on every upright, and a fainter one between them.
   float bright = lines(u, 0.98, 0.05, px), faint = lines(u + 0.49, 0.98, 0.035, px);
-  if (bright + faint > 0.01) color += white * (bright * (0.42 + 0.5 * own) + faint * 0.22) * mix(1.0, 1.25, stone) * (0.7 + 0.5 * drop) * glitter(vec2(u * 0.4, y) + 7.0, 0.085, px);
+  if (bright + faint > 0.01) color += white * (bright * (0.42 + 0.5 * own) + faint * 0.22) * (1.0 + 0.35 * away) * mix(1.0, 1.25, stone) * (0.7 + 0.5 * drop) * glitter(vec2(u * 0.4, y) + 7.0, 0.085, px);
   // From the air it is the brightest front around.
   color *= mix(1.0, 1.7, smoothstep(0.03, 0.15, px));
-  // The signs dye what hangs round them.
-  if (stone > 0.5) { vec2 q = (vec2(abs(u), y) - vec2(16.0, 15.6)) / vec2(7.8, 2.1); float near = exp(-dot(q, q) * 1.5) * step(8.0, abs(u)); color = color * (1.0 - 0.72 * near) + vec3(0.004, 0.10, 0.018) * near; }
+  // The signs dye what hangs round them, and from afar they keep it dark, or it would shine through the letters.
+  if (stone > 0.5) { vec2 q = (vec2(abs(u), y) - vec2(16.0, 15.25)) / vec2(7.8, 2.1); float r = dot(q, q), near = exp(-mix(r * 1.5, r * r * 0.9, away)) * step(8.0, abs(u)); color = color * (1.0 - mix(0.72, 0.93, away) * near) + vec3(0.004, 0.10, 0.018) * near; }
   else { vec2 q = vec2(u - 5.0, y - 6.4) / vec2(7.0, 1.7); color += vec3(0.002, 0.045, 0.008) * exp(-dot(q, q)); }
   gl_FragColor = vec4(air(color, vP), 1.0);
 ${OUTPUT}

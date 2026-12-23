@@ -217,6 +217,142 @@ void main() {
 }
 `
 
+/**
+ * A front seen from across the square to across the river, for both programs that draw one. Everything gives its colour for the
+ * share of the pixel it takes, so nothing trembles as the eye moves.
+ */
+const LIFE = /* glsl */ `
+/** All of it is gone by the time a pixel is a hand wide. For tiles that start further off, a program without any of it: only having it there costs a third more. */
+#ifdef DISTANT
+const bool LIVED = false;
+#else
+const bool LIVED = true;
+#endif
+const float GONE = 0.22;
+// What share of the pixel lies in a rectangle, or on a bar; and whether it comes near one at all, for most of a wall is only wall.
+#define near_by(l, r, b, t) (pixel.z > l && pixel.x < r && pixel.w > b && pixel.y < t)
+#define part(l, r, b, t) (max(min(pixel.z, r) - max(pixel.x, l), 0.0) * max(min(pixel.w, t) - max(pixel.y, b), 0.0) * per.x * per.y * fade_)
+#define upright(d, w) (clamp(((w) - (d)) * per.x + 0.5, 0.0, 1.0) * min(1.0, 2.0 * (w) * per.x) * fade_)
+#define level(d, w) (clamp(((w) - (d)) * per.y + 0.5, 0.0, 1.0) * min(1.0, 2.0 * (w) * per.y) * fade_)
+/** What it is made of, at the scale that still shows from there: coats of paint that do not match, courses fired on another day, blocks from another bed. */
+vec3 matter(float fade_, vec3 c, int stuff, vec2 at, vec2 years, float seed, float left_, float px) {
+  c *= 1.0 + 0.06 * fade_ + years.x + (1.0 + 1.15 * left_) * clamp(years.y, -0.24, 0.19) * (stuff == 1 ? 0.55 : stuff > 3 ? 0.15 : 1.0);
+  if (stuff == 1) {
+    // A batch lasts some courses: every storey was laid in two or three goes, and the bricks of each came from another kiln.
+    float lift = floor(at.y / 1.02), batch = hash2(vec2(floor(at.x / 5.2 + 0.37 * lift), lift + seed));
+    c *= 1.0 + 0.38 * (batch - 0.5) * fade_;
+  }
+  else if (stuff == 2) {
+    float row = floor(at.y / 0.46);
+    c *= 1.0 + 0.42 * (hash2(vec2(floor(at.x / 0.92 + 0.5 * mod(row, 2.0)), row + seed)) - 0.5) * fade_;
+  }
+  return c;
+}
+/** Whoever changed the blind bought it cream, or white: hardly a front has them all alike. */
+vec3 blinds(vec3 told, vec3 lot) {
+  float own = fract(lot.x * 9.13 + lot.z * 3.71);
+  return own < 0.24 ? vec3(0.56, 0.52, 0.43) : own < 0.34 ? vec3(0.62, 0.62, 0.60) : own < 0.42 ? vec3(0.17, 0.10, 0.06) : told;
+}
+/** A party wall nobody meant to be seen: grey render, whitewash, hollow brick in its frame, foam against the damp; the rooms of the house that leant on it, or a sign too faded to read. */
+vec3 bared(vec4 pixel, vec2 per, float fade_, vec3 wall, float u, float y, float fy, float L, float seed, float crest) {
+  float bare = fract(seed * 0.7237), odd = fract(seed * 0.3719 + floor(L * 3.0) * 0.173), line = min(fy, (y < GF ? GF : ST) - fy);
+  vec3 c = mix(wall, bare < 0.46 ? vec3(0.50, 0.46, 0.40) : bare < 0.68 ? vec3(0.70, 0.67, 0.62) : bare < 0.86 ? vec3(0.50, 0.295, 0.20) : vec3(0.56, 0.42, 0.24), 0.85);
+  if (!LIVED || fade_ <= 0.0) return c;
+  if (bare > 0.68 && bare < 0.86) return mix(c, vec3(0.45, 0.43, 0.39), 0.9 * max(level(line, 0.15), upright(abs(fract(u / 4.3 + 0.5) - 0.5) * 4.3, 0.16)));
+  if (odd < 0.32) {
+    float room_ = hash2(vec2(floor(u / 3.4), floor((y - GF) / ST) + seed));
+    vec3 paint = room_ < 0.22 ? vec3(0.40, 0.49, 0.54) : room_ < 0.40 ? vec3(0.43, 0.51, 0.40) : room_ < 0.60 ? vec3(0.62, 0.42, 0.35) : room_ < 0.78 ? vec3(0.68, 0.61, 0.45) : c;
+    float leant = step(y, crest - 2.0 - 9.0 * odd) * fade_;
+    return mix(c, paint, 0.6 * leant) * (1.0 - 0.4 * leant * max(level(line, 0.08), upright(abs(fract(u / 3.4 + 0.5) - 0.5) * 3.4, 0.07)));
+  }
+  if (odd > 0.84 && L > 6.0) {
+    vec2 d = abs(vec2(u - L * 0.5, y - crest + 4.2)) - vec2(min(L * 0.38, 4.4), 2.1);
+    float painted = clamp(0.5 - max(d.x, d.y) / 0.16, 0.0, 1.0) * fade_;
+    c = mix(c, odd > 0.92 ? vec3(0.15, 0.25, 0.34) : vec3(0.52, 0.37, 0.13), 0.52 * painted);
+    c = mix(c, vec3(0.68, 0.64, 0.56), 0.5 * painted * clamp(0.5 - (abs(y - crest + 3.8) - 0.5) / 0.16, 0.0, 1.0) * step(abs(u - L * 0.5), min(L * 0.30, 3.6)));
+  }
+  return c;
+}
+/** What sticks out, by the shade it leaves under it: the coping, the edge of every slab. And the rainwater pipes. */
+void ledges(vec4 pixel, vec2 per, float fade_, inout vec3 albedo, inout float dark, vec3 edge, float u, float fy, float fl, float down, float L, float seed, bool street, bool banded) {
+  if (street) {
+    dark *= 1.0 - 0.45 * fade_ * smoothstep(1.3, 0.0, down);
+    if (fl > 0.5) {
+      if (banded) dark *= 1.0 - 0.40 * fade_ * smoothstep(0.50, 0.08, ST - fy);
+      else {
+        // The edge of the slab, in concrete or painted; or only the joint where the brick lands on it.
+        float shown_ = step(fract(seed * 0.8317), 0.72);
+        dark *= 1.0 - (0.18 + 0.20 * shown_) * fade_ * smoothstep(0.42, 0.04, ST - fy);
+        albedo = mix(albedo, edge, 0.80 * shown_ * level(abs(fy - 0.14), 0.14));
+        albedo *= 1.0 - 0.30 * (1.0 - shown_) * level(min(fy, ST - fy), 0.045);
+      }
+    }
+  }
+  float off = street ? (fract(seed * 0.917) > 0.35 ? u - 0.34 : 9.0) : u - L * (0.25 + 0.5 * fract(seed * 0.613));
+  dark *= 1.0 - 0.45 * upright(abs(off - 0.13), 0.07);
+  albedo = mix(albedo, street ? vec3(0.34, 0.33, 0.31) : vec3(0.46, 0.44, 0.40), 0.85 * upright(abs(off), 0.055));
+}
+/** Under a window: the shadow of its sill, and what every rain has washed off it. */
+void wept(vec4 pixel, vec2 per, float fade_, inout float dark, float l, float r, float b, float fy, float much) {
+  if (!near_by(l - 0.16, r + 0.16, b - 1.6, b)) return;
+  float fall = clamp((fy - b + 1.6) / 1.5, 0.0, 1.0), from = b - 1.6, to = b - 0.09;
+  dark *= 1.0 - much * fall * (0.24 * part(l - 0.05, r + 0.05, from, to) + 0.28 * min(part(l - 0.16, l + 0.05, from, to) + part(r - 0.05, r + 0.16, from, to), 1.0));
+  dark *= 1.0 - 0.58 * part(l - 0.05, r + 0.12, b - 0.27, b - 0.09);
+}
+/** In its recess it is dark under the lintel, and down the side that the last light does not reach. */
+float carved(vec4 pixel, vec2 per, float fade_, float l, float r, float t, float fy, float hole, float side) {
+  return 1.0 - hole * min(0.80 * smoothstep(t - 0.62, t - 0.16, fy) + 0.45 * (side > 0.0 ? part(r - 0.17, r, -9.0, 99.0) : part(l, l + 0.17, -9.0, 99.0)), 0.82);
+}
+/** What people hang outside: awnings, the machine that cools the bedroom, the washing. The answer is how much of the window it hides. */
+float hung(vec4 pixel, vec2 per, float fade_, inout vec3 albedo, inout float dark, inout float snow, vec3 lot, float x, float fy, float l, float r, float b, float t, bool beside, float seed, bool street, bool tall, bool shaded, bool fond, float px) {
+  float own = fract(lot.x * 17.31 + lot.y * 5.7), other = fract(lot.z * 23.7), hid = 0.0;
+  if (shaded && own < 0.72 && near_by(l - 0.16, r + 0.16, t - 1.6, t + 0.21)) {
+    vec4 told = fact(6);
+    if (told.a > 0.5 || fond) {
+    float pick = fract(seed * 0.1931);
+    vec3 dyed = told.a > 0.5 ? dye(told) : pick < 0.48 ? vec3(0.040, 0.17, 0.085) : pick < 0.70 ? vec3(0.46, 0.33, 0.15) : pick < 0.85 ? vec3(0.045, 0.12, 0.26) : vec3(0.40, 0.075, 0.04);
+    float stripe = clamp((0.25 - abs(fract(x / 0.34) - 0.5)) * 0.34 / px + 0.5, 0.0, 1.0);
+    if (fract(seed * 0.531) > 0.45) dyed = mix(dyed, vec3(0.58, 0.55, 0.47), mix(stripe, 0.5, smoothstep(0.11, 0.20, px)));
+    if (own < 0.34) {
+      // Down: a slope that takes the sky, its valance, and the shade it was bought for.
+      float low = t + 0.12 - (0.62 + 0.62 * other), cloth = part(l - 0.16, r + 0.16, low, t + 0.12);
+      dark *= 1.0 - 0.55 * part(l - 0.10, r + 0.14, low - 0.42, low) * (1.0 - cloth);
+      albedo = mix(albedo, dyed * (1.25 - 0.50 * step(fy, low + 0.17)), cloth);
+      dark = mix(dark, 1.0, cloth);
+      hid = cloth;
+    } else if (own < 0.72) {
+      float roll = part(l - 0.14, r + 0.14, t + 0.03, t + 0.21);
+      dark *= 1.0 - 0.45 * part(l - 0.12, r + 0.16, t - 0.10, t + 0.03);
+      albedo = mix(albedo, dyed * 1.1, roll);
+    }
+    }
+  }
+  if (tall) return hid;
+  float cool = fract(lot.y * 31.7 + lot.x * 3.1);
+  if (cool < (street ? 0.17 : 0.30)) {
+    // Beside the window where there is wall for it, or else under the sill; and the drip it leaves.
+    float ax = beside ? r + 0.52 : 0.0, ay = beside ? b + 0.42 : b - 0.52, seen = smoothstep(0.018, 0.034, px);
+    if (seen > 0.0 && near_by(ax - 0.42, ax + 0.48, ay - 2.1, ay + 0.35)) {
+    dark *= 1.0 - seen * (0.62 * part(ax - 0.36, ax + 0.48, ay - 0.50, ay - 0.27) + 0.40 * part(ax + 0.02, ax + 0.26, ay - 2.1, ay - 0.27) * clamp((fy - ay + 2.1) / 1.7, 0.0, 1.0));
+    float body_ = seen * part(ax - 0.42, ax + 0.42, ay - 0.29, ay + 0.29);
+    albedo = mix(albedo, vec3(0.66, 0.65, 0.61), body_);
+    albedo = mix(albedo, vec3(0.13), 0.72 * seen * part(ax - 0.33, ax + 0.13, ay - 0.21, ay + 0.21));
+    dark = mix(dark, 1.0, body_);
+    snow = max(snow, seen * part(ax - 0.42, ax + 0.42, ay + 0.25, ay + 0.35));
+    hid = max(hid, body_);
+    }
+  } else if (!street && cool > 0.62 && near_by(-0.94, 0.98, b - 1.2, b - 0.2)) {
+    // A line under the window, and on it what did not dry today.
+    float cell = floor(x / 0.36), it = hash2(vec2(cell, seed + lot.x * 91.0)), long_ = 0.32 + 0.45 * fract(it * 7.3);
+    vec3 dyed = it < 0.40 ? vec3(0.66, 0.65, 0.62) : it < 0.55 ? vec3(0.12, 0.20, 0.38) : it < 0.68 ? vec3(0.46, 0.09, 0.08) : it < 0.80 ? vec3(0.50, 0.42, 0.24) : vec3(0.08, 0.08, 0.10);
+    float cloth = part(-0.94, 0.94, b - 0.20 - long_, b - 0.20) * step(0.14, fract(it * 13.1)) * (1.0 - 0.45 * smoothstep(0.11, 0.20, px));
+    dark *= 1.0 - 0.35 * part(-0.90, 0.98, b - 0.34 - long_, b - 0.20) * (1.0 - cloth);
+    albedo = mix(albedo, dyed, cloth);
+  }
+  return hid;
+}
+`
+
 export const WALL_FRAGMENT = /* glsl */ `
 ${COMMON}
 uniform sampler2D uSigns;
@@ -252,15 +388,14 @@ vec3 dye(vec4 t) { return t.rgb * t.rgb * (0.85 + 0.27 * t.rgb); } // the power 
 float code(vec4 t) { return floor(t.a * 255.0 + 0.5); }
 bool has(float mask, float bit) { return mod(floor(mask / bit), 2.0) > 0.5; }
 /** What stands in one bay: 0 window, 1 balcony, 2 glazed bay, 3 terrace, 4 French window, 5 ribbon, 6 curtain wall, 7 nothing. */
-float opening(float row, float bay) {
-  vec4 t = fact(8 + int(row));
+float opening(vec4 t, float bay) {
   int k = int(bay);
   float pair = floor((k < 2 ? t.r : k < 4 ? t.g : k < 6 ? t.b : t.a) * 255.0 + 0.5);
   return k % 2 == 0 ? mod(pair, 16.0) : floor(pair / 16.0);
 }
 
-/** A material close to: its colour, and its relief in the lamps that light it from the street. */
-vec3 skin(float mat, vec3 colour, vec2 at, float px, inout vec2 bump) {
+/** A material close to: its colour. */
+vec3 skin(float mat, vec3 colour, vec2 at, float px) {
   if (mat > 3.5 || px > 0.065) return colour;
   float fade = 1.0 - smoothstep(0.02, 0.05, px);
   float layer = mat > 0.5 && mat < 1.5 ? 6.0 : mat > 1.5 && mat < 2.5 ? 7.0 : 4.0;
@@ -268,13 +403,23 @@ vec3 skin(float mat, vec3 colour, vec2 at, float px, inout vec2 bump) {
   float level = max(log2(px * size * 512.0) - 0.4, 0.0);
   vec3 photo = textureLod(uSurface, vec3(at * size, layer), level).rgb * 2.0;
   if (layer > 5.5) photo = mix(vec3(1.0), photo, 1.0 - 0.9 * smoothstep(0.02, 0.065, px));
-  if (px < 0.05) bump = (textureLod(uSurface, vec3(at * size, layer + 8.0), level).rg - 0.5) * (layer > 5.5 ? 1.5 : 2.4) * fade;
   vec3 c = colour * mix(vec3(1.0), photo, layer > 5.5 ? 0.85 : 0.9);
   // Concrete keeps the boards it was cast in.
   if (mat > 2.5) c *= 1.0 - 0.18 * smoothstep(0.03, 0.0, abs(fract(at.y / 0.9) - 0.5) * 0.9) * fade;
   return c;
 }
+/** And its relief in the lamps that light it from the street: asked for where the light is worked out, not carried there. */
+vec2 grain(float layer, vec2 at, float px) {
+  // 12.6 is the render that comes away (see render()), on the same photograph as the plain one.
+  float size = layer > 14.5 ? 0.40 : layer > 13.5 ? 0.80 : layer > 12.5 ? 0.61 : 0.23;
+  vec2 lay = textureLod(uSurface, vec3(at * size, floor(layer)), max(log2(px * size * 512.0) - 0.4, 0.0)).rg - 0.5;
+  return lay * (layer > 12.5 && layer < 13.0 ? 1.6 * (1.0 - smoothstep(0.010, 0.022, px)) : (layer > 13.5 ? 1.5 : 2.4) * (1.0 - smoothstep(0.02, 0.05, px)));
+}
+vec3 lampOf(float power, float key) {
+  return (0.24 + 1.05 * power * power) * (key < 0.42 ? vec3(1.0, 0.57, 0.26) : key < 0.68 ? vec3(1.0, 0.68, 0.40) : key < 0.86 ? vec3(1.0, 0.84, 0.63) : key < 0.94 ? vec3(0.86, 0.95, 0.92) : vec3(0.40, 0.58, 1.0));
+}
 
+${LIFE}
 ${HOMES}
 void main() {
   vec3 N = normalize(vN);
@@ -293,33 +438,49 @@ void main() {
   bool street = vInfo.z < 0.5, near_ = px < 0.22;
   float top = floors < 1.5 ? GF : GF + (floors - 1.0) * ST;
 
-  vec4 t0 = fact(0), t1 = fact(1), t2 = fact(2);
+  // All that is asked of the record is asked at once, and waited for once.
+  float fl = y < GF ? 0.0 : 1.0 + floor((y - GF) / ST), row = fl > 1.5 && fl > floors - 1.5 ? 2.0 : fl < 1.5 && fl > 0.5 ? 1.0 : 0.0;
+  vec4 t0 = fact(0), t1 = fact(1), t2 = fact(2), t3 = fact(3), t4 = fact(4), counts = fact(11), stands = fact(8 + int(row));
   vec3 wall = dye(t0), trim = dye(t1), joinery = dye(t2);
   float mat = code(t0), where = code(t1), form = code(t2);
   float shape_ = mod(form, 4.0), moulding = mod(floor(form / 4.0), 4.0), trimMat = floor(where / 64.0);
   bool joined = has(form, 16.0);
-  // A party wall nobody meant to be seen: raw render, now and then whitewashed or left in hollow brick.
+  // For LIFE: the pixel on the wall, how many of them to a metre, and how much of it is still told.
+  vec2 per = 1.0 / max(px * fit, vec2(1e-4)), reach_ = 0.5 / per;
+  vec4 pixel = vec4(u - reach_.x, y - reach_.y, u + reach_.x, y + reach_.y);
+  float fade_ = LIVED ? smoothstep(GONE, 0.14, px) : 0.0;
+  float bare = fract(seed * 0.7237);
   if (!street) {
-    float bare = fract(seed * 0.7237);
-    wall = mix(wall, bare < 0.62 ? vec3(0.52, 0.475, 0.41) : bare < 0.86 ? vec3(0.70, 0.67, 0.62) : vec3(0.47, 0.32, 0.235), 0.8);
-    mat = mat > 3.5 ? 0.0 : mat; where = 0.0; moulding = 0.0;
+    wall = bared(pixel, per, fade_, wall, u, y, y < GF ? y : y - GF - (fl - 1.0) * ST, L, seed, top + 0.95);
+    mat = bare > 0.68 && bare < 0.86 ? 1.0 : 0.0; where = 0.0; moulding = 0.0;
   }
-  vec2 bump = vec2(0.0), other = vec2(0.0);
-  vec3 albedo = wall, trimmed = trim;
-  // Here, before there is much else to keep in hand, and nowhere else: a copy in each place that paints would cost every wall in the city.
-  if (close && mat < 0.5 && px < 0.022 && gl_FrontFacing) albedo = render(wall, vec2(u, y), y, px, 0.8, bump);
-  else if (close && gl_FrontFacing) albedo = skin(mat, wall, vec2(u, y), px, bump);
-  if (close && gl_FrontFacing) { if (px < 0.05) trimmed = skin(trimMat, trim, vec2(u, y), px, other); }
+  // Here, before there is much else to keep in hand, and once for whatever this is, wall or ground floor: every wall in sight pays for each look at the photographs.
+  bool low_ = street && y < GF;
+  float relief = 0.0;
+  vec3 albedo = low_ ? dye(t4) : wall, trimmed = trim;
+  if (px < 0.065 && gl_FrontFacing) {
+    float stuff = !low_ ? mat : has(where, 1.0) ? trimMat : mat > 0.5 && mat < 1.5 ? 0.0 : mat;
+    vec2 rough = vec2(0.0);
+    if (!low_ && mat < 0.5 && px < 0.022) { albedo = render(wall, vec2(u, y), y, px, 0.8, rough); relief = 12.6; }
+    else {
+      albedo = skin(stuff, albedo, vec2(u, y), px);
+      if (px < 0.05 && stuff < 3.5) relief = stuff > 0.5 && stuff < 1.5 ? 14.0 : stuff > 1.5 && stuff < 2.5 ? 15.0 : 12.0;
+    }
+    if (px < 0.022) trimmed = skin(trimMat, trim, vec2(u, y), px);
+  }
+  vec3 lower = albedo;
 
   vec3 glow = vec3(0.0);
-  vec2 facet = vec2(0.0); // no two panes hang quite straight
-  // Somebody at home: which evening, how much of it shows through, its lamp, where it is looked at, its sill and its own number.
-  float scene = -1.0, shown = 0.0, own = 0.0;
-  vec3 lamp_ = vec3(0.0), place = vec3(0.0);
+  // Who is at home and what hangs outside are worked out last, when most of this has been let go of, and from as little as will do: whatever
+  // is carried down to there is paid for by every wall. Where in the bay, its lot, the opening (half its width, foot, head), the balcony over it.
+  float scene = -1.0, shown = 0.0, over_ = 0.0, inset = 0.0;
+  vec2 on_ = vec2(0.0);
+  vec3 lot_ = vec3(0.5), about = vec3(0.0);
+  int what_ = 0; // 1 a bay, 2 an opening in it, 4 down to the floor, 8 one that things hang from, 16 also an awning, 32 with wall beside it
   float snow = 0.0, dark = 1.0, gloss = 0.0, crest = top + (floors < 1.5 ? 0.35 : 0.95);
   bool edge = !gl_FrontFacing || y > top || vInfo.x > 0.5;
   // Fourteen metres of thirty winters, begun somewhere else on every house.
-  vec2 years = near_ || edge && px < 0.30 ? textureLod(uSurface, vec3((vec2(u, -y) + seed * vec2(3.7, 5.3)) / 14.0, 16.0), max(log2(px * 36.6) - 0.3, 0.0)).ba * 2.0 - 1.0 : vec2(0.0);
+  vec2 years = px < GONE ? (textureLod(uSurface, vec3((vec2(u, -y) + seed * vec2(3.7, 5.3)) / 14.0, 16.0), max(log2(px * 36.6) - 0.5, 0.0)).ba * 2.0 - 1.0) * fade_ : vec2(0.0);
   float aged = years.x, coat = years.y;
   aged *= !street ? 1.5 : mat < 0.5 ? 1.15 : mat < 1.5 ? 0.75 : mat < 2.5 ? 0.85 : mat < 3.5 ? 1.2 : 0.3;
   float lumps = edge ? noise(vec2(u * 0.9, seed * 7.0 + 0.5)) : 0.5, cap = crest - 0.07 - 0.11 * lumps;
@@ -341,24 +502,22 @@ void main() {
     albedo *= 1.0 - 0.22 * smoothstep(0.35, 0.75, noise(vec2(u * 2.9, seed)));
     snow = smoothstep(cap - px * 0.7, cap + px * 0.3, y);
   } else {
-    float fl = y < GF ? 0.0 : 1.0 + floor((y - GF) / ST);
     float fy = y < GF ? y : y - GF - (fl - 1.0) * ST;
     vec2 slide = vec2(dot(V, T), V.y) / max(-dot(V, N), 0.12);
     vec3 dir = vec3(dot(V, T), V.y, -dot(V, N));
-    vec4 t4 = fl < 0.5 ? fact(4) : vec4(0.0);
-    float base = code(t4);
-    vec4 counts = fact(11);
+    float base = fl < 0.5 ? code(t4) : 0.0;
 
     // Weather: what ran down from the coping and from every ledge, damp by the pavement.
-    if (near_) {
-      // Some houses were painted last spring; on others it has been coming away for years. Brick keeps the runs, and what was mended.
-      float left_ = street ? smoothstep(0.10, 0.95, fract(seed * 0.4142)) : 1.0;
-      albedo *= 0.94 * (1.0 + aged) * (1.0 + (0.24 + 0.40 * left_) * clamp(coat, -0.45, 0.5) * (mat > 3.5 ? 0.2 : 1.0));
+    // Some houses were painted last spring; on others it has been coming away for years.
+    float left_ = street ? smoothstep(0.10, 0.95, fract(seed * 0.4142)) : 1.0;
+    if (px < GONE) {
+      albedo = matter(fade_, albedo, int(mat + 0.5), vec2(u, y), vec2(1.6 * aged, coat), seed, left_, px);
       if (mat < 0.5 || mat > 2.5 && mat < 3.5) albedo = mix(albedo, vec3(0.33, 0.285, 0.23) * (0.85 + 0.6 * aged), 0.80 * smoothstep(0.50, 0.74, -coat) * smoothstep(0.30, 0.62, left_));
       if (y > crest - 9.0) {
         float run = noise(vec2(u * 2.9, seed));
-        albedo *= 1.0 - (street ? 0.30 : 0.44) * smoothstep(0.35, 0.75, run) * smoothstep(1.0, 0.0, (crest - y) * (0.11 + 0.3 * fract(run * 9.0)));
+        albedo *= 1.0 - (street ? 0.34 : 0.50) * smoothstep(0.35, 0.75, run) * smoothstep(1.0, 0.0, (crest - y) * (0.11 + 0.3 * fract(run * 9.0)));
       }
+      if (mat < 3.5) ledges(pixel, per, fade_, albedo, dark, mix(trimmed, wall, 0.30) * 1.10 + 0.03, u, fy, fl, top - y, L, seed, street, has(where, 2.0));
     }
     // Where it stands on a roof: less light at its foot, and the snow heaped there.
     if (vInfo.x > 0.5) {
@@ -368,11 +527,7 @@ void main() {
     }
     if (street && fl > 0.5 && has(where, 2.0)) albedo = mix(albedo, trimmed, box(vec2(0.0, fy), vec2(0.0, 0.14), vec2(9.0, 0.17), px));
     if (street && fl < 0.5) {
-      vec2 b2 = vec2(0.0);
-      vec3 lower = dye(t4);
-      if (close) lower = skin(has(where, 1.0) ? trimMat : mat > 0.5 && mat < 1.5 ? 0.0 : mat, lower, vec2(u, y), px, b2);
       albedo = lower * (0.86 + 0.2 * noise(vec2(u * 1.9, y * 0.4)));
-      bump = b2;
       // A plinth, and the cornice that ends the ground floor.
       albedo = mix(albedo, albedo * 0.62, box(vec2(0.0, fy), vec2(0.0, 0.0), vec2(9.0, 0.55), px));
       albedo = mix(albedo, trimmed * 0.95, box(vec2(0.0, fy), vec2(0.0, GF - 0.09), vec2(9.0, 0.09), px));
@@ -498,7 +653,6 @@ void main() {
         }
       }
     } else if (L > 1.5 && style < 4.5 || L > 1.7) {
-      float row = fl > 1.5 && fl > floors - 1.5 ? 2.0 : fl < 1.5 && fl > 0.5 ? 1.0 : 0.0;
       float want = street ? floor(counts.a * 255.0 + 0.5) * 0.1 : 3.6;
       float len = max(1.0, floor((row < 0.5 ? counts.r : row < 1.5 ? counts.g : counts.b) * 255.0 + 0.5));
       float n = max(1.0, floor(L / want + 0.5)), bw = L / n, bay = clamp(floor(u / bw), 0.0, n - 1.0);
@@ -508,7 +662,7 @@ void main() {
       lot += dot(lot, lot.yxz + 33.33);
       lot = fract((lot.xxy + lot.yxx) * lot.zyx);
       float r1 = lot.x, r2 = lot.y, r3 = lot.z;
-      float kind = street ? opening(row, mod(n - 1.0 - bay, len)) : 0.0;
+      float kind = street ? opening(stands, mod(n - 1.0 - bay, len)) : 0.0;
       if (style > 4.5) kind = 0.0;
       bool ribbon = kind > 4.5 && kind < 5.5, curtain = kind > 5.5 && kind < 6.5, blank = kind > 6.5, terrace = kind > 2.5 && kind < 3.5, glazed = kind > 1.5 && kind < 2.5;
       bool toFloor = kind > 0.5 && !ribbon && !curtain && !blank;
@@ -538,7 +692,6 @@ void main() {
         else { h.y = min(h.y, 0.85); c.y = 1.95; }
       }
       bool door = fl < 0.5 && base > 2.5 && base < 3.5 && bay < 1.5, porch = fl < 0.5 && base > 3.5 && base < 4.5;
-      vec4 t3 = fact(3);
       float drop = r2 < 0.30 ? 1.0 : r2 < 0.62 ? 0.18 + 0.5 * r3 : 0.0;
       if (style > 2.5 && street) drop *= 0.4;
       if (curtain || porch) drop = 0.0;
@@ -552,12 +705,12 @@ void main() {
         scene = mod(bay * 3.0 + fl * 2.0 + floor(seed * 0.37) + floor(N.x * 5.1 + N.z * 8.3 + 14.0), 8.0);
         r3 = fract(r3 * 7.0) * 0.8; drop = 0.0; on = 1.0; power = 0.78 + 0.2 * r2;
       }
-      vec3 tone = porch ? vec3(1.0, 0.72, 0.45) * 0.4 : (0.24 + 1.05 * power * power) * (r3 < 0.42 ? vec3(1.0, 0.57, 0.26) : r3 < 0.68 ? vec3(1.0, 0.68, 0.40) : r3 < 0.86 ? vec3(1.0, 0.84, 0.63) : r3 < 0.94 ? vec3(0.86, 0.95, 0.92) : vec3(0.40, 0.58, 1.0));
+      vec3 tone = porch ? vec3(1.0, 0.72, 0.45) * 0.4 : lampOf(power, r3);
       if (r3 > 0.94 && !porch) tone *= 0.7 + 0.3 * sin(uTime * 3.0 + r1 * 90.0 + sin(uTime * 7.3 + r1 * 40.0)); // the television
-      float inset = terrace || porch ? 1.4 : glazed || curtain ? 0.05 : ribbon ? 0.12 : mat > 1.5 || shape_ < 0.5 ? 0.24 : 0.16;
+      inset = terrace || porch ? 1.4 : glazed || curtain ? 0.05 : ribbon ? 0.12 : mat > 1.5 || shape_ < 0.5 ? 0.24 : 0.16;
       vec2 p = vec2(x, fy), q = p + slide * inset;
       // A shutter is as pale as paper by day. At night, in its recess, it is one more grey of the wall.
-      vec3 slat_ = mix(dye(t3), wall, 0.35 * smoothstep(0.04, 0.16, px)) * mix(0.85, 0.52, smoothstep(0.04, 0.16, px));
+      vec3 slat_ = (street && style < 2.5 && !door ? blinds(dye(t3), lot) : dye(t3)) * mix(0.85, 0.74, smoothstep(0.04, 0.16, px));
       float reach = kind < 1.5 ? (joined ? bw * 0.5 + 0.02 : h.x + 0.40) : h.x;
       float hole = box(p, c, h, px), in_ = box(q, c, h, px);
       if (shape_ > 2.5 && street && !curtain && !ribbon) {
@@ -567,6 +720,10 @@ void main() {
         in_ *= q.y < up ? 1.0 : clamp(0.5 + (r - length(vec2(q.x, q.y - up))) / px, 0.0, 1.0);
       }
 
+      pixel = vec4(vec2(x, fy) - reach_, vec2(x, fy) + reach_);
+      bool opened = h.x > 0.01 && !curtain && !door && !porch;
+      on_ = vec2(x, fy); lot_ = lot; about = vec3(h.x, c.y - h.y, c.y + h.y);
+      what_ = 1 + (opened ? 2 : 0) + (toFloor ? 4 : 0) + (!ribbon && fl > 0.5 ? 8 : 0) + (street && !glazed && style < 4.5 ? 16 : 0) + (bw * 0.5 - h.x > 0.70 ? 32 : 0);
       if (street && !curtain) {
         if (has(where, 8.0) && fl > 0.5) albedo = mix(albedo, trimmed, box(vec2(abs(x) - bw * 0.5, 0.0), vec2(0.0), vec2(0.19, 9.0), px));
         if (has(where, 16.0) && !toFloor && fl > 0.5) albedo = mix(albedo, trimmed, box(p, vec2(0.0, (c.y - h.y) * 0.5), vec2(h.x, (c.y - h.y) * 0.5), px));
@@ -581,7 +738,6 @@ void main() {
       float sill = toFloor || curtain || h.x < 0.01 || door || porch ? 0.0 : box(p, vec2(0.0, c.y - h.y - 0.05), vec2(ribbon ? h.x : h.x + 0.09, 0.05), px);
       albedo = mix(albedo, trimmed * 0.9 + 0.03, sill);
       snow = max(snow, sill * step(c.y - h.y - 0.05, fy) * step(0.5, fl));
-      if (sill >= 0.0 && !toFloor && !curtain && h.x > 0.01) dark *= 1.0 - 0.45 * haze(p, vec2(0.0, c.y - h.y - 0.17), vec2(h.x + 0.05, 0.05), 0.12) * (1.0 - hole);
 
       // Shutters: down, half down, up. In Murcia everyone has them. And only through the hole is there anything to see.
       if (hole > 0.0) {
@@ -611,21 +767,22 @@ void main() {
         if (scene > -0.5 && px < 0.095) {
           shown = 1.0 - smoothstep(0.07, 0.095, px);
           pane *= 1.0 - shown;
-          lamp_ = tone; place = vec3(q, toFloor ? 0.0 : c.y - h.y); own = r1 + r2;
         }
       }
       float glass = in_ * (1.0 - frame) * (1.0 - blind);
       vec3 deepness = curtain ? wall * 0.16 : terrace ? wall * 0.3 : vec3(0.012);
       vec3 body = mix(mix(deepness, slats, blind), joinery, frame * (1.0 - blind * 0.7));
-      albedo = mix(albedo, mix((terrace || porch ? wall * 0.7 : wall * 0.42), body, in_), hole);
+      // What is seen of the recess: its floor, that looks at the sky and has snow on it, or the side that is in the light or out of it.
+      float west_ = dot(T.xz, vec2(-0.640, 0.768)), under_ = step(q.y, c.y - h.y);
+      vec3 jamb = terrace || porch ? wall * 0.7 : mix(wall * (0.62 + 0.42 * west_ * -sign(slide.x)), trimmed * 1.5 + 0.10, under_);
+      albedo = mix(albedo, mix(jamb, body, in_), hole);
       glow += pane * glass * hole * (curtain ? smoothstep(0.7, 0.8, fy) : 1.0); // what is over the slab gives no light
       shown *= glass * hole;
       // Light that leaks through a shutter that is down on a lit room.
       glow += vec3(1.0, 0.6, 0.3) * (0.035 + 0.16 * (1.0 - smoothstep(0.016, 0.034, px)) * smoothstep(0.80, 1.0, sin(q.y * 62.0)) * step(0.5, fract(r2 * 23.0))) * blind * in_ * hole * step(r1, chance) * (door ? 0.0 : 1.0);
-      facet = vec2(r2, r3) - 0.5;
       gloss = porch ? 0.0 : glass * hole;
-      dark *= mix(1.0, 0.55, hole * (1.0 - in_));
-      dark *= 1.0 - 0.35 * hole * smoothstep(c.y + h.y - 0.45, c.y + h.y, p.y);
+      dark *= mix(1.0, terrace || porch ? 0.55 : 0.80, hole * (1.0 - in_));
+      dark *= carved(pixel, per, fade_, -h.x, h.x, c.y + h.y, fy, hole * (curtain ? 0.0 : 1.0), west_);
       }
 
       float rail_ = code(t3);
@@ -640,24 +797,25 @@ void main() {
         glow *= 1.0 - rail * bars * 0.9;
         shown *= 1.0 - rail * bars;
         gloss *= 1.0 - rail * bars;
-        if (out_) dark *= 1.0 - 0.35 * haze(p, vec2(0.0, ST - 0.16), vec2(reach, 0.16), 0.2) * step(fl, floors - 1.5);
-      }
-      vec4 t6 = fl > 0.5 && street && r3 > 0.35 && (toFloor || terrace) ? fact(6) : vec4(0.0);
-      if (t6.a > 0.5 && !curtain) {
-        // An awning rolled down in front, striped by its folds.
-        float low = c.y + h.y - (0.45 + 0.75 * fract(r3 * 7.0)), up = c.y + h.y + 0.06;
-        float cloth = box(p, vec2(0.0, (low + up) * 0.5), vec2(h.x + 0.12, (up - low) * 0.5), px);
-        float slope = (fy - low) / (up - low), valance = step(fy, low + 0.16);
-        albedo = mix(albedo, dye(t6) * (0.72 + 0.35 * slope - 0.18 * valance) * (0.94 + 0.08 * sin(x * 21.0)), cloth);
-        dark *= 1.0 - 0.45 * haze(p, vec2(0.0, low - 0.14), vec2(h.x + 0.1, 0.14), 0.2) * (1.0 - cloth);
-        glow *= 1.0 - cloth * 0.93;
-        shown *= 1.0 - cloth;
-        gloss *= 1.0 - cloth;
+        over_ = out_ && fl < floors - 1.5 ? reach : 0.0;
       }
     }
   }
 
+  if (what_ > 0 && px < GONE) {
+    pixel = vec4(on_ - reach_, on_ + reach_);
+    if (over_ > 0.0) dark *= 1.0 - 0.60 * part(-over_, over_, ST - 1.0, ST) * smoothstep(ST - 1.0, ST - 0.08, on_.y);
+    if ((what_ & 6) == 2) wept(pixel, per, fade_, dark, -about.x, about.x, about.y, on_.y, (street ? 0.35 + 0.65 * smoothstep(0.10, 0.95, fract(seed * 0.4142)) : 1.0) * (0.35 + 0.65 * fract(lot_.y * 7.7)));
+    if ((what_ & 10) == 10) {
+      float bare_ = 1.0 - hung(pixel, per, fade_, albedo, dark, snow, lot_, on_.x, on_.y, -about.x, about.x, about.y, about.z, (what_ & 32) != 0, seed, street, (what_ & 4) != 0, (what_ & 16) != 0, style < 2.5 && fract(seed * 0.2771) > 0.50, px);
+      glow *= 0.07 + 0.93 * bare_;
+      shown *= bare_;
+      gloss *= bare_;
+    }
+  }
+
   vec4 m = streetLight(vP.xz + N.xz * 1.5);
+  vec2 bump = relief > 0.0 ? grain(relief, vec2(u, y), px) : vec2(0.0), facet = lot_.yz - 0.5; // no two panes hang quite straight
   // The lamps stand below what they light, a little to one side.
   float lean = 1.0 + dot(bump, vec2(0.35, -0.65)) * 0.8;
   vec3 light = m.rgb * upWall(y) * 1.15 * (0.55 + 0.45 * smoothstep(0.0, 1.2, y)) * max(lean, 0.2);
@@ -677,7 +835,10 @@ void main() {
     vec3 below = uSkyLight * (0.35 + 0.5 * (close && px < 0.05 ? smoothstep(0.35, 0.65, noise(vP.xz * 0.21 + R.xz * 6.0)) : fract(facet.x * 7.0))) + (close && px < 0.05 ? streetLight(vP.xz + R.xz * 7.0).rgb * 0.35 : m.rgb * 0.2);
     color += gloss * fres * mix(below, above, smoothstep(-0.12, 0.02, R.y + facet.y * 0.1));
   }
-  if (shown > 0.0) color += shown * evening(scene, place.xy, vec2(dot(V, T), V.y) / max(-dot(V, N), 0.12), place.z, lamp_, own, px);
+  if (shown > 0.0) {
+    vec2 slide = vec2(dot(V, T), V.y) / max(-dot(V, N), 0.12);
+    color += shown * evening(scene, on_ + slide * inset, slide, (what_ & 4) != 0 ? 0.0 : about.y, lampOf(0.78 + 0.2 * lot_.y, fract(lot_.z * 7.0) * 0.8), lot_.x + lot_.y, px);
+  }
   gl_FragColor = vec4(air(color, vP), 1.0);
 ${OUTPUT}
 }
@@ -688,7 +849,11 @@ ${OUTPUT}
  * the card can keep in hand, and every wall in the city would pay for it. Both have to look alike where a tile changes
  * from one to the other (`scenery.ts`): what is changed above is changed here.
  */
-export const FAR_WALL_FRAGMENT = /* glsl */ `${COMMON}
+export const FAR_WALL_FRAGMENT = /* glsl */ `
+#if defined(LITE) && !defined(DISTANT)
+#define DISTANT
+#endif
+${COMMON}
 uniform sampler2D uSigns;
 uniform sampler2D uFacade;
 varying vec3 vP;
@@ -714,7 +879,37 @@ vec4 pixel;
 vec2 per;
 float wide(float a, float b) { return max(min(pixel.z, b) - max(pixel.x, a), 0.0) * per.x; }
 float high(float a, float b) { return max(min(pixel.w, b) - max(pixel.y, a), 0.0) * per.y; }
-
+${LIFE}
+${HOMES}
+/** What it is made of, from the photographs: brick, stone, or render for the rest. Gone by the time a brick is less than a pixel. */
+vec3 skin(int mat, vec3 colour, vec2 at, float px) {
+  float size = mat == 1 ? 0.80 : mat == 2 ? 0.40 : 0.23;
+  return colour * mix(vec3(1.0), textureLod(uSurface, vec3(at * size, mat == 1 ? 6.0 : mat == 2 ? 7.0 : 4.0), max(log2(px * size * 512.0) - 0.4, 0.0)).rgb * 2.0, (mat == 1 || mat == 2 ? 0.85 : 0.90) * (1.0 - 0.9 * smoothstep(0.02, 0.065, px)));
+}
+/** A shop window for whoever goes by above: coats on their stands, tables under their lamps or shelves of small things, with the light in pools and the back of the shop in the dark. at: a step behind the glass, from its middle and the pavement. */
+vec3 wares(vec2 at, int sort, float key, vec3 tone, float px) {
+  bool coats = (0x05840040 >> sort & 1) == 1, tables = (0x02092824 >> sort & 1) == 1;
+  float w = tables ? 1.25 : coats ? 0.95 : 0.34, n = floor(at.x / w), x = (fract(at.x / w) - 0.5) * w, shelf = coats || tables ? 0.0 : floor(at.y / 0.52), soft = px * 0.8 + 0.01;
+  float r = hash2(vec2(n + 0.5, shelf + key * 57.0)), pool = fract(at.x * 0.55 + key * 9.0) - 0.5;
+  vec3 c = tone * (0.20 + 0.95 * smoothstep(0.6, 3.1, at.y) * exp(-pool * pool * 9.0) + 0.12 * sin(at.x * 2.3 + key * 40.0 + 0.8 * sin(at.y * 2.9)));
+  if (coats) {
+    float y = at.y - 0.28, body = y < 0.75 ? 0.12 : y < 1.42 ? 0.15 + 0.10 * (y - 0.75) : 0.09;
+    vec3 coat = y > 1.42 ? vec3(0.62, 0.55, 0.48) : y < 0.62 ? vec3(0.05, 0.05, 0.06) : r < 0.3 ? vec3(0.40, 0.07, 0.06) : r < 0.55 ? vec3(0.46, 0.32, 0.18) : r < 0.8 ? vec3(0.06, 0.09, 0.17) : vec3(0.55, 0.52, 0.46);
+    c = mix(c, tone * coat * (1.5 - 3.0 * abs(x + 0.03)), smoothstep(soft, -soft, abs(x) - body) * step(y, 1.68) * step(0.18, fract(r * 7.0)));
+    c = mix(c, tone * 0.30, smoothstep(0.28 + soft, 0.28 - soft, at.y));
+  } else if (tables) {
+    c = c * 0.8 + tone * vec3(1.1, 0.78, 0.44) * (0.75 / (1.0 + 14.0 * (x * x + (at.y - 1.75) * (at.y - 1.75))));
+    c = mix(c, tone * vec3(0.30, 0.17, 0.09), smoothstep(soft, -soft, max(abs(x) - 0.38, abs(at.y - 0.62) - 0.14)));
+  } else {
+    float h = at.y - shelf * 0.52, tall = 0.16 + 0.24 * r;
+    vec3 ware = 0.34 + 0.30 * cos(vec3(0.0, 1.1, 2.3) + r * 23.0);
+    ware = mix(vec3(dot(ware, vec3(0.33))), ware, 0.55);
+    c = c * 0.62 + tone * 0.55 * smoothstep(0.40, 0.52, h);
+    c = mix(c, tone * ware * (0.6 + 0.8 * r), smoothstep(soft, -soft, max(abs(x) - 0.08 - 0.06 * fract(r * 9.0), h - tall)) * step(0.2, fract(r * 13.0)) * step(at.y, 2.6));
+    c = mix(c, tone * 0.10, smoothstep(0.03 + soft, 0.03 - soft, h) * 0.7);
+  }
+  return c;
+}
 void main() {
   vec3 N = vN, ray = vP - cameraPosition;
   float far = length(ray), style = vInfo.w, seed = vTint.x, floors = vInfo.y;
@@ -731,23 +926,36 @@ void main() {
   vec4 t0 = fact(0), t1 = fact(1), t2 = fact(2);
   vec3 wall = dye(t0), trimmed = dye(t1);
   int mat = code(t0), where = code(t1), form = code(t2), moulding = (form >> 2) & 3;
+  // As above: how much of the wall falls in a pixel.
+  float px = max(sqrt(foot.x * foot.y), 0.55 * max(foot.x, foot.y)) * 0.74, bare = fract(seed * 0.7237);
+  float fade_ = LIVED ? smoothstep(GONE, 0.14, px) : 0.0;
   if (!street) {
-    float bare = fract(seed * 0.7237);
-    wall = mix(wall, bare < 0.62 ? vec3(0.52, 0.475, 0.41) : bare < 0.86 ? vec3(0.70, 0.67, 0.62) : vec3(0.47, 0.32, 0.235), 0.8);
-    mat = mat > 3 ? 0 : mat; where = 0; moulding = 0;
+    float fl = floor((y - GF) / ST);
+    wall = bared(pixel, per, fade_, wall, u, y, y < GF ? y : y - GF - fl * ST, L, seed, top + 0.95);
+    mat = bare > 0.68 && bare < 0.86 ? 1 : 0; where = 0; moulding = 0;
   }
   vec3 albedo = wall, glow = vec3(0.0);
   float facet = 0.0;
   float snow = 0.0, dark = 1.0, gloss = 0.0, crest = top + (floors < 1.5 ? 0.35 : 0.95);
 
-  if (!gl_FrontFacing || y > top) {
+  bool edge = !gl_FrontFacing || y > top;
+  // Fourteen metres of thirty winters, begun somewhere else on every house.
+  vec2 years = LIVED && px < GONE ? (textureLod(uSurface, vec3((vec2(u, -y) + seed * vec2(3.7, 5.3)) / 14.0, 16.0), max(log2(px * 36.6) - 0.5, 0.0)).ba * 2.0 - 1.0) * fade_ : vec2(0.0);
+  years.x *= !street ? 1.5 : mat < 1 ? 1.15 : mat < 2 ? 0.75 : mat < 3 ? 0.85 : mat < 4 ? 1.2 : 0.3;
+  #ifndef DISTANT
+  if (px < 0.065 && mat < 4 && gl_FrontFacing && !(street && y < GF)) albedo = skin(mat, albedo, vec2(u, y), px);
+  #endif
+  if (edge) {
     pixel = vec4(0.0, y - 0.5 * foot.y, 1.0, y + 0.5 * foot.y);
-    snow = high(crest - 0.125, 1e3);
+    // The snow lies in heaps along its top and blown against its foot.
+    float lump = LIVED && px < GONE ? mix(0.5, noise(vec2(u * 0.9, seed * 7.0 + 0.5)), fade_) : 0.5;
+    snow = high(crest - 0.07 - 0.11 * lump, 1e3);
     if (!gl_FrontFacing) {
       N = -N;
-      albedo = vec3(0.60, 0.57, 0.52);
-      snow = min(snow + high(-1e3, top + 0.215), 1.0);
+      albedo = vec3(0.60, 0.57, 0.52) * (1.0 + 1.5 * years.x);
+      snow = min(snow + high(-1e3, top + 0.11 + 0.42 * lump * lump), 1.0);
     } else {
+      albedo *= 1.0 + years.x - 0.22 * fade_ * smoothstep(0.35, 0.75, lump);
       if (street) albedo = moulding > 0 ? mix(albedo, trimmed * 1.1, high(top - 0.07, top + 0.19)) : mix(albedo, albedo * 1.3 + 0.04, high(top - 0.01, top + 0.13));
       albedo *= 0.92;
     }
@@ -763,6 +971,12 @@ void main() {
       dark *= 1.0 - 0.34 * exp(-up * 1.5);
       snow = clamp((0.20 - up) * per.y + 0.5, 0.0, 1.0);
     }
+    float left_ = street ? smoothstep(0.10, 0.95, fract(seed * 0.4142)) : 1.0;
+    if (LIVED && px < GONE) {
+      albedo = matter(fade_, albedo, mat, vec2(u, y), years * vec2(1.6, 1.0), seed, left_, px);
+      if (mat == 0 || mat == 3) albedo = mix(albedo, vec3(0.33, 0.285, 0.23), 0.80 * smoothstep(0.50, 0.74, -years.y) * smoothstep(0.30, 0.62, left_));
+      if (mat < 4) ledges(pixel, per, fade_, albedo, dark, mix(trimmed, wall, 0.30) * 1.10 + 0.03, u, fy, fl, top - y, L, seed, street, (where & 2) != 0);
+    }
     if (street) {
       if (fl < 0.5) {
         albedo = dye(t4) * 0.96;
@@ -774,7 +988,7 @@ void main() {
 
     if (street && fl < 0.5 && L > 3.4 && style < 4.5 && (base == 0 || base == 1 && abs(style - 3.0) > 0.5)) {
       float n = max(1.0, floor(L / 4.4 + 0.5)), bw = L / n, bay = min(floor(u / bw), n - 1.0);
-      float x = u - (bay + 0.5) * bw, key = hash3(vec3(bay, seed, floors + L)), hw = bw * 0.5 - 0.30, px = max(sqrt(foot.x * foot.y), 0.55 * max(foot.x, foot.y)) * 0.74;
+      float x = u - (bay + 0.5) * bw, key = hash3(vec3(bay, seed, floors + L)), hw = bw * 0.5 - 0.30;
       pixel.xz = x + vec2(-0.5, 0.5) * foot.x;
       bool portal = n > 1.5 ? bay == floor(n * fract(seed * 0.31)) : base > 0 || L < 6.5 && key < 0.4;
       bool shut = !portal && key > (base > 0 ? 0.35 : 0.70);
@@ -792,16 +1006,26 @@ void main() {
         vec3 fascia = t7.a > 0.5 && bay < 1.5 ? dye(t7) : fract(id * 0.37) > 0.5 ? vec3(0.045) : fract(id * 0.61) > 0.5 ? vec3(0.5, 0.47, 0.42) : vec3(0.10, 0.11, 0.13) + 0.10 * cos(vec3(0.0, 2.1, 4.2) + id);
         albedo = mix(albedo, fascia, wide(-sh.x - 0.06, sh.x + 0.06) * high(3.05, 3.79));
         if (st.x > 0.0 && st.x < 1.0 && st.y > 0.0 && st.y < 1.0) {
+          #if defined(DISTANT) && !defined(LITE)
+          const float ink = 0.17; // the lettering is a grey
+          #else
           float ink = texture2D(uSigns, (vec2(mod(id, 4.0), 7.0 - floor(id / 4.0)) + st) / vec2(4.0, 8.0)).r;
+          #endif
           if (dot(fascia, vec3(0.33)) > 0.22) { albedo *= 1.0 - 0.93 * ink; glow = fascia * (shut ? 0.02 : 0.42) * (1.0 - ink); }
           else glow = (fract(id * 0.71) < 0.75 ? vec3(1.0, 0.9, 0.74) : vec3(1.0, 0.30, 0.16)) * ink * (shut ? 0.12 : 1.4);
         }
         vec3 inner = vec3(0.012);
         if (shut) inner = mix(vec3(0.27, 0.28, 0.29), vec3(0.20, 0.13, 0.09), step(0.85, key)) * 0.87 * (1.0 - 0.45 * smoothstep(0.7, 0.0, q.y));
         else {
+          vec3 tone = mix(vec3(1.0, 0.70, 0.42), vec3(1.0, 0.92, 0.82), step(0.35, key)) * (0.26 + 0.43 * key);
+          #if defined(DISTANT) && !defined(LITE)
+          const float bars = 0.22;
+          #else
+          if (px < 0.17) tone = mix(wares(vec2(x, fy) + slide * 0.75, int(id + 0.5), key, tone, px), tone, smoothstep(0.10, 0.17, px));
           float bars = max(max(smoothstep(0.05 + px, 0.05, abs(abs(q.x) - hw)), smoothstep(0.04 + px, 0.04, abs(q.x - hw * 0.34))), smoothstep(0.05 + px, 0.05, abs(q.y - 2.55)));
+          #endif
           in_ *= hole;
-          glow += mix(mix(vec3(1.0, 0.70, 0.42), vec3(1.0, 0.92, 0.82), step(0.35, key)) * (0.26 + 0.43 * key), vec3(0.02), bars * 0.9) * in_;
+          glow += mix(tone, vec3(0.02), bars * 0.9) * in_;
           gloss = in_ * (1.0 - bars) * 0.45;
         }
         albedo = mix(albedo, mix(wall * 0.22, inner, in_), hole);
@@ -850,25 +1074,33 @@ void main() {
       if (style > 2.5 && street) drop *= 0.4;
       if (curtain || porch) drop = 0.0;
       if (door) drop = 1.0;
-      float chance = style > 4.5 ? 0.0 : style > 2.5 || mat > 3 ? 0.24 : street ? 0.44 : 0.34, power = fract(r1 * 41.0);
+      float chance = style > 4.5 ? 0.0 : style > 2.5 || mat > 3 ? 0.24 : street ? 0.44 : 0.34, power = fract(r1 * 41.0), scene = -1.0;
       float on = porch ? 1.0 : step(r1, chance) * step(0.05, 1.0 - drop + 0.05);
-      if (r1 < chance && fract(r1 * 1301.7) < 0.046 && street && fl > 0.5 && !curtain && h.x > 0.45) { r3 = fract(r3 * 7.0) * 0.8; drop = 0.0; on = 1.0; power = 0.78 + 0.2 * r2; } // whoever is at home there, still has the lamp on from here
+      if (r1 < chance && fract(r1 * 1301.7) < 0.046 && street && fl > 0.5 && !curtain && h.x > 0.45) {
+        // Whoever is at home there, still has the lamp on from here.
+        scene = mod(bay * 3.0 + fl * 2.0 + floor(seed * 0.37) + floor(N.x * 5.1 + N.z * 8.3 + 14.0), 8.0);
+        r3 = fract(r3 * 7.0) * 0.8; drop = 0.0; on = 1.0; power = 0.78 + 0.2 * r2;
+      }
       vec3 tone = porch ? vec3(1.0, 0.72, 0.45) * 0.4 : (0.24 + 1.05 * power * power) * (r3 < 0.42 ? vec3(1.0, 0.57, 0.26) : r3 < 0.68 ? vec3(1.0, 0.68, 0.40) : r3 < 0.86 ? vec3(1.0, 0.84, 0.63) : r3 < 0.94 ? vec3(0.86, 0.95, 0.92) : vec3(0.40, 0.58, 1.0));
-      if (r3 > 0.94 && !porch && on > 0.0) tone *= 0.7 + 0.3 * sin(uTime * 3.0 + r1 * 90.0 + sin(uTime * 7.3 + r1 * 40.0)); // the television
       float inset = terrace || porch ? 1.4 : glazed || curtain ? 0.05 : ribbon ? 0.12 : mat > 1 || shape_ == 0 ? 0.24 : 0.16;
-      vec3 slat_ = mix(dye(t3), wall, 0.35) * 0.52;
+      vec3 slat_ = (street && style < 2.5 && !door ? blinds(dye(t3), lot) : dye(t3)) * 0.74;
 
       // A window is a few pixels. Everything in it gives its colour for the share it takes, and none is left out:
       // the slab, the sill with its snow, the recess, the shutter, the glass, the rail across it.
       pixel.xz = x + vec2(-0.5, 0.5) * foot.x;
       vec2 off = slide * inset;
       float l = -h.x, r = h.x, b = c - h.y, t = c + h.y, l2 = max(l, l - off.x), r2_ = min(r, r - off.x), b2 = max(b, b - off.y), t2_ = min(t, t - off.y);
+      bool opened = LIVED && !curtain && !door && !porch && px < GONE;
+      if (opened && !toFloor) wept(pixel, per, fade_, dark, l, r, b, fy, (0.35 + 0.65 * left_) * (0.35 + 0.65 * fract(r2 * 7.7)));
       float across = wide(l, r), in_x = wide(l2, r2_), hole = across * high(b, t);
       if (street && !curtain) {
+        #ifndef LITE
         if (fl > 0.5) {
           if ((where & 8) != 0) albedo = mix(albedo, trimmed, clamp((0.19 - bw * 0.5 + abs(x)) * per.x + 0.5, 0.0, 1.0));
           if ((where & 16) != 0 && !toFloor) albedo = mix(albedo, trimmed, across * high(0.0, b));
+          if (LIVED && (where & 32) != 0) albedo = mix(albedo, trimmed, clamp((0.41 - min(u, L - u)) * per.x + 0.5, 0.0, 1.0));
         }
+        #endif
         if ((where & 4) != 0 || moulding > 1) albedo = mix(albedo, trimmed, wide(l - 0.15, r + 0.15) * high(b - 0.15, t + 0.15) * 0.95);
       }
       float in_ = in_x * high(b2, t2_), glass = in_x * high(b2, min(t2_, t - off.y - drop * 2.0 * h.y)), blind = max(in_ - glass, 0.0);
@@ -878,22 +1110,44 @@ void main() {
         if (fl > 0.5) snow = max(snow, sill);
       }
       // Its frame, and the bars that part it.
+      #ifdef DISTANT
+      float frame = curtain ? 0.08 * glass : 0.24 * glass;
+      #else
       bool panes = ribbon || curtain || glazed || terrace;
       float pw = glazed ? 0.62 : 1.2, qx = x + off.x, bar = panes ? abs(fract(qx / pw + 0.5) - 0.5) * pw : abs(qx);
       float frame = max(curtain ? 0.0 : max(glass - wide(l2 + 0.06, r2_ - 0.06) * high(b2 + 0.06, t2_ - 0.06), 0.0), glass * clamp((0.04 - bar) * per.x + 0.5, 0.0, 1.0) * min(1.0, 0.08 * per.x));
+      #endif
       glass -= frame;
-      albedo = albedo * (1.0 - hole) + wall * ((terrace || porch ? 0.38 : 0.23) * max(hole - in_, 0.0)) + slat_ * blind + dye(t2) * (0.9 * frame) + (curtain ? wall * 0.16 : terrace ? wall * 0.3 : vec3(0.012)) * glass;
-      dark *= 1.0 - 0.35 * across * high(t - 0.35, t);
+      float west_ = dot(vec2(-N.z, N.x), vec2(-0.640, 0.768)), floor_ = 0.0;
+      vec3 jamb = wall * (terrace || porch ? 0.38 : 0.23);
+      if (opened && !terrace) {
+        floor_ = fade_ * across * high(b, min(b - off.y, t));
+        jamb = mix(jamb, wall * (0.50 + 0.34 * west_ * -sign(slide.x)), fade_);
+      }
+      albedo = albedo * (1.0 - hole) + (trimmed * 1.2 + 0.08) * floor_ + jamb * max(hole - in_ - floor_, 0.0) + slat_ * blind + dye(t2) * (0.9 * frame) + (curtain ? wall * 0.16 : terrace ? wall * 0.3 : vec3(0.012)) * glass;
+      dark *= 1.0 - 0.35 * (1.0 - fade_) * across * high(t - 0.35, t);
+      if (opened) dark *= carved(pixel, per, fade_, l, r, t, fy, hole * fade_, west_);
       if (tone.r * glass > 0.0) {
-      // Somebody's curtains, across or to the sides, with the lamp behind them.
+      // Of somebody's curtains, only the shade they give the lamp.
       float melt = smoothstep(0.5, 1.0, max(foot.x / bw, foot.y / ST)), qy = fy + off.y - c; // when a bay is not two pixels wide, which of them are lit stops mattering
       on = mix(on, chance * 0.7, melt);
-      if (on > 0.0) {
-        float hung = fract(r2 * 9.7), from = hung < 0.30 ? 0.0 : h.x * (0.30 + 0.55 * fract(r3 * 5.1)), side = hung < 0.62 ? abs(qx) : (qx * (hung < 0.8 ? 1.0 : -1.0) + h.x) * 0.5;
-        float net = porch ? 0.0 : clamp((side - from) * per.x + 0.5, 0.0, 1.0) * step(0.22, fract(r2 * 5.3)) * 0.88;
-        vec3 cloth_ = mix(vec3(0.95), 0.62 + 0.38 * cos(vec3(0.0, 1.7, 3.1) + r2 * 55.0), 0.45 * step(0.55, fract(r3 * 17.0)));
-        glow += tone * mix(vec3(0.40 + 0.30 * smoothstep(-h.y, h.y, qy)), cloth_ * (0.36 + 0.30 * exp(-1.6 * (qx * qx + qy * qy))), net) * (on * glass * (curtain ? smoothstep(0.7, 0.8, fy) : 1.0));
+      vec3 inside = tone * (0.36 + 0.18 * smoothstep(-h.y, h.y, qy) + 0.16 * fract(r2 * 9.7));
+      #ifndef DISTANT
+      if (px < 0.095) {
+        // Near enough for the room itself, whoever is in it, and what they drew across.
+        vec2 q = vec2(x, fy) + off;
+        float near_ = 1.0 - smoothstep(0.06, 0.095, px), hung_ = fract(r2 * 9.7), over = hung_ < 0.30 ? 0.0 : h.x * (0.30 + 0.55 * fract(r3 * 5.1)), side = hung_ < 0.62 ? abs(q.x) : (q.x * (hung_ < 0.8 ? 1.0 : -1.0) + h.x) * 0.5;
+        vec3 home;
+        if (scene > -0.5) home = evening(scene, q, slide, toFloor ? 0.0 : b, tone, r1 + r2, px);
+        else {
+          home = room(q, vec3(dot(V.xz, vec2(-N.z, N.x)), V.y, -dot(V, N)), vec2(bw * 0.5, 0.0), porch ? 3.6 : 2.75, 3.4, tone, r1 + r2);
+          float net = clamp((side - over) * per.x + 0.5, 0.0, 1.0) * step(0.22, fract(r2 * 5.3)) * (porch ? 0.0 : 0.88);
+          home = mix(home, tone * mix(vec3(0.95), 0.62 + 0.38 * cos(vec3(0.0, 1.7, 3.1) + r2 * 55.0), 0.45 * step(0.55, fract(r3 * 17.0))) * (0.36 + 0.30 * exp(-1.6 * dot(vec2(q.x, qy), vec2(q.x, qy)))), net);
+        }
+        inside = mix(inside, home, near_);
       }
+      #endif
+      glow += inside * (on * glass * (curtain ? smoothstep(0.7, 0.8, fy) : 1.0));
       }
       if (r1 < chance && !door) glow += vec3(0.035, 0.021, 0.0105) * blind;
       gloss = porch ? 0.0 : glass * 0.85;
@@ -904,20 +1158,16 @@ void main() {
         float rail = length_ * high(0.06, 0.98) * (shield == 2 ? 1.0 : shield > 2 ? 0.35 : 0.28);
         if (kind == 1) {
           albedo = mix(albedo, trimmed, length_ * high(-0.05, 0.09));
-          dark *= 1.0 - 0.35 * length_ * high(ST - 0.32, ST) * step(fl, floors - 1.5);
+          dark *= 1.0 - 0.60 * length_ * high(ST - 1.0, ST) * smoothstep(ST - 1.0, ST - 0.08, fy) * step(fl, floors - 1.5);
         }
         albedo = mix(albedo, dye(fact(5)), rail);
         glow *= 1.0 - rail * 0.9;
         gloss *= 1.0 - rail;
       }
-      if (fl > 0.5 && street && r3 > 0.35 && (toFloor || terrace)) {
-        vec4 t6 = fact(6);
-        if (t6.a > 0.5) {
-          float cloth = wide(l - 0.12, r + 0.12) * high(t - (0.45 + 0.75 * fract(r3 * 7.0)), t + 0.06);
-          albedo = mix(albedo, dye(t6) * 0.86, cloth);
-          glow *= 1.0 - cloth * 0.93;
-          gloss *= 1.0 - cloth;
-        }
+      if (opened && !ribbon && fl > 0.5) {
+        float hid = hung(pixel, per, fade_, albedo, dark, snow, lot, x, fy, l, r, b, t, bw * 0.5 - r > 0.70, seed, street, toFloor, street && !glazed && style < 4.5, style < 2.5 && fract(seed * 0.2771) > 0.50, px);
+        glow *= 1.0 - hid * 0.93;
+        gloss *= 1.0 - hid;
       }
       }
     }
@@ -929,6 +1179,9 @@ void main() {
   albedo = mix(albedo, vec3(0.80, 0.85, 0.93), snow);
   light *= 1.0 + 0.45 * snow;
   vec3 color = albedo * light * dark + glow;
+  #ifdef LITE
+  color += gloss * vec3(0.022, 0.025, 0.036);
+  #else
   if (gloss > 0.02) {
     // Glass gives back what is opposite: from the air the roofs and the lit street, from the ground the last of the sky.
     float graze = 1.0 - max(-dot(V, N), 0.0);
@@ -936,6 +1189,7 @@ void main() {
     vec3 seen = mix(uSkyLight * (0.35 + 0.5 * fract(facet * 7.0)) + m.rgb * 0.2, vec3(0.15, 0.15, 0.20), smoothstep(-0.12, 0.02, V.y));
     color += gloss * ((mat > 3 ? 0.20 : 0.077) + 0.75 * graze * graze) * seen;
   }
+  #endif
   // The air in between: air() again, for the distance is known.
   float low = exp(-max(y, 0.0) * 0.012);
   gl_FragColor = vec4(mix(mix(uFogFar, uFogNear, low * exp(-far * 0.0011)), color, exp(-far * uFogDensity * (0.35 + 0.65 * low))), 1.0);
@@ -1178,8 +1432,14 @@ void main() {
 #ifdef DISTANT
   mirrored = streetLight(p + away * 2.5).rgb;
 #else
-  if (far > 90.0 || wet * fres < 0.02) mirrored = streetLight(p + away * 2.5).rgb;
-  else for (int i = 1; i <= 4; i++) mirrored += streetLight(p + away * float(i) * 1.25).rgb * 0.25;
+  // How sharp it reads is settled out here: the four pixels of a block may not take the same way at the edge of a puddle.
+  vec2 wideX = dFdx(p) / 3072.0, wideY = dFdy(p) / 3072.0;
+  bool once = far > 90.0 || wet * fres < 0.02;
+  for (int i = once ? 4 : 1; i <= 4; i++) {
+    vec3 l = textureGrad(uLight, (p + away * (once ? 2.5 : float(i) * 1.25) - uMapMin) / 3072.0, wideX, wideY).rgb;
+    l *= l;
+    mirrored += l * (0.72 + 1.5 * l.r) * (once ? 1.0 : 0.25);
+  }
 #endif
   mirrored = mirrored * mirrored * 1.5 + mirrored * 0.4;
   color += wet * fres * (mirrored * 1.4 + uSkyLight * m.a * 1.1);
@@ -1589,6 +1849,13 @@ void main() {
     glow += vec3(1.0, 0.70, 0.40) * 0.55 * smoothstep(0.24, 0.10, length(cross(d, vec3(-here.x, 3.75 - here.y, 1.15))));
     N = normalize(N + (along * cut.x + vec3(0.0, cut.y, 0.0)) * 0.24 + 0.012 * vec3(sharp(uv * 1.7) - 0.5, sharp(uv * 1.3 + 4.0) - 0.5, 0.0));
     albedo *= 0.03; gloss = 2.0; soft = 0.09;
+    if (N.z < 0.8) {
+      // A leaf that has swung in: through it, and on it, the hall itself, each from its own side.
+      vec2 u = vec2(0.99966, 0.0262), at = vec2(dot(vP.xz - vec2(-190.905, -293.955), u), vP.y);
+      vec3 R = reflect(V, N), in_ = vec3(dot(V.xz, u), V.y, max(dot(V.xz, vec2(u.y, -u.x)), 0.05)), on_ = vec3(dot(R.xz, u), R.y, max(dot(R.xz, vec2(u.y, -u.x)), 0.05));
+      glow = mix(foyer(at, in_) * vPaint.rgb * 0.42, foyer(at, on_), 0.08 + 0.55 * pow(1.0 - max(dot(-V, N), 0.0), 3.0)) + vec3(0.050, 0.042, 0.034) * smear;
+      gloss = 0.0;
+    }
   } else if (kind == 16) {
     // Slabs of slate and quartzite laid across, each split by hand and of its own colour.
     vec2 q = mat2(0.7071, 0.7071, -0.7071, 0.7071) * vP.xz / vec2(0.66, 0.42);
@@ -1802,6 +2069,7 @@ void main() {
   // Bars: a panel seen through, but for them.
   float seen = 1.0;
   bool glass = vColor.a > 2.5;
+  #ifndef SOLID
   if (vColor.a > 1.5 && !glass) {
     // What the bars cover of each pixel, and through the rest the wall behind: from afar, a fifth all over.
     float px = fwidth(vLocal.x) + fwidth(vLocal.y);
@@ -1810,6 +2078,7 @@ void main() {
     seen = max(seen, 1.0 - smoothstep(0.10 - px * 0.5, 0.10 + px * 0.5, vLocal.y) * smoothstep(0.94 + px * 0.5, 0.94 - px * 0.5, vLocal.y));
     if (seen < 0.02) discard;
   }
+  #endif
   float burn = vColor.a > 1.5 ? 0.0 : vColor.a;
   #else
   float burn = vColor.a;
@@ -1841,7 +2110,7 @@ void main() {
   #endif
   color += vColor.rgb * burn * 2.2;
   gl_FragColor = vec4(air(color, vP), 1.0);
-  #ifdef RAILING
+  #if defined(RAILING) && !defined(SOLID)
   gl_FragColor.a = seen;
   #endif
 ${OUTPUT}

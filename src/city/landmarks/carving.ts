@@ -1,7 +1,17 @@
 /** What a sculptor adds to a wall: saints, leaves, clouds, medallions. All in the frame of the mason: `u` along, `y` up, `d` out. */
-import type { Mason, Paint } from './mason'
+import type { Paint } from './paint'
 
 type Local = readonly [number, number, number]
+type Four<T> = readonly [T, T, T, T]
+/** What a sculptor asks of the mason they work for (`mason.ts`). */
+interface Mason {
+  least: 0 | 1 | 2
+  random(): number
+  quad(a: Local, b: Local, c: Local, d: Local, p: Paint, tone?: number | Four<number>, shade?: number | Four<number>, normals?: Four<Local>): void
+  panel(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, tone?: number, shade?: number): void
+  ring(u: number, y: number, r: number, width: number, d0: number, d1: number, p: Paint): void
+  palmette(u: number, y: number, h: number, d: number, p: Paint, leaves?: number): void
+}
 const TAU = Math.PI * 2
 /** Carved from one block: stone of no tone shows no joints. */
 const whole = (p: Paint): number => (p.kind === 0 ? 0 : 0.5)

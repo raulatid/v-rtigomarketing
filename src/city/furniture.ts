@@ -2,13 +2,14 @@
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
 import { Facade } from './facades'
-import { GROUND_FLOOR, LIGHT_SIZE, MAP_MIN, MAP_SIZE, STOREY, WALL_FIELDS } from './format'
+import { GROUND_FLOOR, MAP_MIN, MAP_SIZE, STOREY, WALL_FIELDS } from './format'
 import type { Materials } from './materials'
 import { Crowd, Places } from './nearField'
 import { along, isRoad, type Path, readPaths, type Spot, Terrain } from './paths'
 import { CYCLE, isAvenue, lampAt, phaseAt } from './signals'
 import { PLACES } from './places'
 import { raster } from './raster'
+import { acrossOf } from './spill'
 import { box, type Colour, lathe, own, type Paint, part, rod, seeded, weld } from './shape'
 
 type V3 = readonly [number, number, number]
@@ -750,13 +751,13 @@ function coolers(data: CityData, random: () => number, put: Put): void {
 
 /** Adds the light of stoves and shelters to the streets' own, which no shader pays for. */
 function warm(light: Uint8Array, pools: readonly number[]): void {
-  const metre = LIGHT_SIZE / MAP_SIZE
+  const across = acrossOf(light), metre = across / MAP_SIZE
   for (let i = 0; i < pools.length; i += 6) {
     const px = (pools[i]! - MAP_MIN.x) * metre, py = (pools[i + 1]! - MAP_MIN.z) * metre, pr = pools[i + 2]! * metre
-    for (let y = Math.max(0, Math.floor(py - pr)); y <= Math.min(LIGHT_SIZE - 1, py + pr); y += 1) for (let x = Math.max(0, Math.floor(px - pr)); x <= Math.min(LIGHT_SIZE - 1, px + pr); x += 1) {
+    for (let y = Math.max(0, Math.floor(py - pr)); y <= Math.min(across - 1, py + pr); y += 1) for (let x = Math.max(0, Math.floor(px - pr)); x <= Math.min(across - 1, px + pr); x += 1) {
       const d = Math.hypot(x + 0.5 - px, y + 0.5 - py) / pr
       if (d >= 1) continue
-      const fall = (1 - d * d) ** 2 / (1 + 3 * d * d), o = (y * LIGHT_SIZE + x) * 4
+      const fall = (1 - d * d) ** 2 / (1 + 3 * d * d), o = (y * across + x) * 4
       for (let c = 0; c < 3; c += 1) {
         // The way `paintLight` keeps it, undone and done again.
         const kept = Math.min(0.97, (light[o + c]! / 255) ** 2 / 1.25), value = kept / (1 - kept) + pools[i + 3 + c]! * fall

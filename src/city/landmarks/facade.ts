@@ -67,7 +67,7 @@ export function facade(m: Mason, a: Point, b: Point, skin: Skin, gap?: readonly 
 
 export function dress(m: Mason, o: Opening, s: Storey, skin: Skin): void {
   const f = skin.frame, l = o.u - o.w / 2 - f, r = o.u + o.w / 2 + f, head = o.y1 + (o.arch ? f : 0)
-  if (f) m.surround(o, f, 0, 0.09, skin.trim, !s.balcony)
+  if (f) m.surround(o, f, 0, 0.085, skin.trim, !s.balcony) // its edges, thinner than `Mason` draws from the middle distance
   if (s.shutters) for (const side of [-1, 1]) {
     const w = o.w * 0.5, u = o.u + side * (o.w / 2 + w / 2)
     m.box(u - w / 2, u + w / 2, o.y0, o.y1, 0.02, 0.1, s.shutters)

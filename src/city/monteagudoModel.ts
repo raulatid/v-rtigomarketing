@@ -1,6 +1,7 @@
 /**
  * What Monteagudo is built with: the shape of its ground, the light its lamps leave on it, and the one piece everything
- * goes into. Metres of its own: x east, z south, y over the vega, the Christ at the origin.
+ * goes into, which the sierra of the south uses too. Metres of its own: x east, z south, y over the vega, the Christ at
+ * the origin.
  */
 
 /** Metres east and south of the cathedral's tower. */
@@ -9,7 +10,7 @@ export const PLACE = { x: 2697, z: -4032 }
 export const TURN = Math.atan2(-PLACE.x, PLACE.z) - (213.8 * Math.PI) / 180
 
 export type Vec = readonly [number, number, number]
-export const ROCK = 0, EARTH = 1, BRICK = 2, CONCRETE = 3, STATUE = 4, HOUSE = 5, LAMP = 6, IRON = 7, TREE = 8
+export const ROCK = 0, EARTH = 1, BRICK = 2, CONCRETE = 3, STATUE = 4, HOUSE = 5, LAMP = 6, IRON = 7, TREE = 8, TILE = 9, PANE = 10
 
 export const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t
@@ -63,10 +64,10 @@ export function groundAt(x: number, z: number): number {
 
 // --- The light --------------------------------------------------------------------------------
 export interface Flood { at: Vec; far: number; power: number }
-export interface Lights { castle: readonly Flood[]; christ: readonly Flood[]; street: readonly Flood[] }
+export interface Lights { castle: readonly Flood[]; christ: readonly Flood[]; street: readonly Flood[]; streetTop?: number }
 const AMBER: Vec = [1, 0.56, 0.21], PEARL: Vec = [1, 0.9, 0.74], SODIUM: Vec = [1, 0.5, 0.17]
 /** How much of them each thing gets, in the order of its names. */
-const GAIN = [0.42, 0.5, 0.62, 0.5, 0.56, 0.5, 0, 0.4, 0.3] as const
+const GAIN = [0.42, 0.5, 0.62, 0.5, 0.56, 0.5, 0, 0.4, 0.3, 0.4, 0] as const
 /** Nothing over this is reached by a street lamp. */
 const STREET_TOP = 48
 
@@ -79,17 +80,24 @@ export interface Cloth {
 
 /** Points there is room for. */
 const ROOM = 26000
-const TURN_X = Math.cos(TURN), TURN_Z = Math.sin(TURN)
 const packed = (light: number): number => Math.min(255, Math.sqrt(light / 6) * 255)
 
 /** Everything in one piece, turned and packed as the card wants it. */
 export class Model {
   count = 0
-  readonly at = new Float32Array(ROOM * 3)
-  readonly face = new Int8Array(ROOM * 4)
-  readonly lit = new Uint8Array(ROOM * 4)
+  readonly at: Float32Array
+  readonly face: Int8Array
+  readonly lit: Uint8Array
   readonly index: number[] = []
-  constructor(private readonly lights: Lights) {}
+  private readonly cos: number
+  private readonly sin: number
+  constructor(private readonly lights: Lights, room = ROOM, turn = TURN) {
+    this.at = new Float32Array(room * 3)
+    this.face = new Int8Array(room * 4)
+    this.lit = new Uint8Array(room * 4)
+    this.cos = Math.cos(turn)
+    this.sin = Math.sin(turn)
+  }
 
   /** What the lamps of a kind leave on a point. */
   private sum(lamps: readonly Flood[], p: Vec, nx: number, ny: number, nz: number, soft: number): number {
@@ -108,20 +116,20 @@ export class Model {
   private light(p: Vec, nx: number, ny: number, nz: number, kind: number, share: number): Vec {
     const his = kind === STATUE || kind === IRON, tint = his ? PEARL : AMBER, gain = GAIN[kind]! * share
     const near = this.sum(his ? this.lights.christ : this.lights.castle, p, nx, ny, nz, his ? 0.18 : 0.06) * gain
-    const street = p[1] < STREET_TOP ? this.sum(this.lights.street, p, nx, ny, nz, 0.12) * gain : 0
+    const street = p[1] < (this.lights.streetTop ?? STREET_TOP) ? this.sum(this.lights.street, p, nx, ny, nz, 0.12) * gain : 0
     return [tint[0] * near + SODIUM[0] * street, tint[1] * near + SODIUM[1] * street, tint[2] * near + SODIUM[2] * street]
   }
 
   /** `last`: half its thickness if it is his or a lamp, which never get thinner than a pixel; for the rest, how much sky it sees. */
-  private vertex(p: Vec, nx: number, ny: number, nz: number, kind: number, share: number, last: number, own?: Vec): number {
-    const id = this.count, light = own ?? this.light(p, nx, ny, nz, kind, share), { at, face, lit } = this, i = id * 3, k = id * 4
+  vertex(p: Vec, nx: number, ny: number, nz: number, kind: number, share: number, last: number, own?: Vec): number {
+    const id = this.count, light = own ?? this.light(p, nx, ny, nz, kind, share), { at, face, lit, cos, sin } = this, i = id * 3, k = id * 4
     this.count += 1
-    at[i] = p[0] * TURN_X - p[2] * TURN_Z
+    at[i] = p[0] * cos - p[2] * sin
     at[i + 1] = p[1]
-    at[i + 2] = p[0] * TURN_Z + p[2] * TURN_X
-    face[k] = (nx * TURN_X - nz * TURN_Z) * 127
+    at[i + 2] = p[0] * sin + p[2] * cos
+    face[k] = (nx * cos - nz * sin) * 127
     face[k + 1] = ny * 127
-    face[k + 2] = (nx * TURN_Z + nz * TURN_X) * 127
+    face[k + 2] = (nx * sin + nz * cos) * 127
     face[k + 3] = kind
     lit[k] = packed(light[0])
     lit[k + 1] = packed(light[1])

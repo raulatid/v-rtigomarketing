@@ -13,6 +13,8 @@ const SETTLING = 8
 const AWAY = 250
 /** A single stop of this many turns is something else (a download, another program): fewer pixels would not have saved it. */
 const HITCH = 4.5
+/** But so many one after another are what this computer can do. */
+const IN_A_ROW = 4
 /** Windows left in peace once it is clear that the pixels were not to blame: about half a minute. */
 const PEACE = 20
 /** Milliseconds a picture should take when the curtain goes up, with room for what is not drawn yet. */
@@ -28,7 +30,9 @@ export interface Quality {
 
 export function createQuality(most: number, least: number): Quality {
   let pixels = most, ceiling = most, clean = 0, skip = SETTLING, wait = PATIENCE
-  let gaps: number[] = [], peace = 0, tried: { share: number; from: number } | null = null
+  let gaps: number[] = [], peace = 0, tried: { share: number; usual: number; from: number } | null = null
+  // Two turns of the screen for every picture: since when, with how many pixels, and whether they turned out to have nothing to do with it.
+  let slow: { usual: number; from: number } | null = null, capped = false, stops = 0
   const change = (to: number): boolean => {
     const next = Math.max(least, Math.min(most, to)), changed = Math.abs(next - pixels) > pixels * 0.03
     gaps = []
@@ -43,17 +47,28 @@ export function createQuality(most: number, least: number): Quality {
     frame(gap) {
       if (gap > AWAY) { gaps = []; skip = SETTLING; return false }
       if (skip > 0) { skip -= 1; return false }
-      if (gap > SIXTIETH * HITCH) return false
+      stops = gap > SIXTIETH * HITCH ? stops + 1 : 0
+      if (stops && stops < IN_A_ROW) return false
       gaps.push(gap)
       if (gaps.length < WINDOW && (gaps.length < FEW || gap < SIXTIETH * 1.4)) return false
-      const sorted = [...gaps].sort((a, b) => a - b), goal = Math.min(34, Math.max(SIXTIETH, sorted[gaps.length >> 2]!))
+      const sorted = [...gaps].sort((a, b) => a - b), usual = Math.max(SIXTIETH, sorted[gaps.length >> 2]!), goal = Math.min(34, usual)
       const late = gaps.filter((one) => one > goal * 1.4).length, mean = gaps.reduce((sum, one) => sum + one, 0) / gaps.length
       if (gaps.length < WINDOW && late < PLENTY && goal < SIXTIETH * 1.8) return false
       const share = gaps.filter((one) => one > SIXTIETH * 1.4).length / gaps.length
       gaps = []
       // A screen that never goes faster than this is not a slow computer; one that always takes two of its turns is.
       const always = goal > SIXTIETH * 1.8
-      if (tried && !always && late > FORGIVEN && share > tried.share * 0.65) {
+      if (!always) slow = null
+      else if (capped) return false
+      else {
+        slow ??= { usual, from: pixels }
+        if (pixels <= least * 1.03) {
+          // With the least it goes just as slow: it is the screen, as a telephone that is saving its battery. They are given back for good.
+          capped = usual > slow.usual * 0.85
+          return capped && change(slow.from)
+        }
+      }
+      if (tried && !always && late > FORGIVEN && share > tried.share * 0.65 && usual > tried.usual * 0.85) {
         // It costs the same with fewer pixels: they are given back.
         const { from } = tried
         tried = null
@@ -63,7 +78,7 @@ export function createQuality(most: number, least: number): Quality {
       tried = null
       peace -= 1
       if (always || (late > FORGIVEN && peace < 0)) {
-        tried = { share, from: pixels }
+        tried = { share, usual, from: pixels }
         // What it could not do now it may do later, but it is not asked again soon.
         ceiling = pixels * 0.95
         wait = Math.min(PATIENCE * 8, wait * 2)

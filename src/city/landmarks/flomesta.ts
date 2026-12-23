@@ -8,8 +8,10 @@
 import { EUROPE, flag, REGION, SPAIN } from './civic2'
 import { facade, type Skin } from './facade'
 import { type Flood, GLASS, type Mason, type Opening, paint, type Paint, type Point, RAIL } from './mason'
+import { clump } from './glorieta'
 import { closer, Frame } from './santoDomingoKit'
 import { seminary } from './seminary'
+import { sweep } from './squares'
 
 const lamps = (r: number, g: number, b: number, from: readonly number[], reach: number): Flood => ({ colour: [r, g, b], from, reach })
 const VOID = paint(0x14110e, 'plaster')
@@ -22,6 +24,7 @@ export function flomesta(m: Mason): void {
   convalecencia(m)
   // Next door, and seen with them: one mesh for the whole promenade.
   seminary(m)
+  fame(m)
 }
 
 /** A level roof of four corners, that keeps its snow as white as any other. */
@@ -156,6 +159,32 @@ function entrance(m: Mason, F: Frame): void {
   m.box(20.4, 31.4, H.top, H.top + 0.9, d - 0.5, d + 0.05, STONE)
   m.railing(20.6, 31.2, H.top + 0.9, 1, d - 0.3, d - 0.1)
   for (const [i, bands] of [REGION, SPAIN, EUROPE].entries()) flag(m, 25.9 + (i - 1) * 1.3, H.first + 1, d + 1.15, bands, 3, 0.9)
+}
+
+// --- La Fama ------------------------------------------------------------------------------------------
+/** In the garden before La Convalecencia: a tall pale plinth between slabs of rose stone, dark bronze wings on it, in a round bed of flowers. Its place is the map's; its height, a guess. */
+function fame(m: Mason): void {
+  const [x, z] = [84, 250], pale = paint(0xd9d3c8, 'plaster'), rose = paint(0xb67c6c, 'plaster'), bronze = paint(0x5e5547, 'plaster'), kerb = paint(0xb9ad98, 'plaster'), soil = paint(0x4a3c2e, 'plaster')
+  const blooms = [0x8a96cc, 0xd48a9c, 0x9aa2cf, 0x3f5524].map((hex) => paint(hex, 'leaf'))
+  m.flood = lamps(0.62, 0.52, 0.38, [0], 7)
+  sweep(m, [x, z], 0, Math.PI * 2, 18, [[3.6, 0], [3.6, 0.2], [3.4, 0.22], [3.4, 0.12]], kerb)
+  sweep(m, [x, z], 0, Math.PI * 2, 12, [[3.4, 0.16], [0, 0.18]], soil, true, 0.8, 0, 0.3)
+  closer(m, 1, () => { [2.95, 2.3, 1.65].forEach((r, row) => { const n = Math.round(r * 7.4); for (let k = 0; k < n; k += 1) { const a = ((k + row / 2) / n) * Math.PI * 2; m.at([0, 0], [1, 0]); clump(m, x + Math.cos(a) * r, z + Math.sin(a) * r, 0.5, 0.42, blooms[row === 1 ? 1 : k % 5 === 4 ? 3 : row]!, 0.12) } }) })
+  // It looks at the street.
+  const F = new Frame([x + 0.7, z - 0.7], [x - 0.7, z - 0.7])
+  F.block(m, 0, 1.4, -1.4, 0, 0, 3.1, pale)
+  for (const u of [-0.24, 1.42]) F.block(m, u, u + 0.22, -1.1, -0.3, 0, 2.5, rose)
+  F.block(m, 0.2, 1.2, -1.2, -0.2, 3.1, 3.6, pale)
+  F.stand(m, 'front', 0, 1.4, -1.4, 0)
+  m.flood = lamps(0.62, 0.54, 0.42, [3], 6)
+  m.statue(0.7, 3.6, -0.7, 2, bronze)
+  // Two wings, raised.
+  for (const s of [-1, 1]) for (const back of [0, 1]) {
+    const at = (u: number, y: number, d: number): readonly [number, number, number] => [0.7 + s * u, 3.6 + y, d - 0.9]
+    const q = [at(0.08, 1.05, 0), at(0.62, 1.2, -0.22), at(1.02, 2.35, -0.42), at(0.1, 1.62, 0)] as const
+    if ((s > 0) === !back) m.quad(q[0], q[1], q[2], q[3], bronze)
+    else m.quad(q[3], q[2], q[1], q[0], bronze)
+  }
 }
 
 // --- La Convalecencia ---------------------------------------------------------------------------------

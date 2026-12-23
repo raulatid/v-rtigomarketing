@@ -5,11 +5,12 @@
  */
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
+import { LAID, OLD_BRIDGE, SLOPE } from './grounds'
 import type { Materials } from './materials'
 import { along, isRoad, type Path, type Spot, type Terrain } from './paths'
 import { seeded } from './shape'
 
-const LEVEL = -0.13, PAINT = 6, IRON = 7
+const LEVEL = -0.13, ASPHALT = 0, KERB = 5, PAINT = 6, IRON = 7
 /** Side of the square each mesh covers, in metres: what is behind the eye is not drawn. */
 const CELL = 512
 
@@ -17,12 +18,31 @@ class Sheet {
   readonly position: number[] = []
   readonly info: number[] = []
   readonly lane: number[] = []
-  polygon(points: readonly (readonly [number, number])[], kind: number, y = LEVEL + 0.008): void {
-    for (let i = 1; i + 1 < points.length; i += 1) {
-      for (const [x, z] of [points[0]!, points[i]!, points[i + 1]!]) { this.position.push(x, y, z); this.info.push(kind, 0, 0, 0) }
-    }
+  polygon(points: readonly Point[], kind: number, y = LEVEL + 0.008): void {
+    for (let i = 1; i + 1 < points.length; i += 1) this.corners([points[0]!, points[i]!, points[i + 1]!].map(([x, z]) => [x, y, z] as const), kind)
+  }
+  /** Three or four of them, x, height and z. */
+  corners(at: readonly (readonly [number, number, number])[], kind: number): void {
+    for (const k of at.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) { this.position.push(...at[k]!); this.info.push(kind, 0, 0, 0) }
   }
 }
+type Point = readonly [number, number]
+
+/**
+ * The islets of the roundabout by the Malecón as the map has them, wider than they
+ * are (`landmarks/plano.ts` builds the real ones): clockwise with the north on
+ * top. Asphalt goes over them, and the chevrons that keep the wheels off.
+ */
+const ISLETS: readonly (readonly Point[])[] = [
+  [[-430.4, 132.1], [-429.6, 127.7], [-411.6, 129.7], [-400.4, 131.5], [-393, 132.8], [-397.5, 133.8], [-402.9, 133.8], [-417.2, 133]],
+  [[-424.2, 121.2], [-422.7, 120.2], [-414.7, 117.6], [-411.1, 117.8], [-406.9, 118.5], [-402.4, 120.1], [-400.1, 121.3], [-396.9, 124.2], [-399.3, 124.6], [-410.7, 122.8]],
+  [[-428.3, 139.3], [-406.7, 140.6], [-403, 140.8], [-398.5, 140.8], [-399.5, 142], [-403.2, 145.2], [-409, 147.1], [-412.1, 147.3], [-416.6, 146.3], [-422.8, 143.7], [-427.6, 140.3]],
+]
+/** From x to x: the line of the half moon, the line of the traffic, and which way the bars lean. */
+const CHEVRONS = [
+  { from: -420, to: -398.5, near: (x: number): number => 119.75 + (x + 417.5) * 0.1, far: (x: number): number => 121.25 + (x + 424.2) * 0.135, lean: 1.1 },
+  { from: -423.5, to: -401.5, near: (x: number): number => 141.95 + Math.max(0, x + 413) * 0.045, far: (x: number): number => 139.6 + (x + 428.3) * 0.06, lean: 1.1 },
+]
 
 export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, materials: Materials): THREE.Group {
   const random = seeded(4030)
@@ -146,6 +166,36 @@ export function buildRoads(data: CityData, paths: Path[], terrain: Terrain, mate
       }
       before = { l, r }
     }
+  }
+
+  // --- Roadway where the packed ground has pavement ----------------------------------------
+  /** A mitred copy of a clockwise outline, so many metres out. */
+  const wider = (ring: readonly Point[], by: number): Point[] => ring.map((p, i) => {
+    const a = ring[(i + ring.length - 1) % ring.length]!, b = ring[(i + 1) % ring.length]!, l = Math.hypot(p[0] - a[0], p[1] - a[1]), k = Math.hypot(b[0] - p[0], b[1] - p[1])
+    const x = (p[1] - a[1]) / l + (b[1] - p[1]) / k, z = -(p[0] - a[0]) / l - (b[0] - p[0]) / k, both = Math.max(0.7, (x * x + z * z) / 2)
+    return [p[0] + (x / both) * by, p[1] + (z / both) * by]
+  })
+  for (const ring of ISLETS) {
+    const { marks } = cellAt(ring[0]![0], ring[0]![1]), over = wider(ring, 0.2), foot = wider(ring, 0.8)
+    marks.polygon(over, ASPHALT, LAID)
+    over.forEach(([x, z], i) => { const k = (i + 1) % ring.length; marks.corners([[x, LAID, z], [over[k]![0], LAID, over[k]![1]], [foot[k]![0], LEVEL, foot[k]![1]], [foot[i]![0], LEVEL, foot[i]![1]]], ASPHALT) })
+  }
+  for (const { from, to, near, far, lean } of CHEVRONS) {
+    const { marks } = cellAt(from, far(from)), y = LAID + 0.03
+    for (let x = from; x < to; x += 1.5) marks.polygon([[x, near(x)], [x + 0.5, near(x + 0.5)], [x + 0.5 - lean, far(x + 0.5 - lean)], [x - lean, far(x - lean)]], PAINT, y)
+    marks.polygon([[from - lean, far(from - lean) - 0.06], [to, far(to) - 0.06], [to, far(to) + 0.06], [from - lean, far(from - lean) + 0.06]], PAINT, y)
+  }
+  {
+    const { from: [x0, z0], to: [x1, z1], half } = OLD_BRIDGE, l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, { marks } = cellAt(x0, z0)
+    const at = (s: number, d: number, y: number): readonly [number, number, number] => [x0 + ux * s - uz * d, y, z0 + uz * s + ux * d]
+    const strip = (d0: number, d1: number, y: number, kind: number): void => {
+      marks.corners([at(0, d0, LEVEL + y), at(SLOPE, d0, LAID + y), at(SLOPE, d1, LAID + y), at(0, d1, LEVEL + y)], kind)
+      marks.corners([at(SLOPE, d0, LAID + y), at(l - SLOPE, d0, LAID + y), at(l - SLOPE, d1, LAID + y), at(SLOPE, d1, LAID + y)], kind)
+      marks.corners([at(l - SLOPE, d0, LAID + y), at(l, d0, LEVEL + y), at(l, d1, LEVEL + y), at(l - SLOPE, d1, LAID + y)], kind)
+    }
+    strip(-half, half, 0.004, ASPHALT)
+    strip(-0.07, 0.07, 0.03, PAINT)
+    for (const s of [-1, 1]) strip(s * (half + 0.18), s * half, 0.03, KERB)
   }
 
   const group = new THREE.Group()

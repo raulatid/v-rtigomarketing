@@ -231,6 +231,8 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
       }
       const up = !now.ready || now.figures.length ? FLOOR : FLOOR - STEP - 0.05
       step.position.y = still ? up : step.position.y + (up - step.position.y) * Math.min(1, elapsed * 8)
+      // It reaches farther out than the curtain falls: while that is down, it waits under the boards.
+      step.position.y = Math.min(step.position.y, FLOOR - (STEP + 0.05) * (1 - ease((rise.value - 0.12) / 0.33)))
       step.visible = step.position.y > FLOOR - STEP
       const lit = now.place > 0 && !busy ? ease(now.place * 1.15 - 0.1) : 0, wanted = still ? (now.place === 1 && !busy ? 1 : 0) : Math.max(0.035, lit)
       dim += (wanted - dim) * Math.min(1, elapsed * (still ? 9 : wanted < dim ? 22 : 13))

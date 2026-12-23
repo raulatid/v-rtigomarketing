@@ -1,12 +1,14 @@
 import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { putBack } from './columns'
 import { Facade } from './facades'
-import { BIN_BYTES, FACADE_BYTES, type CityIndex } from './format'
+import { BIN_BYTES, FACADE_BYTES, PICTURES, type CityIndex } from './format'
 
 /** The city as it is served: what `build_city.py` and `facades.py` wrote, read the way the browser reads it. */
-const bin = gunzipSync(readFileSync('public/city/murcia.bin.gz'))
 const index = JSON.parse(gunzipSync(readFileSync('public/city/murcia.json.gz')).toString()) as CityIndex
+const packed = gunzipSync(readFileSync('public/city/murcia.bin.gz'))
+const bin = new Uint8Array(putBack(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length) as ArrayBuffer, index))
 
 const [from, count] = index.sections.facades
 const records = new Uint8Array(bin.buffer, bin.byteOffset + from, count * FACADE_BYTES)
@@ -14,6 +16,10 @@ const records = new Uint8Array(bin.buffer, bin.byteOffset + from, count * FACADE
 describe('the packed city', () => {
   it('weighs what the loading bar expects', () => {
     expect(statSync('public/city/murcia.bin.gz').size).toBe(BIN_BYTES)
+  })
+
+  it('asks for each picture with the stamp of the one there is', () => {
+    for (const [name, bytes] of Object.entries(PICTURES)) expect([name, statSync(`public/city/${name}.webp`).size]).toEqual([name, bytes])
   })
 
   it('gives every building a facade that exists', () => {

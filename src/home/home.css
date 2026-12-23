@@ -18,7 +18,7 @@
 /* What there is before the city: its first frame lit, the same in the dark over it, and the drawing that goes from one to
    the other (loading/curtain.ts). Where they lie and which pictures they are is written in the head (loading/plates.ts). */
 .home-city__poster > canvas { transition: opacity 600ms ease; }
-.home-city__dusk { transition: opacity 1600ms ease-in-out; }
+.home-city__dusk { transition: opacity 300ms linear; }
 .home-city__poster[data-lit] .home-city__dusk { opacity: 0; }
 /* Quick, and level: the picture under it is the same one, moving with it. */
 .home-city__canvas {

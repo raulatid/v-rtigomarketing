@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three'
 import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { raised } from './grounds'
 import type { Materials } from './materials'
 import { Places } from './nearField'
 import { POOL_FRAGMENT, POOL_VERTEX } from './vehicleShader'
@@ -828,10 +829,11 @@ export class Fleet {
     while (grade < 3 && this.batches[kind]![grade]!.full) grade += 1
     const batch = this.batches[kind]![grade]!
     if (batch.full) return
-    batch.add(x, ROAD, z, yaw, paint,
+    const y = ROAD + raised(x, z)
+    batch.add(x, y, z, yaw, paint,
       [lit ? 1 : 0, brake, at.spin / model.wheel, at.snow], [at.steer, (metal ? 1 : 0) + (taxi ? 2 : 0), Math.min(1, at.speed / 5), seed],
       [wide - 0.03, model.ceiling, model.seat, model.back], lamps.subarray(0, 3), lamps.subarray(3, 6))
-    if (far < (lit ? 190 : 80) && !this.pools.full) this.pools.add(x, ROAD + 0.012, z, yaw, null, [wide, half, lit ? 1 : 0, brake])
+    if (far < (lit ? 190 : 80) && !this.pools.full) this.pools.add(x, y + 0.012, z, yaw, null, [wide, half, lit ? 1 : 0, brake])
     if (lit) this.shineOf(model, wide, at, eye)
   }
 
@@ -839,7 +841,7 @@ export class Fleet {
   private shineOf(model: Model, wide: number, { x, z, yaw, brake }: Stance, eye: THREE.Vector3): void {
     const geometry = this.glare.geometry, position = geometry.getAttribute('position').array as Float32Array, bulbs = geometry.getAttribute('aBulb').array as Float32Array
     const hx = Math.sin(yaw), hz = Math.cos(yaw), ex = eye.x - x, ez = eye.z - z, far = Math.hypot(ex, ez) || 1, facing = (ex * hx + ez * hz) / far, front = facing > 0
-    const half = front ? model.rows.at(-1)![0] : -model.rows[0]![0], y = ROAD + (front ? rowAt(model, half - 0.3)[2] - 0.09 : rowAt(model, 0.3 - half)[2] - 0.12)
+    const half = front ? model.rows.at(-1)![0] : -model.rows[0]![0], y = ROAD + raised(x, z) + (front ? rowAt(model, half - 0.3)[2] - 0.09 : rowAt(model, 0.3 - half)[2] - 0.12)
     const power = front ? 1.5 * facing ** 3 : 0.42 * facing * facing * (0.55 + 1.6 * brake)
     if (power < 0.02) return
     for (const s of [-1, 1]) {

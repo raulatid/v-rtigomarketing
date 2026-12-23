@@ -3,6 +3,7 @@ import type { CityIndex } from '../format'
 import { cathedral } from './cathedral'
 import { santoDomingo } from './churches'
 import { bishopsPalace, bullring, moneo, townHall, victoria } from './civic'
+import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
 import { condomina } from './condomina'
@@ -10,6 +11,7 @@ import { dyke } from './dyke'
 import { flomesta } from './flomesta'
 import { glorieta } from './glorieta'
 import { oldBridge } from './oldBridge'
+import { plano } from './plano'
 import { almudi, casino, circo, veronicas } from './palaces'
 import { elCarmen, laMerced, sanBartolome, sanJuan, sanLorenzo, sanNicolas, sanPedro, santaCatalina } from './parishes'
 import { sanEsteban, sanMiguel, santaAna, santaEulalia } from './parishes2'
@@ -26,6 +28,7 @@ import { plaza } from './santoDomingoPlaza'
 import { flowerFountain, fountains, immaculate } from './squares'
 import { santaClara } from './santaClara'
 import { twinTowers } from './twinTowers'
+import { yellowHouse } from './yellowHouse'
 import { zaraiche } from './zaraiche'
 
 const BUILDERS: Record<string, (m: Mason, plan: readonly Point[], courts: readonly (readonly Point[])[]) => void> = {
@@ -52,23 +55,30 @@ const BUILDERS: Record<string, (m: Mason, plan: readonly Point[], courts: readon
   auditorio: auditorium,
 }
 
-export interface Landmark { name: string; stone: Stone }
+/** `cut`: its triangles already told apart, what is solid from what can be seen through. */
+export interface Landmark { name: string; stone: Stone; cut: Cut }
 
-/** Over a second of arithmetic on a good computer: `landmarksWorker.ts` does it while the rest of the city comes down. */
-export function carveLandmarks(index: CityIndex): Landmark[] {
+/** How fine each landmark is carved: 0 what is seen from across the city, 2 down to its last leaf (`least` in `Mason`). */
+export type Fineness = (name: string) => 0 | 1 | 2
+/** Most of a second of arithmetic on a good computer with all its detail, and a fifth of it without: `landmarksWorker.ts` does it while the rest of the city comes down. */
+export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, each?: (landmark: Landmark) => void): Landmark[] {
   const all: Landmark[] = []
   const carve = (name: string, draw: (m: Mason) => void): void => {
-    const mason = new Mason()
+    const mason = new Mason(finest(name))
     draw(mason)
-    all.push({ name, stone: mason.carve() })
+    const stone = mason.carve(), landmark = { name, stone, cut: apart(stone) }
+    if (each) each(landmark)
+    else all.push(landmark)
   }
   for (const [name, plans] of Object.entries(index.plans)) {
     if (name === 'consejo') continue // by the gates of the dyke, and with them
     if (name === 'cerda') carve(name, casaCerda)
-    // Its square goes with the town hall: they are seen together, and it is one mesh less.
-    else carve(name, (m) => { BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? []); if (name === 'ayuntamiento') glorieta(m) })
+    // The square in front goes with the town hall, and the roundabout with the Almudí: they are seen together, and it is one mesh less.
+    else carve(name, (m) => { BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? []); if (name === 'ayuntamiento') glorieta(m); if (name === 'almudi') plano(m) })
   }
   carve('puente', oldBridge)
+  // Apart from the bridge: each by itself falls out of the opening view, and the two together do not.
+  carve('amarilla', yellowHouse)
   carve('condomina', condomina)
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)

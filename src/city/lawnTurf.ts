@@ -20,6 +20,6 @@ vec4 turf(vec2 p, float px) {
 float through(vec2 p) { return 0.665 - 0.80 * (fbm(p * 0.085 + 3.0) - 0.5) + 0.20 * (noise(p * 1.1) - 0.5) + 0.26 * (noise(p * 3.7 + 9.0) - 0.5); }
 /** What the whole city gives off, that no lamp has to bring: a park at night is never as black as its lamps would have it. */
 const vec3 GLOW = vec3(0.060, 0.052, 0.036);
-/** Grass drinks the light: past what a street lamp gives it hardly takes any more, or a lit front would leave it as green as a sweet. */
-vec3 sober(vec3 lamp) { return lamp / (1.0 + 1.6 * max(max(lamp.r, lamp.g) - 0.6, 0.0)); }
+/** Under the warm lamps grass is left alone; the white light of a lit front it hardly takes, or it would turn as green as a sweet. */
+vec3 sober(vec3 lamp) { return lamp / (1.0 + 5.0 * max(lamp.b - 0.18, 0.0)); }
 `

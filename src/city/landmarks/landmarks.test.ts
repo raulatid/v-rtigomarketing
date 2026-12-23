@@ -56,7 +56,13 @@ describe('the landmarks', () => {
 
   it('puts the old bridge over the water, not in it', () => {
     expect(box('puente').min.y).toBeLessThan(WATER_LEVEL)
-    expect(box('puente').max.y).toBeLessThan(10)
+    // The house of the chapel shares its mesh, and has three floors under its pediment.
+    expect(box('puente').max.y).toBeLessThan(17)
+    const at = (group.getObjectByName('puente') as THREE.Mesh).geometry.getAttribute('position')
+    let lamps = 0
+    for (let i = 0; i < at.count; i += 1) if (at.getZ(i) < 200) lamps = Math.max(lamps, at.getY(i))
+    expect(lamps).toBeGreaterThan(3)
+    expect(lamps).toBeLessThan(10)
   })
 
   it('cannot be ridden through', () => {

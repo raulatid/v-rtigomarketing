@@ -2,22 +2,23 @@
  * The old seminary of San Fulgencio, today a school of drama: one long pale
  * front to the river, from the bishop's palace to Hacienda, with two portals of
  * stone and four rows of small windows. Its roofs and yards are the packed
- * city's; only the fronts are drawn here, where `REFACED` has taken those away.
+ * city's; only the fronts are drawn here, where `remade.ts` has taken those away.
  * Length and storeys are the cadastre's, and the openings, counted, share it evenly.
  */
-import { heightOf } from '../format'
+import { heightOf, PARAPET } from '../format'
 import { type Flood, type Mason, type Opening, paint, RAIL } from './mason'
-import { REFACED } from './remade'
+import { SEMINARY } from './remade'
 import { closer } from './santoDomingoKit'
 
 const WALL = paint(0xcfaa92, 'plaster'), STONE = paint(0xd6c6a6, 'plaster'), ASHLAR = paint(0xc8b48e, 'ashlar'), DARK = paint(0x33241a, 'wood'), GATE = paint(0x51606a, 'wood'), TILE = paint(0x8a5638, 'tile')
 const NIGHT: Flood = { colour: [0.5, 0.36, 0.22], from: [0], reach: 9 }
-const ROWS = [heightOf(1), heightOf(2), heightOf(3), heightOf(4)] as const
+/** Its roof starts where the packed city lays it: on top of the parapet. */
+const ROWS = [heightOf(1), heightOf(2) + 0.2, heightOf(3) + 0.45, heightOf(4) + PARAPET] as const
 const COLUMNS = 11, PORTALS = [2, 8], ATTIC = 16
 
 export function seminary(m: Mason): void {
   m.ledge = 0.8
-  for (const [i, [ax, az, bx, bz]] of REFACED.entries()) {
+  for (const [i, [ax, az, bx, bz]] of SEMINARY.entries()) {
     const l = m.at([ax, az], [bx, bz]), river = i === 0
     m.flood = NIGHT
     side(m, l, river ? COLUMNS : Math.round(l / 5.6), river ? ATTIC : Math.round(l / 4), river)
@@ -28,7 +29,7 @@ export function seminary(m: Mason): void {
 function side(m: Mason, l: number, columns: number, attic: number, river: boolean): void {
   const [first, second, third, top] = ROWS, at = (i: number, n: number): number => ((i + 0.5) * l) / n
   const row = (n: number, y0: number, y1: number, w: number, but: readonly number[] = []): Opening[] => Array.from({ length: n }, (_, i): Opening => ({ u: at(i, n), y0, y1, w, depth: 0.3, joinery: DARK })).filter((_, i) => !but.includes(i))
-  const doors = river ? PORTALS : [], ground = row(columns, 1.55, 3.45, 1.25, doors), one = row(columns, first + 0.75, first + 2.5, 1.15), two = row(columns, second + 0.8, second + 2.4, 1.1).map((o, i) => (doors.includes(i) ? { ...o, y0: o.y0 + 0.15, y1: o.y1 + 0.15, arch: 0.5 } : o)), high = row(attic, third + 0.95, third + 2.2, 0.95)
+  const doors = river ? PORTALS : [], ground = row(columns, 1.55, 3.45, 1.25, doors), one = row(columns, first + 0.75, first + 2.5, 1.15), two = row(columns, second + 0.8, second + 2.4, 1.1).map((o, i) => (doors.includes(i) ? { ...o, y0: o.y0 + 0.15, y1: o.y1 + 0.15, arch: 0.5 } : o)), high = row(attic, third + 0.95, third + 2.25, 0.95)
   m.wall(0, l, 0, first, 0, WALL, [...ground, ...doors.map((i): Opening => ({ u: at(i, columns), y0: 0.12, y1: 3.3, w: 2.1, arch: 1.05, depth: 0.5, back: GATE, joinery: null }))].sort((a, b) => a.u - b.u))
   m.wall(0, l, first, second, 0, WALL, one)
   m.wall(0, l, second, third, 0, WALL, two)
@@ -42,9 +43,9 @@ function side(m: Mason, l: number, columns: number, attic: number, river: boolea
   for (const o of [...one, ...two]) m.surround(o, 0.2, 0, 0.08, STONE)
   closer(m, 2, () => { for (const o of high) m.surround(o, 0.14, 0, 0.05, STONE) })
   // Eaves: a moulding of plaster and the last row of tiles over it.
-  m.cornice(-0.3, l + 0.3, top - 0.42, 0.42, 0.5, STONE)
-  m.quad([-0.5, top + 0.02, 0.75], [l + 0.5, top + 0.02, 0.75], [l + 0.5, top + 0.42, -0.5], [-0.5, top + 0.42, -0.5], TILE)
-  m.panel(-0.5, l + 0.5, top - 0.1, top + 0.02, 0.75, TILE)
+  m.cornice(-0.3, l + 0.3, top - 0.74, 0.42, 0.5, STONE)
+  m.quad([-0.5, top - 0.2, 0.75], [l + 0.5, top - 0.2, 0.75], [l + 0.5, top + 0.04, 0], [-0.5, top + 0.04, 0], TILE)
+  m.panel(-0.5, l + 0.5, top - 0.32, top - 0.2, 0.75, TILE)
   if (!river) return
   portal(m, at(PORTALS[0]!, columns), false)
   portal(m, at(PORTALS[1]!, columns), true)

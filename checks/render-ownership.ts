@@ -106,6 +106,8 @@ only('`.render()` on a renderer or composer only in the pipeline', /\b(?:gl|rend
   'src/blog/headerLogoRuntime.ts': 'blog header mark',
   // Its own renderer, in a document without the scene; see section 1.
   'src/city/createCity.ts': 'the home that opens in Murcia',
+  // The same renderer, one piece at a time on a corner that the next picture paints over: what joins the city once it is open.
+  'src/city/arrivals.ts': 'what comes after the home has opened in Murcia',
   // The city drawn once more, upside down, for the water to reflect: into a render target, never the canvas.
   'src/city/scenery.ts': 'the reflection in the river, into a render target',
   // The show as its lacquered boards give it back: into a render target, never the canvas.

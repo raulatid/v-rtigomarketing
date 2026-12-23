@@ -3,17 +3,20 @@
  * the tour, a slow flight round the cathedral, and the ride, on a scooter.
  */
 import * as THREE from 'three'
+import { createArrivals } from './arrivals'
 import { buildChristmas } from './christmas'
 import { buildCircular } from './circular'
 import { buildClocks } from './clocks'
 import type { CityData } from './cityWorker'
 import { buildCourts } from './courts'
 import type { Extra, ExtraHost } from './extra'
-import { BIN_BYTES, LIGHT_SIZE, MAP_MIN, MAP_SIZE } from './format'
+import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
+import { acrossOf } from './spill'
 import { buildHeavens } from './heavens'
 import type { Landmark } from './landmarks'
-import { stand, trimTo } from './landmarks/raise'
+import { refine, stand, trimTo } from './landmarks/raise'
 import { buildSantoDomingo } from './landmarks/santoDomingo'
+import type { Order } from './landmarksWorker'
 import { buildLife } from './life'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
@@ -26,9 +29,11 @@ import { buildRiverLights } from './riverLights'
 import { buildRoads } from './roads'
 import { buildRiver, buildSky, buildSnowfall, buildTiles } from './scenery'
 import { buildHorizon } from './horizon'
+import { facesSierra } from './sierra'
 import { buildStore } from './store'
 import { buildStreet } from './street'
 import { buildTram, clearTramway } from './tram'
+import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
 import type { Items, VenueId } from './venues/venue'
 import { createVisits, venueUnder, type VisitState } from './venues/visits'
@@ -58,7 +63,9 @@ export interface CityOptions {
  * Pixels drawn: the most, past which nobody sees them and everybody pays, and the least, under which it shows. The
  * city may stumble on a slow computer; it may not look out of focus on any.
  */
-const PIXELS = { large: [3_400_000, 2_300_000], small: [1_500_000, 950_000] } as const
+const PIXELS = { large: [3_400_000, 2_300_000], small: [1_300_000, 420_000] } as const
+/** Metres from which a telephone is spared what is painted on the roads. */
+const LANES = 230
 const EYE = 1.76
 const TAKE_OFF = 2.4
 
@@ -74,7 +81,7 @@ const breathe = (): Promise<void> => new Promise((done) => {
 
 export async function createCity(options: CityOptions) {
   const { canvas, base } = options
-  const small = Math.min(screen.width, screen.height) < 700
+  const small = Math.min(screen.width, screen.height) < TELEPHONE
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false })
   // Asking each shader how it went makes the page wait for it, half a second in all.
   renderer.debug.checkShaderErrors = options.checked ?? false
@@ -83,43 +90,70 @@ export async function createCity(options: CityOptions) {
   renderer.autoClear = false
   renderer.info.autoReset = false
   const shared = createShared()
-  const materials = createMaterials(shared)
+  const materials = createMaterials(shared, small)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4200)
   camera.rotation.order = 'YXZ'
 
+  // --- What has to come down --------------------------------------------------------------
   const worker = new Worker(new URL('./cityWorker.ts', import.meta.url), { type: 'module' })
   const reading = new Promise<CityData>((resolve, reject) => {
     worker.onerror = (event) => reject(new Error(event.message))
     worker.onmessage = (event: MessageEvent<{ type: 'progress'; share: number } | { type: 'city'; data: CityData }>) => {
-      if (event.data.type === 'progress') options.onProgress(event.data.share * 0.8)
+      if (event.data.type === 'progress') options.onProgress(event.data.share * 0.6)
       else resolve(event.data.data)
     }
   })
   const folder = new URL(base, location.href).href
-  worker.postMessage({ base: folder, bytes: BIN_BYTES })
-  const masons = new Worker(new URL('./landmarksWorker.ts', import.meta.url), { type: 'module' })
+  worker.postMessage({ base: folder, bytes: BIN_BYTES, light: small ? 1024 : 2048 })
+  const masons = new Worker(new URL('./landmarksWorker.ts', import.meta.url), { type: 'module' }), order = (what: Order): void => masons.postMessage(what)
   const carving = new Promise<Landmark[]>((resolve, reject) => {
     masons.onerror = (event) => reject(new Error(event.message))
     masons.onmessage = (event: MessageEvent<Landmark[]>) => resolve(event.data)
   })
-  masons.postMessage(folder)
+  order({ base: folder })
+  const [sheet, above] = picturesFor(base, small), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
+  const everything = Promise.all([reading, carving, pictures])
+  // Whoever is still building when one of them fails is told of it further down.
+  everything.catch(() => {})
+
+  // --- What needs nothing of it, meanwhile ----------------------------------------------------
+  /** Has the card write the shaders of what is there already, and of whatever is going to be made of these materials. */
+  const announce = (...soon: THREE.Material[]): Promise<unknown> => {
+    const staff = new THREE.Group(), empty = new THREE.BufferGeometry()
+    // Not `add`: they are in the city, and stay there.
+    staff.children.push(...scene.children, ...soon.map((material) => new THREE.Mesh(empty, material)))
+    return renderer.compileAsync(staff, camera, scene)
+  }
+  await breathe()
+  void announce(materials.distantWall, materials.farWall, materials.roof, materials.farGround, materials.monumentFar, materials.water, materials.bulb)
+  await breathe()
+  const horizon = buildHorizon(shared)
+  scene.add(buildSky(materials), horizon.group)
+  shared.uSnow.value = options.festive ? 1 : 0
+  if (options.festive) scene.add(buildSnowfall(materials, 34, small ? 3500 : 9000), buildSnowfall(materials, 150, small ? 2500 : 9000))
+  void announce()
+  await breathe()
+  shared.uSigns.value = paintSigns()
+  shared.uNoise.value = paintNoise()
+  await breathe()
+  const planted = plant(small)
+  await breathe()
+
   let data: CityData, carved: Landmark[], surfaces: THREE.DataArrayTexture, aerial: HTMLImageElement
   try {
-    ;[data, carved, surfaces, aerial] = await Promise.all([
-      reading, carving, loadSurfaces(`${base}surfaces.webp`),
-      loadImage(`${base}aerial-${small ? 1536 : 3072}.webp`),
-    ])
+    ;[data, carved, [surfaces, aerial]] = await everything
   } catch (error) {
+    masons.terminate()
     renderer.dispose()
     throw error
   } finally {
     worker.terminate()
-    masons.terminate()
   }
-  options.onProgress(0.9)
+  options.onProgress(0.65)
 
-  const light = new THREE.DataTexture(data.light, LIGHT_SIZE, LIGHT_SIZE)
+  // --- What the city opens on ---------------------------------------------------------------
+  const lightAcross = acrossOf(data.light), light = new THREE.DataTexture(data.light, lightAcross, lightAcross)
   light.magFilter = THREE.LinearFilter
   light.minFilter = THREE.LinearMipmapLinearFilter
   light.generateMipmaps = true
@@ -131,46 +165,64 @@ export async function createCity(options: CityOptions) {
   shared.uLight.value = light
   shared.uSurface.value = surfaces
   shared.uAerial.value = photo
-  shared.uSigns.value = paintSigns()
-  shared.uNoise.value = paintNoise()
   shared.uFacade.value = facadeTexture(data.facades)
 
   const landmarks = new THREE.Group()
-  carved.forEach(({ name, stone }, i) => landmarks.add(Object.assign(stand(stone, materials, !i), { name })))
-  await breathe()
+  for (const { name, stone, cut } of carved) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
   const paths = readPaths(data.index), terrain = new Terrain(data.mask)
   clearTramway(data)
-  const street = buildStreet(data, materials, shared, small)
+  await breathe()
+  const street = buildStreet(data, materials, shared, small, planted)
   await breathe()
   const river = buildRiver(data.index, materials)
   await breathe()
-  const life = buildLife(paths, terrain, materials, small, data)
+  const christmas = buildChristmas(data, paths, terrain, materials, options.festive)
   await breathe()
-  const roads = buildRoads(data, paths, terrain, materials)
-  await breathe()
-  scene.add(
-    buildTiles(data, materials), roads, landmarks, river.group, buildSky(materials), buildHorizon(shared), street.group,
-    buildChristmas(data, paths, terrain, materials, options.festive), life.group,
-  )
-  shared.uSnow.value = options.festive ? 1 : 0
-  if (options.festive) scene.add(buildSnowfall(materials, 34, small ? 5000 : 9000), buildSnowfall(materials, 150, small ? 4000 : 9000))
+  const tiles = buildTiles(data, materials)
+  scene.add(tiles.group, landmarks, river.group, street.group, christmas)
+
+  // --- What joins it later -------------------------------------------------------------------
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
-  const extras: Extra[] = []
-  for (const build of [buildClocks, buildHeavens, buildCircular, buildStore, buildWheel, buildRiverLights, buildCourts, buildSantoDomingo, (city: ExtraHost) => buildTram(city, life.drivers)]) {
-    const extra = build(host)
-    extras.push(extra)
-    scene.add(extra.object)
-    await breathe()
-  }
-  const beacons = buildBeacons(shared, options.festive, options.still)
-  scene.add(beacons.group)
+  const extras: Extra[] = [], beacons = buildBeacons(shared, options.festive, options.still)
+  let life: ReturnType<typeof buildLife> | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
+  const arrivals = createArrivals({ renderer, scene, camera, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
+    () => ({ object: beacons.group }),
+    () => ({ object: (sierra = horizon.sierra()) }),
+    ...[buildHeavens, buildWheel, buildCircular, buildStore, buildRiverLights, buildSantoDomingo, buildClocks].map((build) => () => build(host)),
+    () => ({ object: (roads = buildRoads(data, paths, terrain, materials)) }),
+    () => ({ object: (life = buildLife(paths, terrain, materials, small, data)).group }),
+    () => buildCourts(host),
+    () => buildTram(host, life!.drivers),
+    () => ({ object: new THREE.Group().add(tiles.rooftops, river.banks()) }),
+    () => ({ object: street.nearby() }),
+  ])
+  /** The landmarks again with all their detail, each in the place of the plain one it opened with. */
+  const polish = (): Promise<void> => new Promise((done, failed) => {
+    masons.onerror = (event) => failed(new Error(event.message))
+    masons.onmessage = ({ data: one }: MessageEvent<Landmark | null>) => {
+      if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one)
+      else { masons.terminate(); done() }
+    }
+    order({ modest: small })
+  })
+  let whole: Promise<void> | null = null, complete = false
+  const finish = (): Promise<void> => (whole ??= (async () => {
+    const lit = data.light.slice()
+    await arrivals.all()
+    // Some brought their own lamps: the map of the light goes to the card again.
+    if (lit.some((value, i) => value !== data.light[i])) light.needsUpdate = true
+    await polish()
+    if (!small) await announce(materials.ground, materials.monument, materials.lace)
+    materials.beside.ready = !small
+    complete = true
+  })().catch((error: unknown) => console.error('[city] it stays as it is', error)))
 
   // --- What only the street needs -------------------------------------------------------
   // The pavements' furniture and those on foot: fetched and built the first time somebody goes down there, so
   // whoever stays in the air never pays for them.
   let furniture: import('./furniture').Furniture | null = null, dressing: Promise<void> | null = null
   const dress = (): Promise<void> => (dressing ??= (async () => {
-    const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds')])
+    const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds'), finish()])
     const benches = await buildFurniture(data, materials, small, breathe)
     await breathe()
     const people = buildPeople(paths, terrain, materials, small)
@@ -178,7 +230,7 @@ export async function createCity(options: CityOptions) {
     for (const { group } of [benches, people]) await renderer.compileAsync(group, camera, scene)
     furniture = benches
     scene.add(benches.group)
-    life.populate(people)
+    life?.populate(people)
   })().catch((error: unknown) => { dressing = null; throw error }))
   // The hands and the scooter, on top of that, for whoever rides.
   type Ground = { rider: ReturnType<typeof import('./rider').createRider> }
@@ -314,7 +366,13 @@ export async function createCity(options: CityOptions) {
   const near = (): void => {
     street.update(camera.position, camera)
     furniture?.update(camera.position)
-    trimTo(camera.position, landmarks, Math.min(1, canvas.height / 1300) * (small ? 0.7 : 1))
+    trimTo(camera.position, landmarks, Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1))
+    if (sierra) sierra.visible = facesSierra(camera)
+    // Further off, a telephone's screen does not tell a lane from the next.
+    if (small) for (const cell of roads?.children ?? []) {
+      const { center, radius } = (cell as THREE.Mesh).geometry.boundingSphere!
+      cell.visible = camera.position.distanceTo(center) - radius < LANES
+    }
   }
   const step = (seconds: number, elapsed: number): void => {
     shared.uTime.value = seconds
@@ -362,19 +420,20 @@ export async function createCity(options: CityOptions) {
     if (visits.indoors) return
     inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()
     near()
-    life.update(camera.position, riding && flight > 0.6 ? riderAt : null, elapsed, camera)
+    life?.update(camera.position, riding && flight > 0.6 ? riderAt : null, elapsed, camera)
     for (const extra of extras) extra.update?.(seconds, elapsed, camera.position)
   }
   const sampleLamp = (x: number, z: number): void => {
-    const i = Math.floor(((x - MAP_MIN.x) / MAP_SIZE) * LIGHT_SIZE), j = Math.floor(((z - MAP_MIN.z) / MAP_SIZE) * LIGHT_SIZE)
+    const i = Math.floor(((x - MAP_MIN.x) / MAP_SIZE) * lightAcross), j = Math.floor(((z - MAP_MIN.z) / MAP_SIZE) * lightAcross)
     for (let c = 0; c < 3; c += 1) {
-      const value = ((data.light[(j * LIGHT_SIZE + i) * 4 + c] ?? 0) / 255) ** 2 * 1.6
+      const value = ((data.light[(j * lightAcross + i) * 4 + c] ?? 0) / 255) ** 2 * 1.6
       lamp[c]! += (value - lamp[c]!) * 0.12
     }
   }
   const draw = (): void => {
     renderer.info.reset()
-    if (!visits.indoors) river.reflect(renderer, scene, camera)
+    // It chooses once and for all what it reflects: when everything is there.
+    if (!visits.indoors && complete) river.reflect(renderer, scene, camera)
     renderer.clear()
     renderer.render(visits.indoors ?? scene, camera)
     if (riding && ground && flight > 0.72) {
@@ -392,13 +451,21 @@ export async function createCity(options: CityOptions) {
     const seconds = now / 1000, gap = seconds - before
     before = seconds
     step(seconds, Math.min(0.05, Math.max(0.001, gap)))
+    arrivals.warm()
     draw()
     if (quality.frame(gap * 1000)) resize()
   }
   resize()
   fly(ENTRY)
-  // Every shader ready before the curtain goes up.
-  await renderer.compileAsync(scene, camera)
+  // Every shader ready before the curtain goes up; and while the card writes them, the page gets on with what comes after.
+  let written = false
+  const writing = announce().then(() => { written = true })
+  while (!written) {
+    const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]
+    options.onProgress(0.7 + 0.29 * (programs.filter((one) => one.isReady()).length / Math.max(1, programs.length)))
+    await (arrivals.ahead() ? breathe() : new Promise((done) => setTimeout(done, 25)))
+  }
+  await writing
   options.onProgress(1)
 
   /**
@@ -430,7 +497,10 @@ export async function createCity(options: CityOptions) {
   }
 
   return {
-    renderer, scene, camera, data, paths, terrain, life, ride, controls, shared, visits,
+    renderer, scene, camera, data, paths, terrain, ride, controls, shared, visits,
+    /** Brings what is still missing. It is done by itself once the clock runs; whoever draws by hand waits for it. */
+    finish,
+    get life() { return life },
     get rider(): Ground['rider'] | null { return ground?.rider ?? null },
     prepare,
     nameAt: createNamer(paths),
@@ -440,7 +510,7 @@ export async function createCity(options: CityOptions) {
     run(on: boolean): void {
       if (on === running) return
       running = on
-      if (on) { before = performance.now() / 1000; frame = requestAnimationFrame(tick) } else cancelAnimationFrame(frame)
+      if (on) { before = performance.now() / 1000; frame = requestAnimationFrame(tick); void finish() } else cancelAnimationFrame(frame)
     },
     /** Getting on needs `prepare` to have finished. */
     setRiding(on: boolean): void {
@@ -468,6 +538,7 @@ export async function createCity(options: CityOptions) {
     },
     dispose(): void {
       cancelAnimationFrame(frame)
+      masons.terminate()
       visits.dispose()
       for (const root of ground ? [scene, ground.rider.scene] : [scene]) {
         root.traverse((object) => {

@@ -14,6 +14,7 @@ import { SITE_SETTINGS } from './src/content/generated/siteSettings'
 import {
   blogDocuments, blogRewrite, blogTreeProblems, documentCanonical, isBlogDocument, isNotFoundDocument, seoFiles,
 } from './scripts/publicationPolicy'
+import { picturesFor, TELEPHONE } from './src/city/format'
 import { HOME_SCENE } from './src/home/homeScene'
 import { platePreloads, plateStyle, WAIT_MARKUP } from './src/home/loading/plates'
 import { replaceRegion } from './scripts/blogShell'
@@ -940,9 +941,16 @@ const isCityChunk = (chunk: OutputChunk): boolean =>
 
 /** three and the city, fetched while the page's own entry runs and evaluated only when it asks for them. */
 function cityPreloads(bundle: OutputBundle | undefined): HtmlTagDescriptor[] {
-  return Object.values(bundle ?? {})
+  const code = Object.values(bundle ?? {})
     .filter((chunk): chunk is OutputChunk => chunk.type === 'chunk' && (chunk.name === 'three' || isCityChunk(chunk)))
-    .map((chunk) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${chunk.fileName}` }, injectTo: 'head' }))
+    .map((chunk): HtmlTagDescriptor => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: `/${chunk.fileName}` }, injectTo: 'head' }))
+  if (!code.length) return []
+  // The two pictures of the screen it opens on. The packed city is asked for by its worker, which this could not serve.
+  const narrow = `(max-device-width: ${TELEPHONE - 0.02}px), (max-device-height: ${TELEPHONE - 0.02}px)`
+  const pictures = [true, false].flatMap((small) => picturesFor('/city/', small).map((href): HtmlTagDescriptor => (
+    { tag: 'link', attrs: { rel: 'preload', as: 'image', type: 'image/webp', media: small ? narrow : `(min-device-width: ${TELEPHONE}px) and (min-device-height: ${TELEPHONE}px)`, href }, injectTo: 'head' }
+  )))
+  return [...code, ...pictures]
 }
 
 /** What `/` may weigh while it opens on Murcia. Raw bytes, like every budget here. */

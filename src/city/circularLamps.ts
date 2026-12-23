@@ -1,6 +1,5 @@
 /** What shines in the Plaza Circular and what its fountain throws up: two clouds of points, one draw each. */
 import * as THREE from 'three'
-import type { Stall } from './circularSolids'
 import type { Shared } from './materials'
 import { GREAT_TREE } from './season'
 import { seeded } from './shape'
@@ -89,6 +88,8 @@ function cloud(rows: number[], names: readonly [string, number][], material: THR
   return points
 }
 
+/** One of the market round the plaza. */
+export type Stall = readonly [x: number, z: number, heading: number]
 export function plazaLamps(shared: Shared, clock: { value: number }, projectors: readonly number[], market: readonly Stall[], small: boolean): THREE.Points {
   const rows: number[] = [], random = seeded(2026), whole = Math.PI * 2
   const lamp = (r: number, a: number, y: number, kind: number, size: number, rgb: Rgb, t = 0): void => {

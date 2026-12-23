@@ -2,11 +2,10 @@ import * as THREE from 'three'
 import { seeded } from './shape'
 
 /**
- * The sheet of surfaces (`textures.py`), cells of 512 in four columns. The first sixteen are a layer each: asphalt, pavement
+ * The sheet of surfaces (`textures.py`), in four columns of cells of 512, or of 256 in the one for phones. The first sixteen are a layer each: asphalt, pavement
  * tile, curved roof tile, grass, plaster, snow, brick wall and stone slab, each over its own mean, and then their reliefs, but
  * for the tenth, which is dressed stone. The other eight are grey, and travel four to a layer: [cell, layer, channel].
  */
-const CELL = 512
 const COLUMNS = 4
 const COLOURS = 16
 const LAYERS = 18
@@ -132,14 +131,13 @@ function paintHistory(side: number): Uint8ClampedArray {
 }
 
 export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture> {
-  const image = await loadImage(url)
-  // A telephone has a third of the pixels to spend them on.
-  const side = Math.min(screen.width, screen.height) < 700 ? CELL / 2 : CELL, bytes = side * side * 4
+  // A telephone's sheet has cells half as wide: it has a third of the pixels to spend them on.
+  const image = await loadImage(url), side = image.naturalWidth / COLUMNS, bytes = side * side * 4
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = side
   const context = canvas.getContext('2d', { willReadFrequently: true })!
   const cell = (i: number): Uint8ClampedArray => {
-    context.drawImage(image, (i % COLUMNS) * CELL, Math.floor(i / COLUMNS) * CELL, CELL, CELL, 0, 0, side, side)
+    context.drawImage(image, (i % COLUMNS) * side, Math.floor(i / COLUMNS) * side, side, side, 0, 0, side, side)
     return context.getImageData(0, 0, side, side).data
   }
   const data = new Uint8Array(bytes * LAYERS).fill(255)

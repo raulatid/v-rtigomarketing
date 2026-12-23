@@ -1,9 +1,9 @@
 /**
- * How much of the town is lit, from how much of the city has loaded. It follows the real thing, never goes back, and
- * never quite stops: while the page is building the city nothing is heard for seconds, and it keeps creeping. The
- * last of it is kept until the city is there.
+ * How much of the city has loaded, as the number says it and the lights follow it. It is the real thing, never goes
+ * back, and never quite stops: while the page is building the city nothing is heard for a while, and it keeps
+ * creeping. The last of it is kept until the city is there.
  */
-const HELD = 0.9, CREEP = 0.09, PATIENCE = 5, PACE = 1.9, FASTEST = 0.5
+const HELD = 0.9, CREEP = 0.09, PATIENCE = 5, PACE = 2.8, FASTEST = 0.75
 
 export interface Rise {
   shown: number

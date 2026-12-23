@@ -27,6 +27,7 @@ import { offered } from './offered'
 import { ServiceAct } from './ServiceAct'
 import { ArrowIcon, BottleIcon, CloseIcon, LeaveIcon, MarineraIcon, PinIcon, ScooterIcon } from './icons'
 import { openCurtain } from './loading/curtain'
+import { saidSoFar } from './loading/plates'
 import { drawCityMap, paintMinimap } from './minimap'
 import { Sheet } from './Sheet'
 import { useAirControls } from './useAirControls'
@@ -39,9 +40,10 @@ const RETRY = [1500, 20_000, 130_000] as const
 interface Loaded { city: City; map: HTMLCanvasElement | null; places: typeof import('../city/places').PLACES }
 interface Content { services: Act[]; cases: CaseStudy[]; blog: Items['blog'] }
 
-/** How much of the city has loaded. Written from outside React, many times a second (`loading/curtain.ts`); the same the document brings painted (`loading/plates.ts`). */
+/** How much of the city has loaded: it goes on from what the document says by itself (`loading/plates.ts`), and is written from outside React, many times a second (`loading/curtain.ts`). */
+const SAID = saidSoFar()
 const Wait = memo(function Wait() {
-  return <div className="home-wait" aria-hidden="true"><div /><p><b>0</b> %</p><span>Cargando Murcia</span></div>
+  return <div className="home-wait" aria-hidden="true"><p><b>{SAID}</b> %</p><span>Cargando Murcia</span></div>
 })
 
 /**
@@ -81,7 +83,7 @@ export function MurciaHome() {
   useEffect(() => {
     if (!canvas || !poster.current) return
     let gone = false, dropped = false, city: City | null = null
-    const curtain = openCurtain(poster.current)
+    const curtain = openCurtain(poster.current, attempt ? 0 : SAID)
     // Its buffers are gone with it: the painted city shows again and everything still works, without the flight.
     const lost = (event: Event): void => {
       event.preventDefault()
@@ -140,6 +142,15 @@ export function MurciaHome() {
 
   const city = loaded?.city ?? null
   const busy = open !== null || contactOpen || legalDoc !== null || menu !== 'closed'
+
+  // `?medir`: how it goes on this device, in a corner of it.
+  useEffect(() => {
+    if (!city || !new URLSearchParams(location.search).has('medir')) return
+    let close: (() => void) | null = null, gone = false
+    const opened = performance.now()
+    void import('./gauge').then(({ openGauge }) => { if (!gone) close = openGauge(city, opened) })
+    return () => { gone = true; close?.() }
+  }, [city])
 
   // The clock stops whenever nobody can see the city.
   useEffect(() => {

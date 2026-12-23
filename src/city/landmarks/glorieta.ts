@@ -115,7 +115,7 @@ function mounds(m: Mason, u0: number, u1: number, d0: number, d1: number, of: (u
   m.least = 0
 }
 /** Half a ball that grew by itself, `r` across the ground and `h` over it. Close by, the blooms of its skin stand out. */
-function clump(m: Mason, u: number, d: number, r: number, h: number, p: Paint, foot = 0.24): void {
+export function clump(m: Mason, u: number, d: number, r: number, h: number, p: Paint, foot = 0.24): void {
   const sides = 8, levels = [0, 0.62, 1.12, 1.5708], turn = m.random() * 6.28, green = LEMON.includes(p) || LEAVES.includes(p)
   const rough = levels.map((_, j) => Array.from({ length: sides }, () => (j === 3 ? 1 : 0.88 + 0.24 * m.random())))
   const at = (j: number, k: number): Local => { const a = turn + (k / sides) * Math.PI * 2, e = levels[j]!, q = rough[j]![k % sides]!; return [u + Math.cos(a) * Math.cos(e) * r * q, foot + Math.sin(e) * h * (j === 3 ? 1 : q), d + Math.sin(a) * Math.cos(e) * r * q] }

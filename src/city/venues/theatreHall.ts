@@ -21,7 +21,7 @@ const SCROLL = finish(0xbfb383, { rough: 0.5, pattern: 'scroll' }), BEADS = fini
 const RAILING = finish(0x1c0a07, { rough: 0.8, pattern: 'railing' }), VELVET = finish(0x7a0c19, { rough: 0.9, sheen: 0.8 }), RED = finish(0x930f1f, { rough: 0.9, sheen: 0.9 }), SATIN = finish(0x97752f, { rough: 0.38, metal: 0.45, pattern: 'tufted' })
 const CRIMSON = finish(0x64121d, { rough: 0.9, pattern: 'cloth' }), DADO = finish(0x7c1f2b, { rough: 0.8, pattern: 'cloth' }), HANGING = finish(0x650a15, { rough: 0.95, sheen: 0.7, pattern: 'drape' })
 const OAK = finish(0xa8763f, { rough: 0.42, pattern: 'planks' }), CARPET = finish(0x660a11, { rough: 0.98, sheen: 0.3, pattern: 'carpet' })
-const IVORY = finish(0xcfc194, { rough: 0.4 }), COFFER = finish(0xcdbd86, { rough: 0.45, metal: 0.5, pattern: 'coffer' }), CREST = finish(0x76785a, { rough: 0.6, pattern: 'crest' })
+const IVORY = finish(0xcfc194, { rough: 0.4, pattern: 'frame' }), PAD = finish(0x7a0c19, { rough: 0.9, sheen: 0.8, pattern: 'pad' }), COFFER = finish(0xcdbd86, { rough: 0.45, metal: 0.5, pattern: 'coffer' }), CREST = finish(0x76785a, { rough: 0.6, pattern: 'crest' })
 const CARTOUCHE = finish(0x7e2118, { rough: 0.6, pattern: 'cartouche' }), PAINTED = finish(0xffffff, { rough: 0.75, pattern: 'painting' }), FRINGE = finish(0x7a5a18, { rough: 0.5, pattern: 'fringe' })
 
 /** The edge of the balconies, from the arch on the left round the back to the arch on the right. */
@@ -102,7 +102,9 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     solid.tier = -1
     solid.open = 1
     solid.shade = 1
-    solid.sweep(half, 0, [[-0.02, 0], [-0.02, 0.86], [-0.08, 0.88], [-0.08, 0.97], [0, 1], [0, 1.62], [-0.06, 1.64], [-0.1, 1.72], [-0.05, 1.8], [0.08, 1.82], [0.14, 1.72]], [DADO, CREAM, CREAM, GOLD, RAILING, GOLD, RED, RED, RED, RED], 5.76)
+    solid.sweep(half, 0, [[-0.02, 0], [-0.02, 0.86], [-0.08, 0.88], [-0.08, 0.97], [0, 1], [0, 1.62], [-0.06, 1.64]], [DADO, CREAM, CREAM, GOLD, RAILING, GOLD], 5.76)
+    solid.shade = 0.55
+    solid.sweep(half, 0, [[-0.06, 1.64], [-0.1, 1.72], [-0.05, 1.8], [0.02, 1.82], [0.09, 1.8], [0.14, 1.72], [0.08, 1.64]], [VELVET, VELVET, VELVET, VELVET, VELVET, VELVET])
     solid.tier = 9
     solid.open = 0.2
     solid.shade = 0.85
@@ -341,26 +343,28 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   }
 
   /** The back of a seat: a panel with a bowed head, velvet both sides in an ivory frame. */
-  const back = (c: Carver, w: number, y0: number, y1: number, z: number, lean: number, edge: number, cloth = VELVET, n = 5): void => {
+  const back = (c: Carver, w: number, y0: number, y1: number, z: number, lean: number, edge: number, n = 5): void => {
     const rim: [number, number][] = [[-w, y0]]
     for (let i = 0; i <= n; i += 1) { const a = Math.PI * (1 - i / n); rim.push([Math.cos(a) * w * (0.93 + 0.07 * Math.abs(Math.cos(a))), y1 - 0.13 + Math.sin(a) * 0.13]) }
     rim.push([w, y0])
     const deep = (y: number): number => z + (y - y0) * lean
     for (const [s, n_] of [[0.03, 1], [-0.03, -1]] as const) {
       const from = c.corners
-      c.vertex(0, (y0 + y1) / 2, deep((y0 + y1) / 2) + s * 1.6, 0, 0, n_, cloth, 0, 0)
-      for (const [x, y] of rim) c.vertex(x * (1 - edge * 0.5), y - (y > y0 ? edge * 0.12 : 0), deep(y) + s, x * 0.6, 0.15, n_ * 0.9, cloth, x, y)
+      c.vertex(0, (y0 + y1) / 2, deep((y0 + y1) / 2) + s * 1.6, 0, 0, n_, PAD, 0, 0)
+      for (const [x, y] of rim) c.vertex(x * (1 - edge * 0.5), y - (y > y0 ? edge * 0.12 : 0), deep(y) + s, x * 0.6, 0.15, n_ * 0.9, PAD, 1, y)
       for (let i = 1; i <= rim.length; i += 1) c.face(from, from + i, from + (i % rim.length) + 1)
     }
     const from = c.corners
+    let far = 10
     rim.forEach(([x, y], i) => {
+      if (i) far += Math.hypot(x - rim[i - 1]![0], y - rim[i - 1]![1])
       const [ax, ay] = rim[Math.max(0, i - 1)]!, [bx, by] = rim[Math.min(rim.length - 1, i + 1)]!, l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l
-      for (const [o, d, nz] of [[-0.012, 0.03, 0.8], [0.01, 0.02, 0.3], [0.01, -0.02, -0.3], [-0.012, -0.03, -0.8]] as const) c.vertex(x + nx * o, y + ny * o, deep(y) + d, nx, ny, nz, IVORY, 0, 0)
+      for (const [j, [o, d, nz]] of ([[-0.012, 0.03, 0.8], [0.01, 0.02, 0.3], [0.01, -0.02, -0.3], [-0.012, -0.03, -0.8]] as const).entries()) c.vertex(x + nx * o, y + ny * o, deep(y) + d, nx, ny, nz, IVORY, far, j / 3)
     })
     for (let i = 0; i + 1 < rim.length; i += 1) for (let j = 0; j < 3; j += 1) { const k = from + i * 4 + j; c.face(k, k + 4, k + 5); c.face(k, k + 5, k + 1) }
   }
   const seat = new Carver(true)
-  back(seat, 0.265, 0.34, 1.0, 0.22, 0.14, 0.12, VELVET, small ? 5 : 6)
+  back(seat, 0.265, 0.34, 1.0, 0.22, 0.14, 0.12, small ? 5 : 6)
   seat.shade = 0.8
   seat.add(new THREE.BoxGeometry(0.46, 0.13, 0.42), new THREE.Matrix4().makeTranslation(0, 0.42, -0.02), VELVET)
   seat.shade = 0.9
@@ -378,7 +382,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   await breathe()
 
   const chair = new Carver(true)
-  back(chair, 0.21, 0.42, 0.98, 0, 0.1, 0.16, VELVET, 3)
+  back(chair, 0.21, 0.42, 0.98, 0, 0.1, 0.16, 3)
   const chairs: { x: number; y: number; z: number; yaw: number; tier: number }[] = []
   for (const [y, tier, rows] of [[0.98, 9, [0.5, 1.12]], [TIERS[0] + 0.5, 0, [0.42, 1]], [TIERS[1] + 0.5, 1, [0.42]], [TIERS[2] + 0.52, 2, [0.42]]] as const) {
     for (const out of rows) for (let s = 0.95; s < long - 0.9; s += 0.62) {
@@ -393,13 +397,18 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
 
   // Globes of ground glass, and the gilded arms that hold them.
   const GLASS = finish(0xffe2b0, { rough: 0.3, glow: 1 })
-  const globe = new Carver(true)
-  globe.add(new THREE.SphereGeometry(1, 7, 4), null, GLASS)
-  const bracket = new Carver(true), brass = GOLD
-  const bend = (points: readonly Spot[], r: number): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 4, r, 3)
-  for (const a of [-1, -0.36, 0.36, 1]) bracket.add(bend([[0, -0.02, 0.3], [a * 0.1, -0.24, 0.16], [a * 0.24, -0.22, 0.02 - Math.cos(a) * 0.12], [a * 0.28, -0.07, 0.02 - Math.cos(a) * 0.16]], 0.013), null, brass)
-  bracket.add(bend([[0, -0.05, 0.3], [0, -0.3, 0.16], [0, -0.1, 0.04], [0, 0.2, -0.06]], 0.016), null, brass)
-  bracket.turned(0, -0.2, 0.3, [[0, 0], [0.1, 0.05], [0.14, 0.16], [0.08, 0.28], [0, 0.32]], brass, 5)
+  const brass = GOLD
+  // The visitor comes out right under a few of them: those are round, the rest only from where they are seen.
+  const passed = (y: number, z: number): boolean => !small && y < 4.6 && z > -17
+  const globe = (round: boolean): Carver => { const c = new Carver(true); c.add(round ? new THREE.SphereGeometry(1, 18, 12) : new THREE.SphereGeometry(1, 7, 4), null, GLASS); return c }
+  const bend = (points: readonly Spot[], r: number, steps = 4, sides = 3): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), steps, r, sides)
+  const bracket = (round: boolean): Carver => {
+    const c = new Carver(true), steps = round ? 12 : 4, sides = round ? 7 : 3
+    for (const a of [-1, -0.36, 0.36, 1]) c.add(bend([[0, -0.02, 0.3], [a * 0.1, -0.24, 0.16], [a * 0.24, -0.22, 0.02 - Math.cos(a) * 0.12], [a * 0.28, -0.07, 0.02 - Math.cos(a) * 0.16]], 0.013, steps, sides), null, brass)
+    c.add(bend([[0, -0.05, 0.3], [0, -0.3, 0.16], [0, -0.1, 0.04], [0, 0.2, -0.06]], 0.016, steps, sides), null, brass)
+    c.turned(0, -0.2, 0.3, [[0, 0], [0.1, 0.05], [0.14, 0.16], [0.08, 0.28], [0, 0.32]], brass, round ? 12 : 5)
+    return c
+  }
 
   // --- The great lamp: gilt bronze, three crowns of globes and its rain of crystal -----------------
   const [gx, gy, gz] = GREAT, bronze = new Carver()
@@ -424,8 +433,10 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   crystal.add(new THREE.OctahedronGeometry(0.036), new THREE.Matrix4().makeScale(1, 2, 1), finish(0xfff0d0, { rough: 0.06, metal: 1, glow: 0.07 }))
   repeat(crystal, drops.map(({ x, y, z }, i) => ({ x, y, z, yaw: i * 0.7, tier: -1 })), 1)
 
-  repeat(globe, globes.map(([x, y, z, k]) => ({ x, y, z, yaw: 0, k, tier: -1 })), 1)
-  repeat(bracket, arms.map(({ at: [x, y, z], nx, nz, big }) => ({ x, y, z, yaw: Math.atan2(nx, nz), k: big ? 1 : 0.76, tier: -1 })), 1)
+  for (const round of small ? [false] : [false, true]) {
+    repeat(globe(round), globes.filter(([, y, z]) => passed(y, z) === round).map(([x, y, z, k]) => ({ x, y, z, yaw: 0, k, tier: -1 })), 1)
+    repeat(bracket(round), arms.filter(({ at: [, y, z] }) => passed(y, z) === round).map(({ at: [x, y, z], nx, nz, big }) => ({ x, y, z, yaw: Math.atan2(nx, nz), k: big ? 1 : 0.76, tier: -1 })), 1)
+  }
 
   return {
     group,

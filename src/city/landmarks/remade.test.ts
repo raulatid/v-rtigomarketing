@@ -1,12 +1,14 @@
 import fs from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { putBack } from '../columns'
 import { type CityIndex, WALL_BYTES } from '../format'
 import { floorsKept, refaced, REFACED, REMADE, WHOLE } from './remade'
 
 const index = JSON.parse(gunzipSync(fs.readFileSync('public/city/murcia.json.gz')).toString()) as CityIndex
-const raw = gunzipSync(fs.readFileSync('public/city/murcia.bin.gz'))
-const kept = floorsKept(index, raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)
+const packed = gunzipSync(fs.readFileSync('public/city/murcia.bin.gz'))
+const raw = new Uint8Array(putBack(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length) as ArrayBuffer, index))
+const kept = floorsKept(index, raw.buffer)
 
 describe('what is built anew', () => {
   it('finds a building of its own under every spot', () => {

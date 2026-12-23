@@ -50,12 +50,10 @@ export const heightOf = (floors: number): number =>
 export const PARAPET = 0.95
 
 /** The size of `murcia.bin.gz`, for the bar that counts it in. Whoever repacks the city writes it here. */
-export const BIN_BYTES = 4_139_469
+export const BIN_BYTES = 2_271_243
 export const WALL_BYTES = 17
 /** Bytes per facade record. */
 export const FACADE_BYTES = 48
-/** Cells across the light map. */
-export const LIGHT_SIZE = 2048
 /** Numbers per wall in `CityData.wallList`. */
 export const WALL_FIELDS = 12
 /** Streets classes whose carriageway takes vehicles: below this index. */
@@ -63,6 +61,16 @@ export const PEDESTRIAN_CLASS = 20
 
 /** Both files change together, so both carry the same stamp: an old one in some cache never meets a new one. */
 export const packed = (base: string, what: 'json' | 'bin'): string => `${base}murcia.${what}.gz?v=${BIN_BYTES}`
+
+/** What the ground, the walls and the roofs are dressed with, and the bytes of each: that is the stamp it is asked for with, so that browsers may keep it for good. */
+export const PICTURES = { surfaces: 716_504, 'surfaces-small': 202_616, 'aerial-3072': 1_164_808, 'aerial-1536': 356_426 } as const
+const picture = (base: string, name: keyof typeof PICTURES): string => `${base}${name}.webp?v=${PICTURES[name]}`
+/** The two of them a screen needs: the sheet of surfaces and the photograph from the air. A telephone has a third of the pixels to spend on them. */
+export const picturesFor = (base: string, small: boolean): [surfaces: string, aerial: string] => [
+  picture(base, small ? 'surfaces-small' : 'surfaces'), picture(base, small ? 'aerial-1536' : 'aerial-3072'),
+]
+/** Under this many CSS pixels on its shorter side, a screen is a telephone's. */
+export const TELEPHONE = 700
 
 export async function gunzip(url: string, onBytes?: (bytes: number) => void): Promise<ArrayBuffer> {
   const response = await fetch(url)

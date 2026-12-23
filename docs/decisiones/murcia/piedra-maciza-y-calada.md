@@ -9,7 +9,7 @@ Los monumentos se dibujan en dos mallas que comparten vértices:
 - **La piedra** (`materials.monument`): sin `discard`, sin `alphaToCoverage` y sin mezcla.
 - **Lo calado** (`materials.lace`): rejas, balaustres y setos, que sí dejan ver lo que hay detrás.
 
-`stand()`, en `src/city/landmarks/raise.ts`, los separa por la clase de cada cara. Cada material tiene además una versión corta (`monumentFar`, `laceFar`, con `#ifdef DISTANT`) que entra cuando un píxel abarca más de 7,5 cm de piedra.
+`apart()`, en `src/city/landmarks/cut.ts`, los separa por la clase de cada cara, en el worker que los talla. Cada material tiene además una versión corta (`monumentFar`, `laceFar`, con `#ifdef DISTANT`) que entra cuando un píxel abarca más de 7,5 cm de piedra.
 
 Calles y tejados van por una sola cara: nadie los ve desde abajo.
 

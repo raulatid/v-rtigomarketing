@@ -176,6 +176,12 @@ def main(SRC, OUT):
     sheet = Image.new('RGB', (S * 4, S * 6))
     for i, cell in enumerate(cells): sheet.paste(Image.fromarray(np.asarray(cell).astype('uint8')).convert('RGB'), ((i % 4) * S, (i // 4) * S))
     sheet.save(OUT, quality=63, method=6)
+    # And the one of the phones: each cell by itself, or its neighbours would show along its edges.
+    small = Image.new('RGB', (S * 2, S * 3))
+    for i in range(24):
+        x, y = (i % 4) * S, (i // 4) * S
+        small.paste(sheet.crop((x, y, x + S, y + S)).resize((S // 2, S // 2), Image.LANCZOS), (x // 2, y // 2))
+    small.save(OUT.replace('.webp', '-small.webp'), quality=70, method=6)
     return sheet
 
 if __name__ == '__main__': main(sys.argv[1], sys.argv[2])

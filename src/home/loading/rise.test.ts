@@ -24,7 +24,7 @@ describe('the rise of the lights', () => {
   })
   it('does not jump when everything comes at once', () => {
     const seen = run(1, () => 1)
-    expect(seen[30]!).toBeLessThan(0.3)
-    expect(seen[59]!).toBeGreaterThan(0.3)
+    for (let i = 1; i < seen.length; i += 1) expect(seen[i]! - seen[i - 1]!).toBeLessThan(0.013)
+    expect(seen[59]!).toBeGreaterThan(0.5)
   })
 })

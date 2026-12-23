@@ -1,7 +1,7 @@
 /** What is set up in the Plaza Circular for Christmas, measured from the middle of its fountain. */
 import * as THREE from 'three'
 import { type At, around, bar, garden, IRON, letters, masts, STONE } from './circularGarden'
-import { CENTRE, HOOP, MAST, RING, STAR } from './circularLamps'
+import { CENTRE, HOOP, MAST, RING, STAR, type Stall } from './circularLamps'
 import type { CityData } from './cityWorker'
 import { MAP_MIN, MAP_SIZE } from './format'
 import { box, type Colour, type Paint, part, rod, weld } from './shape'
@@ -87,7 +87,6 @@ export const fountainSolids = (): THREE.BufferGeometry => weld([...letters(), ..
   part(new THREE.TorusGeometry(4.3, 0.07, 4, 48), IRON, { at: [0, 0.5, 0], turn: LYING }), part(rod(0.5, 0.7, 0.5, 10), STONE, { at: [0, 0.4, 0] })])
 
 /** Where a stall of the market stands, from the middle of the square, and its heading from there. */
-export type Stall = readonly [x: number, z: number, heading: number]
 /** The Christmas market: a dozen or so wooden stalls on the paved side, the north-west, wherever there is room between the trees. */
 export function market({ mask, trees }: CityData): Stall[] {
   const found: Stall[] = [], near: number[] = [], free = (x: number, z: number): boolean => mask[Math.floor(CENTRE.z + z - MAP_MIN.z) * MAP_SIZE + Math.floor(CENTRE.x + x - MAP_MIN.x)] === 0

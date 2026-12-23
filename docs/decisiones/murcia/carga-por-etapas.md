@@ -1,0 +1,62 @@
+# La ciudad se abre con lo que se ve, y el resto llega detrás
+
+**Estado:** vigente · **Desde:** 23 de diciembre de 2026
+
+## Decisión
+
+`createCity()` monta solo lo que sale en el primer plano. Lo demás lo trae `city.finish()`, que arranca solo cuando la ciudad empieza a moverse (`run(true)`):
+
+| Al abrir | Detrás |
+| --- | --- |
+| Cielo, horizonte del norte, nieve | Sierra del sur, luna y aviones, focos y rótulos |
+| Losas, río, árboles de lejos, Navidad | Calzadas pintadas, coches, tranvía, plazas, noria, luces del río |
+| Monumentos en su versión sencilla | Los mismos, tallados con todo su detalle |
+| Un sombreador por material, el corto | Los largos, para verlo de cerca. En un móvil, nunca |
+
+- **Cada pieza de detrás se construye en un rato libre, se compilan aparte sus sombreadores y entra entre dos imágenes** (`src/city/arrivals.ts`). Antes de enseñarla se dibuja una vez en una esquina de 8 píxeles que la imagen siguiente tapa: así el primer giro no se para a subirla.
+- **Los sombreadores se piden al principio**, con mallas vacías del mismo material (`announce()`), mientras se descargan los datos.
+- **Los monumentos se tallan dos veces** en `landmarksWorker.ts`: primero `Mason(0)`, todo lo que se distingue de lejos, y después con detalle, uno a uno. `refine()` cambia la geometría dentro de la misma malla: quien la tenga cogida por su nombre la sigue teniendo.
+- **`Mason` ordena los triángulos en cuatro finuras** (`upTo`) y `trimTo()` dibuja hasta donde llega un píxel.
+- **Los datos viajan por columnas** (`scripts/murcia-city/columns.py` y `src/city/columns.ts`): los mismos bytes, puestos juntos los que se parecen y restados del anterior. De 4,1 MB a 2,3 sin perder nada.
+- **Lo que pesa lleva su sello** (`?v=` con los bytes del fichero, en `format.ts`) y se guarda para siempre en el navegador. `pack.test.ts` comprueba que el sello es el del fichero que hay.
+
+### El móvil
+
+Un lado de pantalla de menos de 700 píxeles CSS (`TELEPHONE`) es un teléfono:
+
+- `createMaterials(shared, true)`: un solo sombreador de muro, sin toldos, manchas ni gente en las ventanas.
+- Texturas a la mitad (`surfaces-small.webp`) y mapa de luz de 1024.
+- El detalle de los monumentos entra a la mitad de distancia, y lo pintado en las calzadas, a menos de 230 m.
+- Entre 0,42 y 1,3 millones de píxeles, según lo que aguante.
+
+`quality.ts` decide los píxeles mirando cuánto tarda cada imagen. Si con el mínimo va igual de lento, la culpa no es de los píxeles y los devuelve: un teléfono en ahorro de batería va a 30 imágenes por segundo, cueste lo que cueste cada una.
+
+`?medir` en la dirección enseña en una esquina las imágenes por segundo, lo que tardó en abrir y con cuántos píxeles dibuja (`src/home/gauge.ts`). No manda nada a ningún sitio.
+
+## Por qué
+
+El cliente lo probó en su móvil: «tarda muchísimo en cargar» y «va muy muy lento». Casi todo el tiempo se iba en compilar 66 sombreadores (8 segundos en un M1, y no se notaba al trabajar porque el navegador los guarda) y en construir cosas que en el primer plano no se ven.
+
+| Primera visita, sin nada guardado, Apple M1 | Antes | Ahora |
+| --- | --- | --- |
+| Móvil (375x812 @2) | 9 a 11 s | 2,2 s, y todo a los 3,9 |
+| Ordenador (1440x850 @2) | más de 11 s | 2,5 a 3,2 s, y todo a los 5 |
+| Sombreadores al abrir | 66 | 20 |
+| Triángulos del primer plano en móvil | 690.000 | 470.000, y 540.000 al final |
+
+## Qué se descartó
+
+- Bajar la calidad en general: el realismo es lo que se pidió. Se quita lo que no llega a un píxel.
+- Esperar a que esté todo: nadie echa de menos en el primer segundo lo que tiene a la espalda.
+
+## Se ha roto si…
+
+- Al abrir se compilan más de unos 20 programas: alguien ha metido una pieza nueva en la primera imagen en vez de en la lista de `createArrivals`.
+- La ciudad se queda sin coches, noria o rótulos: `finish()` ha fallado; lo dice la consola y el resto sigue.
+- Mirando al sur no hay sierra: `facesSierra()` no la ve en el encuadre.
+- El río no refleja nada pasados unos segundos en ordenador: `reflect()` espera a que esté todo (`complete`), porque elige una sola vez qué refleja.
+- Se mide con la pestaña tapada: macOS la frena y salen el doble o el triple de segundos.
+
+## Afecta a
+
+`src/city/createCity.ts`, `arrivals.ts`, `landmarksWorker.ts`, `landmarks/{cut,raise,mason}.ts`, `columns.ts`, `quality.ts`, `format.ts`, `src/home/gauge.ts`, `scripts/murcia-city/{columns,textures}.py`, `vite.config.ts` (precargas), `vercel.json`.

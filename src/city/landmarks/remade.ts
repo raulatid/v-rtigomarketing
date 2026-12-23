@@ -25,6 +25,10 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [30, 174, 0], [35, 150, 0], [47.6, 177.4, 0], [62, 175, 0], [110, 207, 0], [125, 212.5, 0],
   // The old station of Zaraíche: its two platforms, its head and the skylight on it (`zaraiche.ts`)
   [-308.5, -998.5, 0], [-255, -969, 0], [-264, -962, 0],
+  // The Puente Viejo itself, that the cadastre counts as a building of one floor (`oldBridge.ts`)
+  [-264, 184, 0],
+  // The yellow house where it lands (`yellowHouse.ts`)
+  [-240, 222, 0],
   // Santa Clara la Real, whole (`santaClara.ts`)
   [-185.3, -415, 0], [-140, -434, 0], [-154, -383.5, 0], [-154.5, -446, 0], [-170, -439, 0],
 ]
@@ -33,10 +37,12 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
  * each from its left end to its right one, as seen from the street. Whatever wall
  * lies along one is not built, nor anything hung from it.
  */
-export const REFACED: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [
-  // San Fulgencio: to the river, by the bishop's palace and by Hacienda (`seminary.ts`)
-  [-57.3, 147.5, 5.9, 170.4], [-54.8, 130.2, -57.3, 147.5], [5.9, 170.4, 10.2, 159.8],
-]
+export type Front = readonly [ax: number, az: number, bx: number, bz: number]
+/** San Fulgencio: to the river, by the bishop's palace and by Hacienda (`seminary.ts`). */
+export const SEMINARY: readonly Front[] = [[-57.3, 147.5, 5.9, 170.4], [-54.8, 130.2, -57.3, 147.5], [5.9, 170.4, 10.2, 159.8]]
+/** The chapel at the end of the old bridge and the house it is part of: to the river, to the road and to the west (`oldBridge.ts`). */
+export const PERILS: readonly Front[] = [[-260.4, 213.1, -286, 218.4], [-258.3, 222.5, -260.4, 213.1], [-286, 218.4, -285.7, 223.7]]
+export const REFACED: readonly Front[] = [...SEMINARY, ...PERILS]
 /** Whether a wall lies along one of them. */
 export function refaced(x0: number, z0: number, x1: number, z1: number): boolean {
   return REFACED.some(([ax, az, bx, bz]) => {
@@ -53,6 +59,16 @@ export const WHOLE = 255
 export function floorsKept(index: CityIndex, bin: ArrayBuffer): Uint8Array {
   const view = new DataView(bin), kept = new Uint8Array(index.sections.buildings[1]).fill(WHOLE)
   for (const tile of index.tiles) {
+    // Of the packed squares, the few whose roofs reach one of those spots.
+    let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+    for (let i = 0, at = tile[4]!; i < tile[5]!; i += 1, at += 8) {
+      const x = view.getInt16(at, true) / 10, z = view.getInt16(at + 2, true) / 10
+      if (x < west) west = x
+      if (x > east) east = x
+      if (z < north) north = z
+      if (z > south) south = z
+    }
+    if (!REMADE.some(([x, z]) => x >= west && x <= east && z >= north && z <= south)) continue
     const corner = (i: number, k: number): number => view.getInt16(tile[4]! + i * 8 + k * 2, true) / 10
     const roof = new Uint16Array(bin, tile[6]!, tile[7]!)
     for (let i = 0; i < roof.length; i += 3) {

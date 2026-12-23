@@ -35,7 +35,7 @@ export function createShared() {
 }
 export type Shared = ReturnType<typeof createShared>
 
-export function createMaterials(shared: Shared) {
+export function createMaterials(shared: Shared, lite = false) {
   const make = (vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
     new THREE.ShaderMaterial({ ...extra, uniforms: { ...shared, ...extra.uniforms }, vertexShader, fragmentShader })
   const prop = (defines: Record<string, string>) => {
@@ -43,8 +43,10 @@ export function createMaterials(shared: Shared) {
     material.defines = { SNOWY: '1.0', GLOSS: '0.0', ...defines }
     return material
   }
-  const wall = make(WALL_VERTEX, WALL_FRAGMENT, { side: THREE.DoubleSide })
-  const farWall = make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide })
+  /** For the tiles that begin where nothing hung on a front can be told any more; and in LITE, a phone's city, for all of them: one short program, and the long ones never built. */
+  const distantWall = make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide, defines: lite ? { DISTANT: '', LITE: '' } : { DISTANT: '' } })
+  const wall = lite ? distantWall : make(WALL_VERTEX, WALL_FRAGMENT, { side: THREE.DoubleSide })
+  const farWall = lite ? distantWall : make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide })
   // Nobody ever sees a street or a roof from underneath: half of their triangles stop here.
   const farGround = make(GROUND_VERTEX, GROUND_FRAGMENT)
   farGround.defines = { DISTANT: '' }
@@ -60,6 +62,8 @@ export function createMaterials(shared: Shared) {
   return {
     prop: prop({}),
     railing: Object.assign(prop({ RAILING: '' }), { transparent: true }),
+    /** All the rest of a balcony, or a mirador: nothing to see through, and closed boxes every one. */
+    balcony: Object.assign(prop({ RAILING: '', SOLID: '' }), { side: THREE.FrontSide }),
     /** Its sheet of paint is drawn with the fleet (`vehicles.ts`). */
     car: make(VEHICLE_VERTEX, VEHICLE_FRAGMENT, { uniforms: { uSheet: { value: null } } }),
     leaf: make(LEAF_VERTEX, LEAF_FRAGMENT, { side: THREE.DoubleSide }),
@@ -68,7 +72,7 @@ export function createMaterials(shared: Shared) {
     }),
     wall,
     /** The same walls, for the streets too far off to tell what is in a window (`scenery.ts` shares them out). */
-    farWall,
+    farWall, distantWall,
     roof: make(ROOF_VERTEX, ROOF_FRAGMENT),
     rooftop: rooftopMaterial({ ...shared }),
     ground: make(GROUND_VERTEX, GROUND_FRAGMENT),
@@ -81,6 +85,8 @@ export function createMaterials(shared: Shared) {
     }),
     water: make(BANK_VERTEX, WATER_FRAGMENT, { side: THREE.DoubleSide }),
     monument, monumentFar, lace: laced({}), laceFar: laced({ DISTANT: '' }),
+    /** Whether what is for close by can be used (`ground`, `monument`, `lace`): a phone's city never does. */
+    beside: { ready: false },
     sky: make(SKY_VERTEX, SKY_FRAGMENT, {
       uniforms: { uInverse: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
     }),

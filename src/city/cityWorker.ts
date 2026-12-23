@@ -5,11 +5,12 @@
  */
 import {
   FACADE_BYTES,
-  confess, gunzip, heightOf, packed, LIGHT_SIZE, MAP_MIN, MAP_SIZE, PARAPET, WALL_BYTES, WALL_FIELDS, type CityIndex,
+  confess, gunzip, heightOf, packed, MAP_MIN, MAP_SIZE, PARAPET, WALL_BYTES, WALL_FIELDS, type CityIndex,
 } from './format'
+import { putBack } from './columns'
 import { ownLamps, setByHand } from './grounds'
 import { standLandmarks } from './landmarks/footings'
-import { floorsKept, refaced } from './landmarks/remade'
+import { floorsKept, REFACED, refaced } from './landmarks/remade'
 import { raster } from './raster'
 
 export interface Mesh {
@@ -39,7 +40,7 @@ export interface CityData {
   crossings: Float32Array
   /** Front of every kind, `FACADE_BYTES` each: see facades.ts. */
   facades: Uint8Array
-  /** RGBA, `LIGHT_SIZE` square: lamplight in RGB, open sky in A. */
+  /** RGBA, square, as many cells across as was asked for: lamplight in RGB, open sky in A. */
   light: Uint8Array
   /** 1 m per cell: 0 free, 1 wall, 2 water, 3 roadway. */
   mask: Uint8Array
@@ -47,6 +48,8 @@ export interface CityData {
   wallList: Float32Array
 }
 
+/** Cells across the map that says how much sky each spot sees: it is blurred to some fifteen metres, so three to a cell are plenty. */
+const SKY_SIZE = 1024
 /** Packed tiles merged per side into one drawn tile. */
 const MERGE = 3
 
@@ -56,14 +59,14 @@ const post = (message: Reply, transfer: Transferable[] = []): void =>
   (self as unknown as Worker).postMessage(message, transfer)
 
 confess()
-self.onmessage = async (event: MessageEvent<{ base: string; bytes: number }>) => {
-  const { base, bytes } = event.data
+self.onmessage = async (event: MessageEvent<{ base: string; bytes: number; light: number }>) => {
+  const { base, bytes, light } = event.data
   const [json, bin] = await Promise.all([
     gunzip(packed(base, 'json')),
     gunzip(packed(base, 'bin'), (seen) => post({ type: 'progress', share: Math.min(1, seen / bytes) })),
   ])
   const index = JSON.parse(new TextDecoder().decode(json)) as CityIndex
-  const data = build(index, bin)
+  const data = build(index, putBack(bin, index), light)
   post({ type: 'city', data }, transfers(data))
 }
 
@@ -79,7 +82,7 @@ function transfers(data: CityData): Transferable[] {
   return [...buffers] as ArrayBuffer[]
 }
 
-function build(index: CityIndex, bin: ArrayBuffer): CityData {
+function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): CityData {
   const view = new DataView(bin)
   const [buildingsAt] = index.sections.buildings
   const buildings = new Uint8Array(bin, buildingsAt, index.sections.buildings[1] * 8)
@@ -95,6 +98,9 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
     lie[b] = Math.floor(((Math.atan2(dz, dx) / (Math.PI / 2) + 4) % 1) * 256)
   }
 
+  /** Where walls are drawn by hand instead: nobody asks about the others. */
+  const drawn = [0, 1, 2, 3].map((k) => REFACED.reduce((far, f) => k < 2 ? Math.min(far, f[k]!, f[k + 2]!) : Math.max(far, f[k - 2]!, f[k]!), k < 2 ? Infinity : -Infinity))
+
   // --- Tiles -----------------------------------------------------------------
   const groups = new Map<string, number[][]>()
   for (const tile of index.tiles) {
@@ -107,7 +113,7 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
   let listed = 0
   const mask = new Uint8Array(MAP_SIZE * MAP_SIZE)
   const roadAt = (x: number, z: number): boolean => mask[Math.floor(z - MAP_MIN.z) * MAP_SIZE + Math.floor(x - MAP_MIN.x)] === 3
-  const heights = new Float32Array(LIGHT_SIZE * LIGHT_SIZE)
+  const heights = new Float32Array(SKY_SIZE * SKY_SIZE)
   const tiles: CityTile[] = []
   for (const [key, group] of groups) {
     tiles.push({ key, walls: walls(group), roofs: roofs(group), ground: ground(group) })
@@ -131,22 +137,50 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
         const u = view.getUint16(at + 8, true), length = view.getUint16(at + 10, true)
         const b = view.getUint16(at + 12, true) * 8
         const baseFloor = view.getUint8(at + 14), topFloor = Math.min(view.getUint8(at + 15), kept[b / 8]!), hidden = view.getUint8(at + 16)
-        if (baseFloor >= topFloor || refaced(x0, z0, x1, z1)) { for (let k = 0; k < 4; k += 1) position.set([x0, 0, z0], w * 12 + k * 3); continue }
-        const style = buildings[b]!, seed = buildings[b + 1]!, facade = buildings[b + 2]! + buildings[b + 7]! * 256
+        const p = w * 12
+        if (baseFloor >= topFloor || (Math.min(x0, x1) < drawn[2]! && Math.max(x0, x1) > drawn[0]! && Math.min(z0, z1) < drawn[3]! && Math.max(z0, z1) > drawn[1]! && refaced(x0, z0, x1, z1))) {
+          for (let k = p; k < p + 12; k += 3) { position[k] = x0; position[k + 2] = z0 }
+          continue
+        }
+        const style = buildings[b]!, seed = buildings[b + 1]!, low = buildings[b + 2]!, high = buildings[b + 7]!, facade = low + high * 256
         const y0 = heightOf(baseFloor), y1 = heightOf(topFloor) + (topFloor > 1 ? PARAPET : 0.35)
-        const span = Math.hypot(x1 - x0, z1 - z0)
-        const nx = (z1 - z0) / (span || 1), nz = -(x1 - x0) / (span || 1)
+        const dx = x1 - x0, dz = z1 - z0, span = Math.sqrt(dx * dx + dz * dz), nx = Math.round((dz / (span || 1)) * 127), nz = Math.round((-dx / (span || 1)) * 127)
         const u1 = Math.min(65535, u + Math.round(span * 100))
-        position.set([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], w * 12)
-        run.set([u, length, u1, length, u1, length, u, length], w * 8)
         for (let k = 0; k < 4; k += 1) {
-          info.set([baseFloor, topFloor, hidden, style], w * 16 + k * 4)
-          tint.set([seed, buildings[b + 2]!, buildings[b + 7]!, 0], w * 16 + k * 4)
-          normal.set([Math.round(nx * 127), 0, Math.round(nz * 127), 0], w * 16 + k * 4)
+          const far = k === 1 || k === 2, o = p + k * 3, r = w * 8 + k * 2, q = w * 16 + k * 4
+          position[o] = far ? x1 : x0
+          position[o + 1] = k > 1 ? y1 : y0
+          position[o + 2] = far ? z1 : z0
+          run[r] = far ? u1 : u
+          run[r + 1] = length
+          info[q] = baseFloor
+          info[q + 1] = topFloor
+          info[q + 2] = hidden
+          info[q + 3] = style
+          tint[q] = seed
+          tint[q + 1] = low
+          tint[q + 2] = high
+          normal[q] = nx
+          normal[q + 2] = nz
         }
         const v = w * 4
-        indices.set([v, v + 2, v + 1, v, v + 3, v + 2], w * 6)
-        wallList.set([x0, z0, x1, z1, u / 100, length / 100, baseFloor, topFloor, hidden, style, seed, facade], listed * WALL_FIELDS)
+        const c = w * 6, o = listed * WALL_FIELDS
+        indices[c] = indices[c + 3] = v
+        indices[c + 1] = indices[c + 5] = v + 2
+        indices[c + 2] = v + 1
+        indices[c + 4] = v + 3
+        wallList[o] = x0
+        wallList[o + 1] = z0
+        wallList[o + 2] = x1
+        wallList[o + 3] = z1
+        wallList[o + 4] = u / 100
+        wallList[o + 5] = length / 100
+        wallList[o + 6] = baseFloor
+        wallList[o + 7] = topFloor
+        wallList[o + 8] = hidden
+        wallList[o + 9] = style
+        wallList[o + 10] = seed
+        wallList[o + 11] = facade
         listed += 1
       }
     }
@@ -179,7 +213,7 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3
       raster(mask, MAP_SIZE, position, a, b, c, 1)
-      raster(heights, LIGHT_SIZE, position, a, b, c, position[a + 1]!)
+      raster(heights, SKY_SIZE, position, a, b, c, position[a + 1]!)
     }
     return { position, info, tint, index: indices, bounds: boundsOf(position) }
   }
@@ -262,7 +296,7 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
   return {
     index, tiles, trees, crowns, lamps, crossings, mask, wallList: standing,
     facades: new Uint8Array(bin.slice(index.sections.facades[0], index.sections.facades[0] + index.sections.facades[1] * FACADE_BYTES)),
-    light: paintLight(index, lamps, standing, heights),
+    light: paintLight(index, lamps, standing, heights, lightSize),
   }
 }
 
@@ -314,17 +348,18 @@ function fillPolygon(mask: Uint8Array, polygon: [number, number][], value: numbe
  * it; and in A how much sky a point sees, which is what tells an alley from a
  * square before any lamp is lit.
  */
-function paintLight(index: CityIndex, lamps: Float32Array, walls: Float32Array, heights: Float32Array): Uint8Array {
-  const S = LIGHT_SIZE, metre = S / MAP_SIZE
+function paintLight(index: CityIndex, lamps: Float32Array, walls: Float32Array, heights: Float32Array, S: number): Uint8Array {
+  const metre = S / MAP_SIZE
   const rgb = new Float32Array(S * S * 3)
   const pool = (x: number, z: number, radius: number, r: number, g: number, b: number): void => {
-    const px = (x - MAP_MIN.x) * metre, py = (z - MAP_MIN.z) * metre, pr = radius * metre
-    for (let j = Math.max(0, Math.floor(py - pr)); j <= Math.min(S - 1, py + pr); j += 1) {
-      for (let i = Math.max(0, Math.floor(px - pr)); i <= Math.min(S - 1, px + pr); i += 1) {
-        const d = Math.hypot(i + 0.5 - px, j + 0.5 - py) / pr
+    const px = (x - MAP_MIN.x) * metre - 0.5, py = (z - MAP_MIN.z) * metre - 0.5, pr = radius * metre, one = 1 / (pr * pr)
+    const i0 = Math.max(0, Math.ceil(px - pr)), i1 = Math.min(S - 1, Math.floor(px + pr))
+    for (let j = Math.max(0, Math.ceil(py - pr)), end = Math.min(S - 1, Math.floor(py + pr)); j <= end; j += 1) {
+      const dy = (j - py) * (j - py) * one
+      for (let i = i0, at = (j * S + i0) * 3; i <= i1; i += 1, at += 3) {
+        const d = (i - px) * (i - px) * one + dy
         if (d >= 1) continue
-        const fall = (1 - d * d) ** 2 / (1 + 7 * d * d)
-        const at = (j * S + i) * 3
+        const fall = ((1 - d) * (1 - d)) / (1 + 7 * d)
         rgb[at]! += r * fall
         rgb[at + 1]! += g * fall
         rgb[at + 2]! += b * fall
@@ -358,32 +393,45 @@ function paintLight(index: CityIndex, lamps: Float32Array, walls: Float32Array, 
   }
 
   // Sky seen: one over the height that stands within some ten metres.
-  const near = blur(blur(heights, S, 5), S, 5)
+  const near = blur(blur(heights, SKY_SIZE, 2), SKY_SIZE, 3), finer = S / SKY_SIZE
   const light = new Uint8Array(S * S * 4)
-  for (let i = 0; i < S * S; i += 1) {
-    for (let c = 0; c < 3; c += 1) {
-      const value = rgb[i * 3 + c]!
-      // Rounded up or down by chance: a wall has no other way to a smooth fall of light.
-      light[i * 4 + c] = Math.min(255, 255 * Math.sqrt(Math.min(1, (value / (1 + value)) * 1.25)) + Math.random())
+  let seed = 1
+  for (let j = 0, i = 0; j < S; j += 1) {
+    const y = Math.max(0, Math.min(SKY_SIZE - 1.001, (j + 0.5) / finer - 0.5)), y0 = Math.floor(y), fy = y - y0, row = y0 * SKY_SIZE
+    for (let k = 0; k < S; k += 1, i += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        const value = rgb[i * 3 + c]!
+        if (!value) continue
+        // Rounded up or down by chance: a wall has no other way to a smooth fall of light.
+        seed = (seed * 16807) % 2147483647
+        light[i * 4 + c] = Math.min(255, 255 * Math.sqrt(Math.min(1, (value / (1 + value)) * 1.25)) + seed / 2147483647)
+      }
+      const x = Math.max(0, Math.min(SKY_SIZE - 1.001, (k + 0.5) / finer - 0.5)), x0 = Math.floor(x), fx = x - x0, at = row + x0
+      const height = (near[at]! * (1 - fx) + near[at + 1]! * fx) * (1 - fy) + (near[at + SKY_SIZE]! * (1 - fx) + near[at + SKY_SIZE + 1]! * fx) * fy
+      light[i * 4 + 3] = Math.round(255 / (1 + height * 0.11))
     }
-    light[i * 4 + 3] = Math.round(255 / (1 + near[i]! * 0.11))
   }
   return light
 }
 
+/** The mean of a square, by rows and then by columns; the second goes along the rows too, or it would leap about in memory. */
 function blur(source: Float32Array, size: number, radius: number): Float32Array {
-  const pass = (from: Float32Array, step: number, line: number): Float32Array => {
-    const to = new Float32Array(from.length)
-    for (let l = 0; l < size; l += 1) {
-      const start = l * line
-      let sum = 0
-      for (let i = -radius; i < size; i += 1) {
-        if (i + radius < size) sum += from[start + (i + radius) * step]!
-        if (i - radius - 1 >= 0) sum -= from[start + (i - radius - 1) * step]!
-        if (i >= 0) to[start + i * step] = sum / (radius * 2 + 1)
-      }
+  const across = new Float32Array(source.length), out = new Float32Array(source.length), sum = new Float32Array(size), share = 1 / (radius * 2 + 1)
+  for (let row = 0; row < source.length; row += size) {
+    let total = 0
+    for (let i = -radius; i < size; i += 1) {
+      if (i + radius < size) total += source[row + i + radius]!
+      if (i - radius - 1 >= 0) total -= source[row + i - radius - 1]!
+      if (i >= 0) across[row + i] = total * share
     }
-    return to
   }
-  return pass(pass(source, 1, size), size, 1)
+  for (let j = -radius; j < size; j += 1) {
+    const more = (j + radius) * size, less = (j - radius - 1) * size, to = j * size
+    for (let i = 0; i < size; i += 1) {
+      if (j + radius < size) sum[i]! += across[more + i]!
+      if (less >= 0) sum[i]! -= across[less + i]!
+      if (j >= 0) out[to + i] = sum[i]! * share
+    }
+  }
+  return out
 }

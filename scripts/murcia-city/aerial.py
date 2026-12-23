@@ -1,6 +1,6 @@
 """The aerial photograph on the roofs: PNOA, © Instituto Geográfico Nacional (CC BY 4.0).
 
-Usage: python aerial.py SRC public/city
+Usage: python aerial.py SRC public/city murcia.bin
 Leaves SRC/orto/o.png (6144 px, 0.5 m each: `build_city.py` reads the roofs off it) and, once the city is packed in
 public/city, the two sizes the page loads. Run it again after `build_city.py`. Same frame as the city: 3072 m a side, x east, first row north.
 
@@ -10,7 +10,7 @@ every parapet and of every wall that stands higher than the roof beside it. A sh
 import concurrent.futures as cf, gzip, io, json, os, sys, urllib.request
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-SRC, OUT = sys.argv[1], sys.argv[2]
+SRC, OUT, CITY = (*sys.argv[1:3], sys.argv[3] if len(sys.argv) > 3 else '')
 X0, Y0, SIDE, TILES, PIXELS = 662716, 4204160, 3072, 6, 1024
 STEP = SIDE // TILES
 WEST, NORTH = 1634, 1499  # the city's origin, from the corner of the photograph
@@ -34,10 +34,10 @@ if not os.path.exists(photo):
     with cf.ThreadPoolExecutor(4) as pool:
         for (i, j), part in pool.map(tile, [(i, j) for i in range(TILES) for j in range(TILES)]): whole.paste(part, (i * PIXELS, (TILES - 1 - j) * PIXELS))
     whole.save(photo)
-if not os.path.exists(f'{OUT}/murcia.bin.gz'): sys.exit('photograph ready; the page waits for the packed city')
+if not os.path.exists(CITY): sys.exit('photograph ready; the page waits for the packed city')
 
 # --- The roofs, a metre to the pixel: how high, and which have a parapet round them ----------------------------------
-city, blob = json.load(gzip.open(f'{OUT}/murcia.json.gz')), gzip.open(f'{OUT}/murcia.bin.gz').read()
+city, blob = json.load(gzip.open(f'{OUT}/murcia.json.gz')), open(CITY, 'rb').read()
 high, flat, kept = Image.new('F', (SIDE, SIDE)), Image.new('L', (SIDE, SIDE)), Image.new('L', (SIDE, SIDE))
 corner = np.dtype([('x', '<i2'), ('z', '<i2'), ('b', '<u2'), ('floors', 'u1'), ('lift', 'u1')])
 faces = []

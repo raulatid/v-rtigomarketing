@@ -7,12 +7,29 @@ import { DYKE } from './grounds'
 import type { Materials, Shared } from './materials'
 import { Crowd, Places } from './nearField'
 import { box, lathe, own, ownBars, part, rod, tube, weld } from './shape'
-import { buildTrees } from './trees'
+import { buildTrees, type Planted } from './trees'
 
 const IRON = [0.018, 0.022, 0.022] as const
 const WARM = [1, 0.66, 0.34] as const
 
-export function buildStreet(data: CityData, materials: Materials, shared: Shared, small: boolean) {
+/** The trees as they are seen from the air; and `nearby`, for later, all that is modelled for whoever comes down among the houses. */
+export function buildStreet(data: CityData, materials: Materials, shared: Shared, small: boolean, planted: Planted) {
+  const trees = buildTrees(data, materials, shared, small, planted)
+  let hang: ReturnType<typeof hangings> | null = null
+  return {
+    group: trees.group,
+    nearby(): THREE.Group {
+      hang = hangings(data, materials, small)
+      return hang.group.add(trees.nearby)
+    },
+    update(eye: THREE.Vector3, camera?: THREE.Camera): void {
+      trees.update(eye, camera)
+      hang?.update(eye)
+    },
+  }
+}
+
+function hangings(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; update: (eye: THREE.Vector3) => void } {
   const group = new THREE.Group()
   const reach = small ? 0.7 : 1
 
@@ -75,12 +92,12 @@ export function buildStreet(data: CityData, materials: Materials, shared: Shared
     part(box(1.92, 0.07, deep - 0.05), STONE, { at: [0, -0.1, deep / 2 - 0.03] }),
   ]
   const rail = (deep: number): THREE.BufferGeometry[] => [
-    part(new THREE.PlaneGeometry(2, 1), ownBars, { at: [0, 0.5, deep] }),
     part(box(2, 0.035, 0.05), own(), { at: [0, 0.98, deep] }),
-    ...[-1, 1].flatMap((x) => [
-      part(new THREE.PlaneGeometry(deep, 1), ownBars, { at: [x, 0.5, deep / 2], turn: [0, Math.PI / 2, 0] }),
-      part(box(0.05, 0.035, deep), own(), { at: [x, 0.98, deep / 2] }),
-    ]),
+    ...[-1, 1].map((x) => part(box(0.05, 0.035, deep), own(), { at: [x, 0.98, deep / 2] })),
+  ]
+  const bars = (deep: number): THREE.BufferGeometry[] => [
+    part(new THREE.PlaneGeometry(2, 1), ownBars, { at: [0, 0.5, deep] }),
+    ...[-1, 1].map((x) => part(new THREE.PlaneGeometry(deep, 1), ownBars, { at: [x, 0.5, deep / 2], turn: [0, Math.PI / 2, 0] })),
   ]
   const wallRail = (deep: number): THREE.BufferGeometry[] => [
     part(box(2, 0.86, 0.09), own(), { at: [0, 0.43, deep] }),
@@ -109,20 +126,18 @@ export function buildStreet(data: CityData, materials: Materials, shared: Shared
       part(box(2.08, 0.1, deep + 0.1), own(0.9), { at: [0, 2.7, deep / 2] }),
     ])
   }
+  // What can be seen through goes apart: blended all together, slabs and miradores were drawn in full however much hid them.
   const fronts = [
     [...slab(0.55), ...rail(0.55)], [...slab(0.9), ...rail(0.9)], [...slab(1), ...wallRail(1)], [...slab(1), ...glassRail(1)],
-  ].map((parts) => new Crowd(weld(parts), materials.railing, 1400, true))
-  fronts.push(...[false, true].map((lit) => new Crowd(mirador(lit), materials.railing, 500, true)))
+  ].map((parts) => new Crowd(weld(parts), materials.balcony, 1400, true))
+  fronts.push(...[false, true].map((lit) => new Crowd(mirador(lit), materials.balcony, 500, true)))
+  const grilles = [bars(0.55), bars(0.9)].map((parts) => new Crowd(weld(parts), materials.railing, 1400, true))
 
-  const trees = buildTrees(data, materials, shared, small)
-  group.add(trees.group)
-
-  const all = [masts, lanterns, pairs, ...fronts]
+  const all = [masts, lanterns, pairs, ...fronts, ...grilles]
   for (const crowd of all) group.add(crowd.mesh)
 
   let lastX = Infinity, lastZ = Infinity
-  const update = (eye: THREE.Vector3, camera?: THREE.Camera): void => {
-    trees.update(eye, camera)
+  const update = (eye: THREE.Vector3): void => {
     if (Math.hypot(eye.x - lastX, eye.z - lastZ) < 7) return
     lastX = eye.x
     lastZ = eye.z
@@ -138,7 +153,7 @@ export function buildStreet(data: CityData, materials: Materials, shared: Shared
       })
       balconies.around(x, z, 0, 80 * reach, (o) => {
         const d = balconies.data, front = new Facade(data.facades, d[o + 6]!), kind = d[o + 5]!
-        fronts[kind]!.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, kind > 3 ? front.joinery : front.railing)
+        for (const crowd of [fronts[kind]!, grilles[kind]]) crowd?.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, kind > 3 ? front.joinery : front.railing)
       })
     }
     for (const crowd of all) crowd.finish()

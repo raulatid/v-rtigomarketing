@@ -195,8 +195,13 @@ class Grove {
   }
 }
 
-export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean): { group: THREE.Group; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
-  const group = new THREE.Group(), painted = paintBoughs(small ? 256 : 512, small ? 192 : 384), grown = grow()
+/** One tree of each kind and the leaves of all of them: it needs nothing of the city, and is done while that comes down. */
+export const plant = (small: boolean) => ({ painted: paintBoughs(small ? 256 : 512, small ? 192 : 384), grown: grow() })
+export type Planted = ReturnType<typeof plant>
+
+/** `nearby`: the ones with leaves, and the grass; nobody sees them from the air. */
+export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown }: Planted): { group: THREE.Group; nearby: THREE.Group; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
+  const group = new THREE.Group(), nearby = new THREE.Group()
   shared.uLeaves.value = painted.flat
   const zoom = { value: 1700 }, uniforms = { ...materials.leaf.uniforms, ...kindsOf(grown), uBoughs: { value: painted.boughs }, uZoom: zoom }
   // Leaves are cut by the samples of each pixel instead of all or nothing. The canvas must stay
@@ -216,9 +221,9 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
   // The camera has them taken before it first draws one.
   pictures.mesh.onBeforeRender = pictures.solid!.onBeforeRender = (renderer) => far.develop(renderer)
   const all = [...near, ...mid, ...lights.filter((one) => one !== null), poles, pictures]
-  for (const { mesh, solid } of all) group.add(mesh, ...(solid ? [solid] : []))
+  for (const grove of all) (grove === pictures ? group : nearby).add(grove.mesh, ...(grove.solid ? [grove.solid] : []))
   const lawn = buildLawn(data, uniforms)
-  group.add(lawn.group)
+  nearby.add(lawn.group)
 
   const last = new THREE.Vector3(Infinity, 0, 0), sight = new Sight()
   const by = (a: readonly [number, number], b: readonly [number, number]): number => a[0] - b[0]
@@ -256,5 +261,5 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
     for (const [, o] of off.sort(by)) pictures.add(rows, o)
     for (const grove of all) grove.finish()
   }
-  return { group, update }
+  return { group, nearby, update }
 }

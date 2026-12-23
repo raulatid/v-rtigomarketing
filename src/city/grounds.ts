@@ -34,12 +34,28 @@ export const onDyke = (x: number, z: number, room = 0): boolean => {
   const { along, aside } = byDyke(x, z)
   return aside > DYKE_NORTH - room && aside < DYKE_SOUTH + room && along > 0
 }
-/** Corner to corner, where `landmarks/` has built and the map or the photograph had a tree or a lamp: the pool of Santa Clara and three of its walls. */
-const CLEARED: readonly (readonly [number, number, number, number])[] = [[-177, -430, -164.5, -400], [-193, -446, -189, -438], [-139, -442, -136, -438], [-136.5, -400, -135, -397]]
+/** Corner to corner, where `landmarks/` has built and the map or the photograph had a tree or a lamp: the end of the roundabout by the Malecón, the pool of Santa Clara and three of its walls. */
+const CLEARED: readonly (readonly [number, number, number, number])[] = [[-424, 128.5, -421.5, 130], [-177, -430, -164.5, -400], [-193, -446, -189, -438], [-139, -442, -136, -438], [-136.5, -400, -135, -397]]
 const cleared = (x: number, z: number): boolean => CLEARED.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
 export const setByHand = (x: number, z: number): boolean => inGlorieta(x, z, -58, 63, -9.4, 18.5) || onDyke(x, z, 0.7) || cleared(x, z)
 
-/** x z, which way it leans and its kind, five numbers a lamp: 1 the iron lantern, 2 the post of two lanterns on the dyke. */
+/**
+ * The roadway of the Puente Viejo, that the packed ground leaves paved from side
+ * to side like the rest of its deck: its middle line from north to south and
+ * half its width, off the aerial photograph.
+ */
+export const OLD_BRIDGE = { from: [-270.7, 158], to: [-255.9, 210.8], half: 3.3 } as const
+/** Asphalt that goes over a pavement stands this high (`roads.ts`), and comes down to the street in so many metres. */
+export const LAID = 0.03, SLOPE = 1.6
+/** How far above the street the wheels go there. */
+export function raised(x: number, z: number): number {
+  const { from: [x0, z0], to: [x1, z1], half } = OLD_BRIDGE
+  if (z < z0 || z > z1 || x < x0 - half - 1 || x > x1 + half + 1) return 0
+  const l = Math.hypot(x1 - x0, z1 - z0), s = ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / l, aside = Math.abs((x - x0) * (z1 - z0) - (z - z0) * (x1 - x0)) / l
+  return aside > half + 0.5 ? 0 : (LAID + 0.13) * Math.min(1, Math.max(0, Math.min(s, l - s) / SLOPE))
+}
+
+/** x z, which way it leans and its kind, five numbers a lamp: 0 the tall mast with its arm, 1 the iron lantern, 2 the post of two lanterns on the dyke. */
 export function ownLamps(): number[] {
   const out: number[] = []
   for (const [u, d] of [[-37, 7.3], [-23, 7.3], [-9.6, 7.3], [12, 8.6], [24.5, 8.6], [37.6, 8.6], [-42.2, -4], [-9.2, 2.6], [7.4, -3], [12, -2.2], [37.6, -2.2], [-44, 12.6], [-30, 13], [-16, 13], [14, 14], [28, 14], [48, -2.5], [48, 11.5]] as const) out.push(...glorietaAt(u, d), 0, 1, 1)
@@ -52,6 +68,8 @@ export function ownLamps(): number[] {
     for (; t < l - 6; t += 19) out.push(a[0] + ux * t - uz * (DYKE_SOUTH - 1), a[1] + uz * t + ux * (DYKE_SOUTH - 1), ux, uz, 2)
     carry = t - l
   })
+  // Two arms on one mast, over the islet of the roundabout (`landmarks/plano.ts`).
+  out.push(-418.4, 130.5, 0.12, -0.99, 0, -418.4, 130.5, -0.12, 0.99, 0)
   // Those that flank the gates, on the first landing.
   out.push(-460.6, 189.4, 0.33, 0.94, 2, -463.8, 179.2, 0.33, 0.94, 2)
   return out
