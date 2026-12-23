@@ -29,6 +29,7 @@ import { almodovar } from './santoDomingoPalace'
 import { plaza } from './santoDomingoPlaza'
 import { flowerFountain, fountains, immaculate } from './squares'
 import { santaClara } from './santaClara'
+import { riverTiles, RING_TILES, tiles, TORNEL_TILES, TOWERS_TILES } from './tiles'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
@@ -90,10 +91,11 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('puente', oldBridge)
   // Apart from the bridge: each by itself falls out of the opening view, and the two together do not.
   carve('amarilla', yellowHouse)
-  carve('tornel', tornel)
+  // Each with the roofs of tile of the houses round it.
+  carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES) })
   carve('constancia', constancia)
-  carve('atalayas', atalayas)
-  carve('condomina', condomina)
+  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES) })
+  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES) })
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
   carve('ribera', riverside)
@@ -102,6 +104,6 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('flores', flowerFountain)
   carve('inmaculada', immaculate)
   carve('santodomingo', (m) => { houses(m); plaza(m) })
-  carve('flomesta', flomesta)
+  carve('flomesta', (m) => { flomesta(m); riverTiles(m) })
   return all
 }
