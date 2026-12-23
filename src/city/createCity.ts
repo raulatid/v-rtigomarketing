@@ -220,31 +220,44 @@ export async function createCity(options: CityOptions) {
     }
     order({ modest: small })
   })
-  let whole: Promise<void> | null = null, complete = false
-  const finish = (): Promise<void> => (whole ??= (async () => {
+  let gathered: Promise<void> | null = null, whole: Promise<void> | null = null, complete = false
+  /** Nobody has a hand on the city, nor is anybody on the way to anywhere. */
+  const still = (): boolean => landing >= 1 && visits.id === null && performance.now() - touched > QUIET
+  const unhurried = async (): Promise<void> => { do await nextPicture(); while (!still()) }
+  /** Every piece in its place. */
+  const gather = (): Promise<void> => (gathered ??= (async () => {
     const lit = data.light.slice()
     await arrivals.all()
     // Some brought their own lamps: the map of the light goes to the card again.
     if (lit.some((value, i) => value !== data.light[i])) light.needsUpdate = true
     await polish()
-    if (!small) {
-      const near = [materials.ground, materials.monument, materials.lace]
-      const samples = [tiles.group.children.find((one) => (one as THREE.Mesh).material === materials.farGround), landmarks.children[0], landmarks.children[0]]
-      const all = new THREE.Group().add(...near.map((material, i) => new THREE.Mesh((samples[i] as THREE.Mesh).geometry, material)))
-      await writeShaders({ renderer, camera, rest: nextPicture }, all, scene)
-      // And drawn with once, on something small, or the first street would stop to wait for them.
-      await arrivals.sendAll(all)
-    }
-    materials.beside.ready = !small
     complete = true
   })().catch((error: unknown) => console.error('[city] it stays as it is', error)))
+  /**
+   * The long shaders, for what is seen from close by. Each is the longest stop there is: one at a time, and only with nobody
+   * turning the city. Until they are here the short ones are drawn.
+   */
+  const sharpen = async (): Promise<void> => {
+    if (small) return
+    const near = [materials.ground, materials.monument, materials.lace]
+    const samples = [tiles.group.children.find((one) => (one as THREE.Mesh).material === materials.farGround), landmarks.children[0], landmarks.children[0]]
+    for (const [i, material] of near.entries()) {
+      const one = new THREE.Mesh((samples[i] as THREE.Mesh).geometry, material)
+      await unhurried()
+      await writeShaders({ renderer, camera, rest: unhurried }, one, scene)
+      // And drawn with once, on something small, or the first street would stop to wait for it.
+      await arrivals.sendAll(one)
+    }
+    materials.beside.ready = !spared
+  }
+  const finish = (): Promise<void> => (whole ??= gather().then(sharpen).catch((error: unknown) => console.error('[city] it stays as it is', error)))
 
   // --- What only the street needs -------------------------------------------------------
   // The pavements' furniture and those on foot: fetched and built the first time somebody goes down there, so
   // whoever stays in the air never pays for them.
   let furniture: import('./furniture').Furniture | null = null, dressing: Promise<void> | null = null
   const dress = (): Promise<void> => (dressing ??= (async () => {
-    const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds'), finish()])
+    const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds'), gather()])
     const benches = await buildFurniture(data, materials, small, breathe)
     await breathe()
     const people = buildPeople(paths, terrain, materials, small)
@@ -369,7 +382,7 @@ export async function createCity(options: CityOptions) {
 
   // --- The three buildings that open ----------------------------------------------------
   const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small, warm: arrivals.sendAll }, {
-    quiet: () => complete && landing >= 1 && performance.now() - touched > QUIET,
+    quiet: () => complete && still(),
     onVisit: (state) => options.onVisit?.(state),
     onChoose: (id, index) => options.onChoose?.(id, index),
     onOut(x, z) {
@@ -555,7 +568,7 @@ export async function createCity(options: CityOptions) {
     nameAt: createNamer(paths),
     resize, step, near, draw, settle, air, enter,
     /** Has a building made ready while nobody touches anything, so that going in is only flying there. */
-    expect: <K extends VenueId>(id: K, items: Items[K]): Promise<void> => finish().then(() => visits.expect(id, items)),
+    expect: <K extends VenueId>(id: K, items: Items[K]): Promise<void> => gather().then(() => visits.expect(id, items)),
     /** Pixels drawn, for whoever measures. */
     get pixels(): number { return quality.pixels },
     run(on: boolean): void {
