@@ -11,7 +11,8 @@ const FLICK = { within: 650, over: 44 }
 /**
  * Murcia from above, in the hand: a drag turns it, the wheel or two fingers
  * bring it closer, the right button or two fingers move over it, and a tap
- * goes to where it lands. Pressed on one of the buildings that open, it opens:
+ * goes to where it lands, or up to the window it lands on if there is somebody
+ * worth seeing in it (`closeups.ts`). Pressed on one of the buildings that open, it opens:
  * from then on the same hand is the building's, until it is left.
  */
 export function useAirControls(city: City | null, surface: HTMLElement | null, active: boolean, onEnter: (id: VenueId) => void): void {
@@ -26,7 +27,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       return [((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2]
     }
     const point = (event: PointerEvent): void => {
-      const hit = visits.id ? visits.over(...at(event)) : air.over(...at(event)) !== null
+      const hit = visits.id ? visits.over(...at(event)) : air.over(...at(event)) !== null || air.worth(...at(event))
       surface.style.cursor = hit ? 'pointer' : ''
     }
     const spread = (): { x: number; y: number; wide: number } => {
@@ -109,6 +110,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
         event.preventDefault()
         return
       }
+      if (event.key === 'Escape') { if (air.back()) event.preventDefault(); return }
       const turn = KEYS[event.key]
       if (turn) air.turn(...turn)
       else if (event.key === '+') air.zoom(0.8)

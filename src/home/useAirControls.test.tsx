@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { City } from '../city/createCity'
 import { useAirControls } from './useAirControls'
 
-const air = { turn: vi.fn(), zoom: vi.fn(), pan: vi.fn(), over: vi.fn(() => 'services'), away: vi.fn(), visit: vi.fn(), point: vi.fn() }
+const air = { turn: vi.fn(), zoom: vi.fn(), pan: vi.fn(), over: vi.fn(() => 'services'), away: vi.fn(), visit: vi.fn(), point: vi.fn(), worth: vi.fn(() => false), back: vi.fn(() => true) }
 const visits = { id: null as string | null, turn: vi.fn(), release: vi.fn(), press: vi.fn(), over: vi.fn(), go: vi.fn(), leave: vi.fn() }
 const city = { air, visits } as unknown as City, enter = vi.fn()
 let surface: HTMLElement, root: Root

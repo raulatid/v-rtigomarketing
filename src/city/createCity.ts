@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { createArrivals, createVanguard } from './arrivals'
 import { buildChristmas } from './christmas'
+import { createCloseups } from './closeups'
 import type { CityData } from './cityWorker'
 import type { Extra, ExtraHost } from './extra'
 import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
@@ -56,6 +57,8 @@ export interface CityOptions {
   onVisit?(state: VisitState | null): void
   /** Pressed what a building has in front. */
   onChoose?(id: VenueId, index: number): void
+  /** Up at one of the windows worth going up to, or back in the air. */
+  onNear?(near: boolean): void
 }
 
 /**
@@ -358,21 +361,40 @@ export async function createCity(options: CityOptions) {
     }
     return orbit
   }
-  const sight = new THREE.Vector3()
+  const sight = new THREE.Vector3(), closeups = createCloseups(camera, data.wallList, options.still)
+  /** From a window back to where the city was being looked at from. */
+  const back = (): boolean => {
+    if (!closeups.on) return false
+    closeups.drop()
+    rise()
+    options.onNear?.(false)
+    return true
+  }
+  /** The same, for whoever goes on to somewhere else. */
+  const forget = (): void => { if (closeups.on) { closeups.drop(); options.onNear?.(false) } }
   let pointed: VenueId | null = null
   const air = {
-    turn: (right: number, down: number): void => hold().turn(right, down),
-    zoom: (times: number): void => hold().zoom(times),
-    pan: (right: number, down: number): void => hold().pan(right, down),
+    turn: (right: number, down: number): void => { if (closeups.on) closeups.lean(right, down); else hold().turn(right, down) },
+    zoom: (times: number): void => { if (!closeups.on) hold().zoom(times); else if (!closeups.zoom(times)) back() },
+    pan: (right: number, down: number): void => { if (!closeups.on) hold().pan(right, down) },
     /** The building that opens, if there is one under that point of the picture (-1 to 1 both ways). Its searchlights answer. */
     over(right: number, up: number): VenueId | null {
+      if (closeups.on) return (pointed = null)
       return (pointed = beacons.under(right, up, canvas.clientHeight, camera.aspect) ?? venueUnder(camera.position, sight.set(right, up, 0.5).unproject(camera).sub(camera.position)))
     },
+    /** Whether a press there goes up to a window. */
+    worth: (right: number, up: number): boolean => closeups.under(right, up, canvas.clientHeight, small) !== null,
+    /** Leaves the window one is at. False if there is none. */
+    back,
     away(): void { pointed = null },
     /** Named somewhere else, as in the header: its searchlights answer the same. */
     point(id: VenueId | null): void { pointed = id },
     /** Goes to the ground under a point of the picture, and somewhat closer to it. */
     visit(right: number, up: number): void {
+      // Up at a window, a press is the way out; on the way there, the second half of a double one.
+      if (closeups.on) { if (!closeups.moving) back(); return }
+      const window = closeups.under(right, up, canvas.clientHeight, small)
+      if (window) { hold(); closeups.go(window); options.onNear?.(true); return }
       sight.set(right, up, 0.5).unproject(camera).sub(camera.position)
       if (sight.y > -0.02 * sight.length()) return
       const share = camera.position.y / -sight.y
@@ -426,6 +448,7 @@ export async function createCity(options: CityOptions) {
   }
   const enter = <K extends VenueId>(id: K, items: Items[K]): void => {
     pointed = null
+    forget()
     if (riding) { riding = false; resize() }
     // Its square has its lamps, its terraces and its benches.
     if (id === 'services') void dress().catch(() => {})
@@ -479,14 +502,14 @@ export async function createCity(options: CityOptions) {
       options.onRide?.(ride)
     } else {
       under = pointed
-      if (held) hover(elapsed)
+      if (closeups.on) { closeups.step(elapsed); if (closeups.moving) touched = performance.now() } else if (held) hover(elapsed)
       else {
         if (!options.still) tour += elapsed
         fly(tour)
       }
       shared.uBeam.value.w = 0
     }
-    beacons.update(elapsed, !riding && visits.id === null, under, camera)
+    beacons.update(elapsed, !riding && visits.id === null && !closeups.on, under, camera)
     camera.updateMatrixWorld()
     if (visits.indoors) return
     inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()

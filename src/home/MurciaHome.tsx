@@ -63,6 +63,8 @@ export function MurciaHome() {
   const [riding, setRiding] = useState(false)
   const [boarding, setBoarding] = useState(false)
   const [visit, setVisit] = useState<VisitState | null>(null)
+  /** Up at one of the windows of the city. */
+  const [near, setNear] = useState(false)
   const [open, setOpen] = useState<Open>(null)
   const [contactOpen, setContactOpen] = useState(false)
   const [contactRequest, setContactRequest] = useState(0)
@@ -97,6 +99,7 @@ export function MurciaHome() {
       void curtain.lift(true)
       city?.run(false)
       setVisit(null)
+      setNear(false)
       setRiding(false)
       setLoaded(null)
       setFailed(true)
@@ -123,6 +126,7 @@ export function MurciaHome() {
           onProgress: (value) => { curtain.progress(value); if (SCOOTER && !gone) setShare(value) },
           onRide: ({ x, z, yaw }) => onRide.current?.(x, z, yaw),
           onVisit: (state) => { if (!gone) setVisit(state) },
+          onNear: (is) => { if (!gone) setNear(is) },
           onChoose: (id, index) => onChoose.current?.(id, index),
         })
         if (gone) { city.dispose(); return }
@@ -313,6 +317,11 @@ export function MurciaHome() {
 
           {visit?.id === 'services' && content.services[visit.index] && (
             <ServiceAct act={content.services[visit.index]!} busy={busy || !visit.inside} onAsk={ask} onTurn={(way) => city?.visits.go(way)} />
+          )}
+          {near && !visit && (
+            <div className="home-visit" data-away={busy}>
+              <button type="button" className="home-visit__leave" aria-label="Volver a la ciudad" title="Esc" onClick={() => city?.air.back()}><CloseIcon /></button>
+            </div>
           )}
           {visit && (
             <div className="home-visit" data-show={visit.id} data-away={busy || !visit.inside}>
