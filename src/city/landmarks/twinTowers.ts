@@ -1,8 +1,9 @@
 /**
  * The Torres Gemelas Fuertes, in Las Atalayas: each a bowed front of blue glass, a concrete pylon standing before
- * it with a spire on top, and between the two the cube that carries the sign. One is the other seen in a mirror.
+ * it with a spire on top, and between the two the cube that carries the group's sign. One is the other seen in a mirror.
  * At night the pylons are washed in electric blue and a line of neon draws the glass and the spires.
  */
+import { BIRD, RISE, WORD } from './fuertesMark'
 import { type Flood, IRON, type Mason, paint, type Point } from './mason'
 
 /** Corners on the cadastral plan, named the same way in both towers. */
@@ -77,7 +78,7 @@ export function twinTowers(m: Mason): void {
   const concrete = paint(0xc9c6be, 'plaster'), white = paint(0xf4f4f2, 'plaster'), blue = paint(0x173a80, 'curtain'), joint = paint(0x5f6170, 'plaster')
   // Its concrete, as blue light leaves it.
   const lit = paint(0x9aa0c4, 'plaster')
-  const line = paint(0x7f92ff, 'glow'), red = paint(0xff1a12, 'glow'), pale = paint(0xe8e4ff, 'glow')
+  const line = paint(0x7f92ff, 'glow'), red = paint(0xe0120c, 'glow'), pale = paint(0xf6f2ff, 'glow'), gold = paint(0xffd873, 'glow')
   for (const plan of TOWERS) {
     const { pylon, along, inwards, front, middle, cube, body } = shape(plan)
     m.flood = NIGHT
@@ -109,19 +110,24 @@ export function twinTowers(m: Mason): void {
     m.at(middle, plus(middle, [along, 1]))
     m.turned(0, 0, SPIRE - 0.3, [[0.09, 0], [0.05, 2.6], [0, 2.7]], IRON, 6)
 
-    // The cube, and on its outer faces the red triangle that is seen from half the city.
-    m.flood = { colour: [0.12, 0.14, 0.5], from: [GLASS_TOP - 1], reach: 30 }
-    walls(m, cube, GLASS_TOP - 1, PYLON_TOP - 0.6, white)
-    m.slab(cube, PYLON_TOP - 0.6, white)
+    // The cube, and on its outer faces the sign of Grupo Fuertes, lit from within: the triangle, its bird and the name.
+    const under = GLASS_TOP - 2, over = PYLON_TOP - 2.6
+    m.flood = { colour: [0.05, 0.06, 0.3], from: [under], reach: 30 }
+    walls(m, cube, under, over, white)
+    m.slab(cube, over, white)
     m.flood = NIGHT
     ring(cube).forEach((a, i, all) => {
       const b = all[(i + 1) % 4]!, l = m.at(a, b), out: Point = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
       if (out[0] * inwards[0] + out[1] * inwards[1] > 0.5 || out[0] * along[0] + out[1] * along[1] < -0.5) return
-      const c = l / 2, foot = GLASS_TOP + 0.4
-      const triangle = (r: number, lift: number, d: number, p: ReturnType<typeof paint>): void =>
-        m.quad([c - r, foot + lift, d], [c + r, foot + lift, d], [c, foot + lift + r * 1.95, d], [c, foot + lift + r * 1.95, d], p)
-      triangle(2.75, 0, 0.12, pale)
-      triangle(2.4, 0.2, 0.2, red)
+      const wide = 4.9, foot = under + 1.85
+      const placed = (ring: readonly number[]): Point[] => Array.from({ length: ring.length / 2 }, (_, k) => [l / 2 + ring[k * 2]! * wide, foot + ring[k * 2 + 1]! * wide])
+      const triangle = (more: number): Point[] => placed([-0.5 - more * 1.9, -more, 0.5 + more * 1.9, -more, 0, RISE + more * 1.75])
+      m.figure([triangle(0.026)], 0.12, pale)
+      m.figure([triangle(0)], 0.2, red)
+      m.figure(BIRD.map(placed), 0.3, gold)
+      m.least = 1
+      for (const letter of WORD) m.figure(letter.map(placed), 0.2, pale)
+      m.least = 0
     })
   }
   m.at([0, 0], [1, 0])

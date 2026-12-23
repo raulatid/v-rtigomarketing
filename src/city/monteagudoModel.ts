@@ -9,7 +9,7 @@ export const PLACE = { x: 2697, z: -4032 }
 export const TURN = Math.atan2(-PLACE.x, PLACE.z) - (213.8 * Math.PI) / 180
 
 export type Vec = readonly [number, number, number]
-export const ROCK = 0, EARTH = 1, BRICK = 2, CONCRETE = 3, STATUE = 4, HOUSE = 5, LAMP = 6, IRON = 7
+export const ROCK = 0, EARTH = 1, BRICK = 2, CONCRETE = 3, STATUE = 4, HOUSE = 5, LAMP = 6, IRON = 7, TREE = 8
 
 export const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t
@@ -39,9 +39,9 @@ const REACH: readonly (readonly number[])[] = [
   [14, 28, 37, 45, 60, 82, 88, 95, 112, 138, 168, 190, 220], [14, 27, 34, 41, 56, 85, 91, 95, 102, 124, 148, 178, 214],
   [14, 26, 31, 34, 44, 81, 87, 90, 94, 108, 130, 162, 208], [14, 23, 28, 31, 36, 62, 74, 78, 82, 98, 124, 154, 203],
   [14, 19, 25, 29, 33, 41, 50, 64, 78, 96, 116, 142, 190], [12, 16, 21, 25, 29, 33, 39, 51, 73, 89, 118, 142, 183],
-  [11, 13, 18, 22, 25, 28, 34, 47, 66, 87, 107, 136, 178], [10, 12, 16, 19, 22, 25, 31, 45, 64, 82, 116, 140, 190],
-  [10, 12, 15, 18, 21, 24, 30, 45, 65, 85, 120, 152, 200], [10, 12, 16, 19, 22, 25, 32, 47, 68, 85, 124, 152, 200],
-  [11, 14, 18, 21, 24, 28, 37, 53, 74, 97, 123, 155, 188], [11, 17, 22, 25, 28, 36, 47, 60, 79, 102, 127, 159, 193],
+  [11, 13, 18, 22, 25, 28, 34, 47, 66, 87, 107, 136, 178], [10, 13, 17, 20, 23, 26, 32, 45, 64, 82, 116, 140, 190],
+  [10, 14, 18, 20, 23, 26, 31, 45, 65, 85, 120, 152, 200], [10, 16, 20, 22, 24, 27, 33, 47, 68, 85, 124, 152, 200],
+  [11, 17, 21, 23, 26, 30, 38, 53, 74, 97, 123, 155, 188], [11, 19, 23, 26, 29, 37, 48, 60, 79, 102, 127, 159, 193],
   [11, 21, 25, 27, 32, 47, 62, 70, 84, 112, 132, 164, 201], [11, 24, 27, 29, 38, 60, 75, 80, 91, 118, 146, 176, 214],
   [11, 25, 28, 31, 44, 67, 82, 86, 97, 124, 152, 182, 220], [11, 25, 28, 31, 46, 70, 84, 88, 100, 125, 152, 180, 218],
   [11, 24, 27, 31, 45, 69, 82, 87, 97, 122, 148, 178, 215], [10, 23, 28, 35, 48, 64, 75, 85, 99, 125, 152, 182, 218],
@@ -64,9 +64,9 @@ export function groundAt(x: number, z: number): number {
 // --- The light --------------------------------------------------------------------------------
 export interface Flood { at: Vec; far: number; power: number }
 export interface Lights { castle: readonly Flood[]; christ: readonly Flood[]; street: readonly Flood[] }
-const AMBER: Vec = [1, 0.6, 0.25], PEARL: Vec = [1, 0.9, 0.74], SODIUM: Vec = [1, 0.5, 0.17]
+const AMBER: Vec = [1, 0.56, 0.21], PEARL: Vec = [1, 0.9, 0.74], SODIUM: Vec = [1, 0.5, 0.17]
 /** How much of them each thing gets, in the order of its names. */
-const GAIN = [0.34, 0.5, 0.5, 0.42, 0.56, 0.5, 0, 0.4] as const
+const GAIN = [0.42, 0.5, 0.62, 0.5, 0.56, 0.5, 0, 0.4, 0.3] as const
 /** Nothing over this is reached by a street lamp. */
 const STREET_TOP = 48
 
@@ -78,7 +78,7 @@ export interface Cloth {
 }
 
 /** Points there is room for. */
-const ROOM = 18000
+const ROOM = 26000
 const TURN_X = Math.cos(TURN), TURN_Z = Math.sin(TURN)
 const packed = (light: number): number => Math.min(255, Math.sqrt(light / 6) * 255)
 
@@ -167,10 +167,10 @@ export class Model {
     for (let i = 2; i < corners.length; i += 1) this.index.push(first, first + i - 1, first + i)
   }
 
-  /** A street lamp: it grows from its middle, so that far away it is still a whole pixel and does not blink. */
-  lamp([x, y, z]: Vec, power: number): void {
-    const own: Vec = [SODIUM[0] * power, SODIUM[1] * power, SODIUM[2] * power], first = this.count, r = 0.4
-    for (const [nx, ny, nz] of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]] as const) this.vertex([x + nx * r, y + ny * r, z + nz * r], nx, ny, nz, LAMP, 1, r, own)
+  /** Eight faces round a middle: a tree in a yard; or, if it burns by itself, a street lamp, which far away is still a whole pixel and does not blink. */
+  gem([x, y, z]: Vec, wide: number, high: number, kind: number, power = 0): void {
+    const own: Vec | undefined = power ? [SODIUM[0] * power, SODIUM[1] * power, SODIUM[2] * power] : undefined, first = this.count
+    for (const [nx, ny, nz] of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]] as const) this.vertex([x + nx * wide, y + ny * (power || ny > 0 ? high : high * 0.3), z + nz * wide], nx, ny, nz, kind, 1, power ? wide : 1, own)
     for (let k = 1; k <= 4; k += 1) this.index.push(first, first + k, first + (k % 4) + 1, first + 5, first + (k % 4) + 1, first + k)
   }
 
@@ -184,7 +184,7 @@ export class Model {
     }
     for (const [u0, v0, u1, v1, long] of [[-1, 1, 1, 1, wide], [1, 1, 1, -1, deep], [1, -1, -1, -1, wide], [-1, -1, -1, 1, deep]] as const) {
       const cols = ragged ? Math.max(2, Math.min(8, Math.round(long / 2))) : 1, rows = ragged || to - from > 6 ? 4 : 1
-      this.cloth(cols, rows, (i, j) => on(mix(u0, u1, i / cols), mix(v0, v1, i / cols), 1 - j / rows), { kind, flip: true, share: (_, j, p) => share * (ragged ? mix(0.7, 1.2, noise(p[0] * 0.3, p[1] * 0.22, p[2] * 0.3)) : 1) })
+      this.cloth(cols, rows, (i, j) => on(mix(u0, u1, i / cols), mix(v0, v1, i / cols), 1 - j / rows), { kind, flip: true, share: (_i, _j, p) => share * (ragged ? mix(0.7, 1.2, noise(p[0] * 0.3, p[1] * 0.22, p[2] * 0.3)) : 1) })
     }
     // The top, somewhat sunk between its edges.
     const cols = ragged ? 3 : 1

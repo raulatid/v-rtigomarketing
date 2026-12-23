@@ -1,0 +1,69 @@
+/**
+ * The trees that are too far to be worth their leaves: a card each, with a picture of the very tree that stands there when
+ * one comes closer. The pictures are taken once, from all round and from four heights, behind the curtain of the first
+ * frame; the light is not in them, only the shade of the leaves on one another.
+ */
+import * as THREE from 'three'
+import type { Grown } from './crownsGrow'
+import { CROWN_FRAGMENT, CROWN_VERTEX, CUT_FRAGMENT, CUT_VERTEX, FAR_FRAGMENT, FAR_VERTEX, ROUND, STOREYS } from './crownsShader'
+
+const PICTURES = ROUND * STOREYS
+type Uniforms = Record<string, THREE.IUniform>
+
+/** What the shaders have to know of every kind. */
+export const kindsOf = (grown: readonly Grown[]): Uniforms => ({
+  uCard: { value: grown.map(({ card }) => card) },
+  uBox: { value: grown.map(({ box, crowned }) => new THREE.Vector4(...box, crowned ? 1 : 0)) },
+  uModel: { value: grown.map(({ radius, height }) => new THREE.Vector2(1 / radius, 1 / height)) },
+})
+
+/** `opaque`: how the cards are cut, by the samples of each pixel. */
+export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; develop: (renderer: THREE.WebGLRenderer) => void } {
+  const side = small ? 96 : 160
+  const album = new THREE.WebGLArrayRenderTarget(side, side, PICTURES * grown.length, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false })
+  const material = new THREE.ShaderMaterial({ ...opaque, vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT })
+  material.uniforms = { ...uniforms, uPictures: { value: album.texture } }
+  material.addEventListener('dispose', () => album.dispose())
+
+  let taken = false
+  const develop = (renderer: THREE.WebGLRenderer): void => {
+    if (taken) return
+    taken = true
+    const atlas = new THREE.WebGLRenderTarget(side * 2 * ROUND, side * 2 * STOREYS, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+    const bake = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: CROWN_VERTEX, fragmentShader: CROWN_FRAGMENT, defines: { BAKE: '' } })
+    const box = { value: new THREE.Vector4() }, size = { value: new THREE.Vector3() }, frame = { value: 0 }
+    bake.uniforms = { ...uniforms, uBox: box, uSize: size }
+    const cut = new THREE.ShaderMaterial({ vertexShader: CUT_VERTEX, fragmentShader: CUT_FRAGMENT, uniforms: { uAtlas: { value: atlas.texture }, uFrame: frame }, depthTest: false, depthWrite: false })
+    const sitter = new THREE.InstancedBufferGeometry(), stage = new THREE.Mesh(sitter, bake), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), cut), eye = new THREE.Camera()
+    stage.frustumCulled = sheet.frustumCulled = false
+    sitter.instanceCount = PICTURES
+    // This may well be in the middle of another picture: everything is left as it was.
+    const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), mapping = renderer.toneMapping
+    renderer.toneMapping = THREE.NoToneMapping
+    renderer.setClearColor(0, 0)
+    grown.forEach(({ near, radius, height, box: [half, low, high], crowned }, kind) => {
+      sitter.index = near.index
+      for (const name of Object.keys(near.attributes)) sitter.setAttribute(name, near.getAttribute(name))
+      box.value.set(half, low, high, crowned ? 1 : 0)
+      size.value.set(radius, height, kind)
+      renderer.setRenderTarget(atlas)
+      renderer.state.buffers.depth.setMask(true)
+      renderer.clear()
+      renderer.render(stage, eye)
+      for (let i = 0; i < PICTURES; i += 1) {
+        frame.value = i
+        if (kind === grown.length - 1 && i === PICTURES - 1) album.texture.generateMipmaps = true
+        renderer.setRenderTarget(album, kind * PICTURES + i)
+        renderer.render(sheet, eye)
+      }
+    })
+    renderer.setClearColor(clear, alpha)
+    renderer.toneMapping = mapping
+    renderer.setRenderTarget(before)
+    atlas.dispose()
+    bake.dispose()
+    cut.dispose()
+    sheet.geometry.dispose()
+  }
+  return { material, develop }
+}

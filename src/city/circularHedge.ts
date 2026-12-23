@@ -60,7 +60,7 @@ void main() {
   if (dot(n, n) < 0.5) discard;
   vec3 N = normalize(n / vRadii); vec4 m = streetLight(vP.xz);
   float tilt = (found.y - 0.5) * 1.1 * (1.0 - far); vec3 L = normalize(N + vec3(sin(found.y * 40.0), 0.6, cos(found.y * 40.0)) * abs(tilt));
-  float y = vMiddle.y + n.y * vRadii.y, snow = smoothstep(0.42, 0.72, N.y + 0.35 * (noise(vP.xz * 3.0) - 0.5) - 0.12 * shell) * uSnow, top = 0.55 + 0.45 * L.y;
+  float y = vMiddle.y + n.y * vRadii.y, snow = 0.80 * smoothstep(0.66, 0.98, N.y + 0.95 * (noise(vP.xz * 2.3) - 0.62) - 0.16 * shell) * uSnow, top = 0.55 + 0.45 * L.y;
   vec3 tone = (red && shell > 0.5 ? vec3(0.05, 0.12, 0.035) : vTone) * mix(0.55 + 1.1 * found.y, 0.95, far) * (1.0 - 0.32 * shell * (1.0 - far)) * (0.75 + 0.45 * smoothstep(-0.2, 0.35, found.x));
   tone = mix(tone, vec3(0.70, 0.75, 0.84) * (0.8 + 0.35 * found.y), snow);
   // Darker underneath, where it nearly touches the ground.

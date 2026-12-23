@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { buildCorral } from './circularBeams'
 import { bushes } from './circularGarden'
+import { islandGround } from './circularGround'
 import { hedges } from './circularHedge'
 import { CENTRE, HOOP, plazaLamps, plazaWater } from './circularLamps'
 import { fountainSolids, market, treeSolids } from './circularSolids'
@@ -23,7 +24,8 @@ export function buildCircular(host: ExtraHost): Extra {
   const solids = new THREE.InstancedMesh(festive ? treeSolids(stalls) : fountainSolids(), materials.prop, 1)
   solids.setMatrixAt(0, new THREE.Matrix4().makeTranslation(CENTRE.x, 0, CENTRE.z))
   const garden = hedges(shared, bushes(), [CENTRE.x, CENTRE.z], 66), far = (solids.geometry.userData as { far?: number }).far ?? 0
-  object.add(solids, garden)
+  object.add(islandGround(shared, [CENTRE.x, CENTRE.z], 12.5), solids, garden)
+  object.children[0]!.updateMatrix()
   if (festive) {
     const corral = buildCorral(shared, clock)
     object.add(plazaLamps(shared, clock, corral.feet, stalls, small), corral.mesh)
@@ -36,10 +38,10 @@ export function buildCircular(host: ExtraHost): Extra {
     spill(data.light, [CENTRE.x, CENTRE.z], 24, [0.5, 0.52, 0.5])
   }
   for (const child of object.children) child.matrixAutoUpdate = false
-  return { object, update: (_seconds, elapsed, eye) => {
-    if (!still) clock.value += elapsed
-    const near = Math.hypot(eye.x - CENTRE.x, eye.z - CENTRE.z) < 520
-    garden.visible = near
-    solids.geometry.setDrawRange(0, near ? Infinity : far)
-  } }
+  // From the other end of the city one tells the tree, not its garden. By the camera that draws, not by the clock: a still picture has to be right too.
+  const bushy = garden.geometry as THREE.InstancedBufferGeometry, many = bushy.instanceCount
+  solids.onBeforeRender = (_renderer, _scene, camera) => solids.geometry.setDrawRange(0, afar(camera) ? far : Infinity)
+  garden.onBeforeRender = (_renderer, _scene, camera) => { bushy.instanceCount = afar(camera) ? 0 : many }
+  return { object, update: (_seconds, elapsed) => { if (!still) clock.value += elapsed } }
 }
+const afar = ({ matrixWorld: { elements: e } }: THREE.Camera): boolean => Math.hypot(e[12]! - CENTRE.x, e[13]!, e[14]! - CENTRE.z) > 620

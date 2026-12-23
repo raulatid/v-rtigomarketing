@@ -19,24 +19,26 @@ export const DOORS = PORCH.out - PORCH.deep
 export const STEPS = 18
 export const onArch = (i: number): Point => { const a = Math.PI * (1 - i / STEPS); return [Math.cos(a) * (PORCH.w / 2), PORCH.top - PORCH.arch + Math.sin(a) * PORCH.arch] }
 
-const STONE = paint(0xcabda4, 'plaster'), COURSED = paint(0xbcb0a0, 'ashlar'), CREAM = paint(0xcfc4b0), PLASTER = paint(0xa87260, 'plaster'), DADO = paint(0x6e2f28, 'plaster'), WHITE = paint(0xeae4d6, 'lacquer'), BRASS = paint(0xd0a048, 'metal'), LAMP = paint(0xe8b06a, 'glow'), ZINC = paint(0xc3cad0, 'metal')
-const GLAZED = paint(0xe8e2d4, 'pane'), GRANITE = paint(0x8f8c88), SLATE = paint(0x8a8076, 'slate'), MAT = paint(0x7d6142, 'plaster')
+const STONE = paint(0xcabda4, 'plaster'), COURSED = paint(0xbcb0a0, 'ashlar'), CREAM = paint(0xcfc4b0), PLASTER = paint(0xa87260, 'plaster'), DADO = paint(0x6e2f28, 'plaster'), WOOD = paint(0x66422a, 'lacquer'), BRASS = paint(0xd0a048, 'metal'), LAMP = paint(0xe8b06a, 'glow'), ZINC = paint(0xc3cad0, 'metal')
+const GLAZED = paint(0xe8e2d4, 'pane'), GRANITE = paint(0x8f8c88), SLATE = paint(0x8a8076, 'slate'), MAT = paint(0x7d6142, 'plaster'), SNOW = paint(0xdfe6f0, 'plaster')
 
 type Local = readonly [number, number, number]
 /** The lantern of a bay, and the round lamp under the canopy in front of it. */
 const LANTERN = { y: 3.55, d: -0.45 } as const, GLOBE = { y: 5.5, d: PORCH.out + 1.7 } as const
 
 /** What reaches a spot of the porch: little of the sky, less of the floodlights the deeper it is, and its own lanterns. */
-function sheltered(c: number, bounce: number): (u: number, y: number, d: number) => Wear {
-  return (u, y, d) => {
+function sheltered(c: number, bounce: number): (u: number, y: number, d: number, facing: Local) => Wear {
+  return (u, y, d, [nu, ny, nd]) => {
     let lamp = 0
+    /** A lamp at that distance: little of it goes round a corner. */
+    const from = (x: number, h: number, z: number, power: number, near: number, reach = 1): number => { const far = x * x + h * h + z * z; return (power * (0.16 + 0.84 * Math.max(0, x * nu + h * ny + z * nd) / Math.sqrt(far + 0.01))) / (near + far * reach) }
     for (const bay of PORCH.bays) {
-      const x = (u - c - bay) ** 2, inside = x + (y - LANTERN.y - 0.25) ** 2 + (d - LANTERN.d) ** 2, under = x + (y - GLOBE.y) ** 2 + (d - GLOBE.d) ** 2
       // The wall between two bays keeps the light of each to itself.
-      lamp += (Math.abs(u - c - bay) > PORCH.w / 2 + 0.05 && d < PORCH.out - 0.05 ? 0 : 1.15 / (0.45 + inside)) + (d < 0 ? 0.35 : 1) * (1.5 / (0.5 + under))
+      const x = c + bay - u
+      lamp += (Math.abs(x) > PORCH.w / 2 + 0.05 && d < PORCH.out - 0.05 ? 0 : from(x, LANTERN.y + 0.2 - y, LANTERN.d - d, 1.25, 0.3)) + (d < 0 ? 0.35 : 1) * from(x, GLOBE.y - y, GLOBE.d - d, 1.9, 0.9, 0.4)
     }
-    const deep = Math.max(0, Math.min(1, (PORCH.out - d) / 2.4)), shade = d < PORCH.out + 3.2 && y < 5.9 && Math.abs(u - c) < 7.7 ? 0.24 - 0.08 * deep : 1
-    return { light: (0.8 - 0.62 * deep) / shade, shade, faded: 0, lamp: bounce + lamp * 0.42 }
+    const deep = Math.max(0, Math.min(1, (PORCH.out - d) / 2.4)), out = y < 5.9 ? Math.max(0, Math.min(1, Math.max((d - PORCH.out - 2.2) / 2.2, (Math.abs(u - c) - 6.6) / 2.2))) : 1, shade = 0.24 - 0.08 * deep + 0.76 * out * out * (3 - 2 * out)
+    return { light: (0.8 - 0.62 * deep) / shade, shade, faded: 0, lamp: bounce + lamp * 0.62 }
   }
 }
 /** Draws what is under the lanterns of the porch that has its middle at `c`. */
@@ -60,7 +62,7 @@ export function gateLeaf(m: Mason, hinge: number, to: 1 | -1, d: number): void {
     for (const [a, b, low, high] of [[0.17, w - 0.16, 0.22, 0.26], [0.17, w - 0.16, 0.74, 0.78], [0.17, 0.21, 0.26, 0.74], [w - 0.2, w - 0.16, 0.26, 0.74]] as const) box(a, b, low, high, 0.024)
     const middle = hinge + to * (w / 2)
     for (let i = 0; i < 8; i += 1) { const a = (i / 8) * Math.PI * 2, x = middle + Math.cos(a) * 0.1, y = 0.5 + Math.sin(a) * 0.1; m.quad([x - 0.035, y, d + 0.022], [x, y - 0.035, d + 0.022], [x + 0.035, y, d + 0.022], [x, y + 0.035, d + 0.022], IRON) }
-    m.turned(middle, d + 0.012, 0.45, [[0, 0], [0.045, 0.02], [0.05, 0.05], [0.045, 0.08], [0, 0.1]], BRASS, 8, 0, 0.6)
+    m.turned(middle, d + 0.012, 0.45, [[0, 0], [0.028, 0.006], [0.045, 0.022], [0.05, 0.05], [0.045, 0.078], [0.028, 0.094], [0, 0.1]], BRASS, 14, 0, 0.6)
     const bars = 9, at = (k: number): number => hinge + to * (0.05 + ((w - 0.095) * k) / bars)
     for (let i = 1; i < bars; i += 1) {
       const u = at(i)
@@ -76,6 +78,19 @@ export function gateLeaf(m: Mason, hinge: number, to: 1 | -1, d: number): void {
       for (let k = 0; k < 4; k += 1) { const a = (k + 0.5) * (Math.PI / 2); m.ring(u + Math.cos(a) * 0.085, 1.58 + Math.sin(a) * 0.085, 0.052, 0.014, d - 0.007, d + 0.007, IRON) }
       m.turned(u, d, 1.555, [[0, 0], [0.024, 0.01], [0.024, 0.04], [0, 0.05]], BRASS, 6)
     }
+    // What the wind has left on it: a thread of snow along every bar, broken here and there.
+    const least = m.least
+    m.least = 2
+    for (const [y, t, k] of [[0.965, 0.028, 1], [2.245, 0.028, 2.3], [y1 - 0.005, 0.028, 3.7]] as const) {
+      const n = 26, thick = (i: number): number => Math.max(0, 0.006 + 0.012 * Math.sin(i * 1.9 * k + hinge) + 0.009 * Math.sin(i * 0.73 + k * 5)) * (i % n ? 1 : 0)
+      for (let i = 0; i < n; i += 1) {
+        const p = hinge + to * (0.055 + ((w - 0.1) * i) / n), q = hinge + to * (0.055 + ((w - 0.1) * (i + 1)) / n), [l, r, hl, hr] = to > 0 ? [p, q, thick(i), thick(i + 1)] : [q, p, thick(i + 1), thick(i)]
+        if (hl + hr < 0.004) continue
+        m.quad([l, y, d + t], [r, y, d + t], [r, y + hr, d + t * 0.5], [l, y + hl, d + t * 0.5], SNOW)
+        m.quad([l, y + hl, d + t * 0.5], [r, y + hr, d + t * 0.5], [r, y, d - t], [l, y, d - t], SNOW)
+      }
+    }
+    m.least = least
     // Its lock.
     box(w - 0.16, w - 0.02, 1.16, 1.34, 0.034)
     m.turned(hinge + to * (w - 0.1), d + 0.045, 1.22, [[0, 0], [0.018, 0.01], [0.018, 0.05], [0, 0.06]], BRASS, 6)
@@ -94,24 +109,41 @@ function pane(m: Mason, u0: number, u1: number, y0: number, y1: number, d: numbe
 /** The door of a bay as its glass knows it: from its middle and the pavement. */
 const opening = (u: number): Opening => ({ u, y0: 0, y1: PORCH.top, w: PORCH.door * 2 })
 
-/** One leaf of the doors: white joinery with its mouldings, a panel below, bevelled glass above and brass where it is touched. */
+/** One leaf of the doors: varnished walnut with its mouldings, a raised panel below, bevelled glass above and brass where it is touched. */
 export function doorLeaf(m: Mason, hinge: number, to: 1 | -1, d: number): void {
   const w = PORCH.door - 0.01, y0 = PORCH.step + 0.01, y1 = PORCH.doorHigh, t = 0.032
   const span = (a: number, b: number): [number, number] => { const p = hinge + to * a, q = hinge + to * b; return [Math.min(p, q), Math.max(p, q)] }
   const box = (a: number, b: number, low: number, high: number, thick: number, p: Paint): void => { const [l, r] = span(a, b); m.box(l, r, low, high, d - thick, d + thick, p) }
-  const ring = (a: number, b: number, low: number, high: number, e: number, thick: number): void => { box(a, a + e, low, high, thick, WHITE); box(b - e, b, low, high, thick, WHITE); box(a + e, b - e, low, low + e, thick, WHITE); box(a + e, b - e, high - e, high, thick, WHITE) }
+  /** Timber carries how far from the hinge it is, and which way its grain runs: it has to turn with the leaf. */
+  const timber = (a: number, b: number, low: number, high: number, thick: number, across = b - a > high - low): void => {
+    const [l, r] = span(a, b), tone = (u: number): number => (across ? 0.5 : 0) + 0.44 * Math.max(0, Math.min(1, (to * (u - hinge)) / 1.1)), [p, q] = [tone(l), tone(r)], [back, front] = [d - thick, d + thick]
+    m.quad([l, low, front], [r, low, front], [r, high, front], [l, high, front], WOOD, [p, q, q, p])
+    m.quad([l, low, back], [l, low, front], [l, high, front], [l, high, back], WOOD, p)
+    m.quad([r, low, front], [r, low, back], [r, high, back], [r, high, front], WOOD, q)
+    m.quad([l, high, front], [r, high, front], [r, high, back], [l, high, back], WOOD, [p, q, q, p])
+    m.quad([l, low, back], [r, low, back], [r, low, front], [l, low, front], WOOD, [p, q, q, p], 0.7)
+  }
+  const ring = (a: number, b: number, low: number, high: number, e: number, thick: number): void => { timber(a, a + e, low, high, thick); timber(b - e, b, low, high, thick); timber(a + e, b - e, low, low + e, thick); timber(a + e, b - e, high - e, high, thick) }
+  /** A field that rises from its edges to a flat middle. */
+  const raised = (a: number, b: number, low: number, high: number, e: number, foot: number, top: number): void => {
+    const [l, r] = span(a, b), tone = (u: number): number => 0.44 * Math.max(0, Math.min(1, (to * (u - hinge)) / 1.1)), [A, B, C, D] = [tone(l), tone(l + e), tone(r - e), tone(r)], [f, g] = [d + foot, d + top]
+    m.quad([l + e, low + e, g], [r - e, low + e, g], [r - e, high - e, g], [l + e, high - e, g], WOOD, [B, C, C, B])
+    m.quad([l, low, f], [l + e, low + e, g], [l + e, high - e, g], [l, high, f], WOOD, [A, B, B, A])
+    m.quad([r - e, low + e, g], [r, low, f], [r, high, f], [r - e, high - e, g], WOOD, [C, D, D, C])
+    m.quad([l, low, f], [r, low, f], [r - e, low + e, g], [l + e, low + e, g], WOOD, [A, D, C, B])
+    m.quad([l + e, high - e, g], [r - e, high - e, g], [r, high, f], [l, high, f], WOOD, [B, C, D, A])
+  }
   lamplit(m, hinge + to * PORCH.door, () => {
-    for (const [a, b, low, high] of [[0, 0.12, y0, y1], [w - 0.12, w, y0, y1], [0.12, w - 0.12, y0, y0 + 0.2], [0.12, w - 0.12, 0.92, 1.06], [0.12, w - 0.12, y1 - 0.13, y1]] as const) box(a, b, low, high, t, WHITE)
+    for (const [a, b, low, high] of [[0, 0.12, y0, y1], [w - 0.12, w, y0, y1], [0.12, w - 0.12, y0, y0 + 0.2], [0.12, w - 0.12, 0.92, 1.06], [0.12, w - 0.12, y1 - 0.13, y1]] as const) timber(a, b, low, high, t)
     // Below, a raised field inside two mouldings; above, a bead round the glass.
-    box(0.12, w - 0.12, y0 + 0.2, 0.92, 0.008, WHITE)
-    ring(0.12, w - 0.12, y0 + 0.2, 0.92, 0.022, 0.024)
-    ring(0.19, w - 0.19, y0 + 0.27, 0.85, 0.016, 0.02)
-    box(0.225, w - 0.225, y0 + 0.305, 0.815, 0.017, WHITE)
+    ring(0.12, w - 0.12, y0 + 0.2, 0.92, 0.014, 0.026)
+    ring(0.134, w - 0.134, y0 + 0.214, 0.906, 0.016, 0.014)
+    raised(0.15, w - 0.15, y0 + 0.23, 0.89, 0.085, 0.004, 0.026)
     ring(0.12, w - 0.12, 1.06, y1 - 0.13, 0.016, 0.022)
     const cols = [0.136, w / 2, w - 0.136], rows = [1.076, 1.575, 2.07, y1 - 0.146]
     m.glaze(opening(hinge + to * PORCH.door), () => { for (let i = 0; i < 2; i += 1) for (let j = 0; j < 3; j += 1) { const [l, r] = span(cols[i]! + 0.01, cols[i + 1]! - 0.01); pane(m, l, r, rows[j]! + 0.01, rows[j + 1]! - 0.01, d + 0.002) } })
-    box(w / 2 - 0.013, w / 2 + 0.013, 1.076, y1 - 0.146, 0.016, WHITE)
-    for (const y of [1.575, 2.07]) box(0.136, w - 0.136, y - 0.013, y + 0.013, 0.0155, WHITE)
+    timber(w / 2 - 0.013, w / 2 + 0.013, 1.076, y1 - 0.146, 0.016)
+    for (const y of [1.575, 2.07]) timber(0.136, w - 0.136, y - 0.013, y + 0.013, 0.0155)
     // A plate against kicks, and a pull on two feet.
     box(0.05, w - 0.05, y0 + 0.02, y0 + 0.17, t + 0.003, BRASS)
     const pull = hinge + to * (w - 0.062)
@@ -125,10 +157,10 @@ export function doorLeaf(m: Mason, hinge: number, to: 1 | -1, d: number): void {
 /** The half round light over the doors, and the white frame they hang from. */
 function fanlight(m: Mason, u: number, d: number): void {
   const r = PORCH.door, y = PORCH.doorHigh + 0.1
-  for (const s of [-1, 1]) { m.box(u + s * (r + 0.07) - 0.07, u + s * (r + 0.07) + 0.07, PORCH.step, y, d - 0.05, d + 0.07, WHITE); m.box(u + s * (r + 0.2) - 0.07, u + s * (r + 0.2) + 0.07, PORCH.step, y, d - 0.05, d + 0.02, CREAM) }
-  m.box(u - r, u + r, PORCH.doorHigh, y, d - 0.05, d + 0.075, WHITE)
-  m.mould(u - r - 0.14, u + r + 0.14, y - 0.045, [[0.07, 0], [0.1, 0.02], [0.12, 0.06], [0, 0.09]], WHITE, d)
-  m.arch(u, y, r, r, 0.14, d - 0.05, d + 0.07, WHITE, STEPS)
+  for (const s of [-1, 1]) { m.box(u + s * (r + 0.07) - 0.07, u + s * (r + 0.07) + 0.07, PORCH.step, y, d - 0.05, d + 0.07, WOOD); m.box(u + s * (r + 0.2) - 0.07, u + s * (r + 0.2) + 0.07, PORCH.step, y, d - 0.05, d + 0.02, CREAM) }
+  m.box(u - r, u + r, PORCH.doorHigh, y, d - 0.05, d + 0.075, WOOD)
+  m.mould(u - r - 0.14, u + r + 0.14, y - 0.045, [[0.07, 0], [0.1, 0.02], [0.12, 0.06], [0, 0.09]], WOOD, d)
+  m.arch(u, y, r, r, 0.14, d - 0.05, d + 0.07, WOOD, STEPS)
   m.arch(u, y, r + 0.13, r + 0.13, 0.14, d - 0.05, d + 0.02, CREAM, STEPS)
   const at = (a: number, k: number, z = 0): Local => [u + Math.cos(a) * r * k, y + Math.sin(a) * r * k, d + z], rays = 6, hub = 0.34
   // Six panes round a half moon, each with its bevel towards the spokes.
@@ -145,12 +177,12 @@ function fanlight(m: Mason, u: number, d: number): void {
       m.quad(at(to + e, hub, 0.003), at(to, hub, 0.003), at(to, 0.96, 0.003), at(to + e * 0.5, 0.96, 0.003), GLAZED, 0.3)
     }
   })
-  m.arch(u, y, r * hub, r * hub, 0.045, d, d + 0.035, WHITE)
+  m.arch(u, y, r * hub, r * hub, 0.045, d, d + 0.035, WOOD)
   for (let i = 1; i < rays; i += 1) {
     const a = (Math.PI * i) / rays, c = Math.cos(a), s = Math.sin(a), p = (k: number, e: number, z: number): Local => [u + c * k - s * e, y + s * k + c * e, d + z]
-    m.quad(p(0.38, 0.018, 0.035), p(0.38, -0.018, 0.035), p(r, -0.018, 0.035), p(r, 0.018, 0.035), WHITE)
-    m.quad(p(0.38, -0.018, 0.035), p(0.38, -0.018, 0), p(r, -0.018, 0), p(r, -0.018, 0.035), WHITE)
-    m.quad(p(0.38, 0.018, 0), p(0.38, 0.018, 0.035), p(r, 0.018, 0.035), p(r, 0.018, 0), WHITE)
+    m.quad(p(0.38, 0.018, 0.035), p(0.38, -0.018, 0.035), p(r, -0.018, 0.035), p(r, 0.018, 0.035), WOOD)
+    m.quad(p(0.38, -0.018, 0.035), p(0.38, -0.018, 0), p(r, -0.018, 0), p(r, -0.018, 0.035), WOOD)
+    m.quad(p(0.38, 0.018, 0), p(0.38, 0.018, 0.035), p(r, 0.018, 0.035), p(r, 0.018, 0), WOOD)
   }
 }
 
@@ -292,7 +324,7 @@ function orange(m: Mason, u: number, d: number): void {
   m.least = was
   for (let i = 0; i < 22; i += 1) {
     const t = i * 2.39996, h = 1 - (2 * (i + 0.5)) / 22, k = Math.sqrt(1 - h * h) * r, x = u + Math.cos(t) * k, z = d + Math.sin(t) * k, fruit = i % 3 === 0, s = fruit ? 0.034 : 0.011
-    m.turned(x, z, y + h * r - s, [[0, 0], [s, s * 0.7], [s, s * 1.3], [0, s * 2]], fruit ? FRUIT : BULB, fruit ? 7 : 5)
+    m.turned(x, z, y + h * r - s, fruit ? [[0, 0], [s * 0.7, s * 0.3], [s, s], [s * 0.7, s * 1.7], [0, s * 2]] : [[0, 0], [s, s * 0.7], [s, s * 1.3], [0, s * 2]], fruit ? FRUIT : BULB, fruit ? 10 : 5)
   }
 }
 
@@ -314,7 +346,7 @@ export function canopy(m: Mason, c: number): void {
       m.quad([u0, y - 0.01, d0], [u1, y - 0.01, d0], [u1, y - 0.01, d1], [u0, y - 0.01, d1], ZINC)
     }
     m.least = 1
-    for (const d of [out + 0.95, out + 2.05, far - 0.12]) m.box(c - half + 0.05, c + half - 0.05, y - 0.09, y - 0.01, d - 0.03, d + 0.03, IRON)
+    for (const d of [out + 0.95, out + 1.85, far - 0.42]) m.box(c - half + 0.05, c + half - 0.05, y - 0.09, y - 0.01, d - 0.03, d + 0.03, IRON)
     for (const u of [-5.85, -1.95, 1.95, 5.85]) bracket(m, c + u, y, far)
     // Round lamps under it, between the brackets, each in its collar.
     for (const o of PORCH.bays) {

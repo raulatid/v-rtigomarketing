@@ -10,14 +10,13 @@ Frame: metres, x east, z south, origin at the foot of the cathedral's tower.
 """
 import json, math, struct, sys, collections, os, pickle, time
 from multiprocessing import get_context
-import numpy as np, shapely, mapbox_earcut as earcut
+import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
 from shapely.ops import unary_union, polygonize, linemerge
 from shapely import STRtree
 from PIL import Image
-from pyproj import Transformer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import canopy, facades
+import canopy, facades, plane
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 X0, Y0 = 662716, 4204160
@@ -27,9 +26,8 @@ TILE = 128.0
 AREA = box(-OX + 6, OY - H + 6, W - OX - 6, OY - 6)
 started = time.time()
 def say(*a): print(f'{time.time() - started:5.1f}s', *a, flush=True)
-tr = Transformer.from_crs(4326, 25830, always_xy=True)
 def ll(lon, lat):
-    e, n = tr.transform(lon, lat); return (e - X0 - OX, -(n - Y0 - OY))
+    e, n = plane.utm30(lon, lat); return (e - X0 - OX, -(n - Y0 - OY))
 def loc(p): return (p[0] - OX, -(p[1] - OY))
 def polys(g):
     if g is None or g.is_empty: return []
@@ -280,7 +278,7 @@ def cut(g):
             yield (i, j), box(i * TILE - OX, OY - (j + 1) * TILE, (i + 1) * TILE - OX, OY - j * TILE)
 def fan(p):
     rs = [np.array(r.coords)[:-1] for r in [p.exterior, *p.interiors]]; v = np.concatenate(rs)
-    return v, earcut.triangulate_float64(v, np.cumsum([len(r) for r in rs]).astype(np.uint32)).reshape(-1, 3)
+    return v, plane.triangulate(v, np.cumsum([len(r) for r in rs]))
 def add(store, v, t, extra):
     # Counter-clockwise from above, whatever the triangulation answers.
     o = len(store[0])

@@ -28,7 +28,9 @@ export function buildStore({ data, festive, materials, shared, still }: ExtraHos
   for (let u = -4; u < CURTAIN; u += 8.5) spill(data.light, wall(u, 7), 25, [0.44, 0.49, 0.53])
   for (let u = STAGE - 11; u <= STAGE + 11; u += 7.3) spill(data.light, wall(u, 5), 15, [0.62, 0.42, 0.24])
   for (const child of object.children) child.matrixAutoUpdate = false
-  return { object, update: (seconds, elapsed, eye) => { update(seconds, elapsed); stage.geometry.setDrawRange(0, Math.hypot(eye.x - LONG[0][0], eye.z - LONG[0][1]) < 420 ? Infinity : far) } }
+  // From afar one tells the house, not who lives in it.
+  stage.onBeforeRender = (_renderer, _scene, { matrixWorld: { elements: e } }) => stage.geometry.setDrawRange(0, Math.hypot(e[12]! - LONG[0][0], e[13]!, e[14]! - LONG[0][1]) < 420 ? Infinity : far)
+  return { object, update }
 }
 
 /** Lamps one by one along the eaves of the clock, round its dial and on its balcony. */

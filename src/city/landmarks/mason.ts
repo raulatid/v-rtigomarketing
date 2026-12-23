@@ -60,7 +60,7 @@ export class Mason {
   private seed = 1
   flood: Flood = DARK
   /** Set, flat walls are laid in pieces no wider than this and every corner answers for its own spot. */
-  weather: { cell: number; at(u: number, y: number, d: number): Wear } | null = null
+  weather: { cell: number; at(u: number, y: number, d: number, facing: Local): Wear } | null = null
   /** What follows is drawn from no further than this: 0 wherever it is, 1 from 420 metres, 2 from 150. */
   least: 0 | 1 | 2 = 0
 
@@ -82,7 +82,7 @@ export class Mason {
   private vertex([u, y, d]: Local, [nu, ny, nd]: Local, p: Paint, tone: number, shade: number): number {
     const { ux, uz, flood } = this
     const x = this.ox + ux * u - uz * d, z = this.oz + uz * u + ux * d
-    const i = this.position.length / 3, pane = p.kind === KINDS.glass || p.kind === KINDS.pane, worn = this.weather && !pane ? this.weather.at(u, y, d) : null
+    const i = this.position.length / 3, pane = p.kind === KINDS.glass || p.kind === KINDS.pane, worn = this.weather && !pane ? this.weather.at(u, y, d, [nu, ny, nd]) : null
     if (worn) shade = Math.min(1, shade * worn.shade)
     else if (shade > 1) shade = 1
     this.position.push(x, y, z)
@@ -105,7 +105,7 @@ export class Mason {
   }
 
   /** Four corners, anticlockwise as seen from outside. */
-  quad(a: Local, b: Local, c: Local, d: Local, p: Paint, tone = 0.5, shade: number | readonly [number, number, number, number] = 1, normals?: readonly [Local, Local, Local, Local]): void {
+  quad(a: Local, b: Local, c: Local, d: Local, p: Paint, tone: number | readonly [number, number, number, number] = 0.5, shade: number | readonly [number, number, number, number] = 1, normals?: readonly [Local, Local, Local, Local]): void {
     let n: Local = [0, 0, 1]
     if (!normals) {
       const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]] as const
@@ -119,17 +119,17 @@ export class Mason {
       const nu = Math.ceil((b[0] - a[0]) / weather.cell), nv = Math.ceil((d[1] - a[1]) / weather.cell)
       if (nu > 1 || nv > 1) { this.sheet(a, c, nu, nv, p, tone, typeof shade === 'number' ? [shade, shade, shade, shade] : shade); return }
     }
-    const [i, j, k, l] = [a, b, c, d].map((q, o) => this.vertex(q, normals ? normals[o]! : n, p, tone, typeof shade === 'number' ? shade : shade[o]!)) as [number, number, number, number]
+    const [i, j, k, l] = [a, b, c, d].map((q, o) => this.vertex(q, normals ? normals[o]! : n, p, typeof tone === 'number' ? tone : tone[o]!, typeof shade === 'number' ? shade : shade[o]!)) as [number, number, number, number]
     const across = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), up = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2])
     const size = Math.max(across, up), thin = Math.min(across, up)
     this.index[Math.max(this.least, size < 0.22 || thin < 0.045 ? 2 : size < 0.45 || thin < 0.1 ? 1 : 0) as 0 | 1 | 2].push(i, j, k, i, k, l)
   }
 
   /** A flat piece of wall in `nu` by `nv` pieces that share their corners. */
-  private sheet(a: Local, c: Local, nu: number, nv: number, p: Paint, tone: number, [s0, s1, s2, s3]: readonly [number, number, number, number]): void {
+  private sheet(a: Local, c: Local, nu: number, nv: number, p: Paint, tone: number | readonly [number, number, number, number], [s0, s1, s2, s3]: readonly [number, number, number, number]): void {
     const at = Array.from({ length: (nu + 1) * (nv + 1) }, (_, k) => {
       const s = (k % (nu + 1)) / nu, t = Math.floor(k / (nu + 1)) / nv
-      return this.vertex([a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2]], [0, 0, 1], p, tone, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
+      return this.vertex([a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * t, a[2]], [0, 0, 1], p, typeof tone === 'number' ? tone : (tone[0] * (1 - s) + tone[1] * s) * (1 - t) + (tone[3] * (1 - s) + tone[2] * s) * t, (s0 * (1 - s) + s1 * s) * (1 - t) + (s3 * (1 - s) + s2 * s) * t)
     })
     const thin = Math.min(c[0] - a[0], c[1] - a[1]), into = this.index[Math.max(this.least, thin < 0.045 ? 2 : thin < 0.1 ? 1 : 0) as 0 | 1 | 2]
     for (let j = 0; j < nv; j += 1) for (let i = 0; i < nu; i += 1) { const k = j * (nu + 1) + i; into.push(at[k]!, at[k + 1]!, at[k + nu + 2]!, at[k]!, at[k + nu + 2]!, at[k + nu + 1]!) }
@@ -367,6 +367,15 @@ export class Mason {
     this.box(u - w * 0.4, u + w * 0.4, y + h * 0.71, y + h * 0.79, d, d + 0.24, p)
     for (let i = -2; i <= 2; i += 1) { this.box(u + i * w * 0.17 - w * 0.055, u + i * w * 0.17 + w * 0.055, y + h * 0.79, y + h * (0.93 - 0.02 * Math.abs(i)), d + 0.05, d + 0.2, p); this.turned(u + i * w * 0.17, d + 0.13, y + h * (0.92 - 0.02 * Math.abs(i)), [[0, 0], [w * 0.05, w * 0.05], [0, w * 0.1]], p, 5) }
     for (const s of [-1, 1]) for (const [q, t] of [[0.62, 0.1], [0.7, 0.34], [0.64, 0.58]] as const) this.palmette(u + s * w * q, y + h * t, h * 0.2, d, p, 5)
+  }
+
+  /** A flat shape hung on the wall, its outline and then its holes: whole, or not drawn, whatever the size of its pieces. */
+  figure(rings: readonly (readonly Point[])[], d: number, p: Paint): void {
+    const at = rings.flat().map(([u, y]) => this.vertex([u, y, d], [0, 0, 1], p, 0.5, 1)), all = rings.flat()
+    for (const [a, b, c] of triangles(rings[0]!, rings.slice(1))) {
+      const [p0, p1, p2] = [all[a]!, all[b]!, all[c]!], turn = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])
+      this.index[this.least].push(at[a]!, at[turn > 0 ? b : c]!, at[turn > 0 ? c : b]!)
+    }
   }
 
   /** A flat roof, or any level polygon, in city coordinates. */

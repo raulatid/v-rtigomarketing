@@ -44,7 +44,7 @@ export function treeSolids(market: readonly Stall[]): THREE.BufferGeometry {
     parts.push(part(box(0.5, 0.22, 0.42), IRON, { at: [x, 0.11, z] }), part(box(0.62, 0.3, 0.1), IRON, { at: [x, 0.34, z] }), part(new THREE.CylinderGeometry(0.24, 0.19, 0.46, 6, 1, true), [0.09, 0.095, 0.105], { at: [x, 0.52, z] }), part(new THREE.CircleGeometry(0.22, 6), { colour: [0.85, 0.95, 1.0], burn: 1.6 }, { at: [x, 0.74, z], turn: [-Math.PI / 2, 0, 0] }))
   }
   // Posts of the way in from the north.
-  for (const side of [-4.4, 4.4]) for (let i = 0; i <= 5; i += 1) parts.push(bar([side - 0.6 * i, 0, -24 - 6.8 * i], [side - 0.6 * i, 4.75, -24 - 6.8 * i], 0.12, IRON))
+  for (const side of [-7.4, 1]) for (let i = 0; i <= 5; i += 1) parts.push(bar([side - 0.6 * i, 0, -24 - 6.8 * i], [side - 0.6 * i, 4.75, -24 - 6.8 * i], 0.12, IRON))
   // First what one makes out from the other end of the city; `far` is where that ends.
   const tree = above(weld(parts)), far = tree.getAttribute('position').count, whole = weld([tree, above(weld([...stalls(market), ...letters(), ...masts(), ...garden()]))])
   whole.userData = { far }
@@ -92,9 +92,10 @@ export type Stall = readonly [x: number, z: number, heading: number]
 export function market({ mask, trees }: CityData): Stall[] {
   const found: Stall[] = [], near: number[] = [], free = (x: number, z: number): boolean => mask[Math.floor(CENTRE.z + z - MAP_MIN.z) * MAP_SIZE + Math.floor(CENTRE.x + x - MAP_MIN.x)] === 0
   for (let i = 0; i < trees.length; i += 4) if (Math.hypot(trees[i]! - CENTRE.x, trees[i + 1]! - CENTRE.z) < 60) near.push(trees[i]! - CENTRE.x, trees[i + 1]! - CENTRE.z)
-  for (const radius of [35, 41.5, 48]) for (let a = -2.72; a < -1.7 && found.length < 14; a += 4.5 / radius) {
+  for (const radius of [35, 41.5, 48]) for (let a = radius > 45 ? -2.5 : -2.66; a < -1.8 && found.length < 14; a += 4.5 / radius) {
     const [x, , z] = around(radius, a, 0)
     if (!free(x, z) || !free(x + 2, z) || !free(x - 2, z)) continue
+    if (Math.hypot(x + 13.4, z + 27.6) < 4.6 || Math.hypot(x + 36.4, z + 40.6) < 5.6) continue // the two beds that stand in the paving
     if (near.every((_, i) => i % 2 === 1 || Math.hypot(near[i]! - x, near[i + 1]! - z) >= 2.6)) found.push([x, z, a])
   }
   return found

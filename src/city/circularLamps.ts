@@ -119,7 +119,7 @@ export function plazaLamps(shared: Shared, clock: { value: number }, projectors:
   for (const [x, z, a] of market) rows.push(CENTRE.x + x - Math.sin(a) * 1.7, 2.1, CENTRE.z + z - Math.cos(a) * 1.7, PLAIN, 3, 0, 0, 1.4, 0.82, 0.36, random())
   // The star, and the two garlands of the way in from the north.
   lamp(0, 0, STAR.y, PLAIN, 13, [0.8, 0.9, 1.05])
-  for (const side of [-4.4, 4.4]) for (let i = 0; i < 64; i += 1) {
+  for (const side of [-7.4, 1]) for (let i = 0; i < 64; i += 1) {
     const s = i / 63, hang = Math.abs(Math.sin(s * Math.PI * 5)) * 0.55
     rows.push(CENTRE.x + side - 3 * s, 4.7 - hang, CENTRE.z - 24 - 34 * s, PLAIN, 0.8, 0, 0, 1.45, 0.95, 0.45, random())
   }

@@ -1,17 +1,17 @@
 /**
- * The projectors round the great tree. Each leans a little inwards and goes on up to the clouds: seen from anywhere, they
- * close like a cone whose point is never reached. They leave the ground hard and narrow, and the higher the wider, softer
- * and fainter, until they are one glow. Still, with the snow falling through them.
+ * The projectors round the great tree. Each leans inwards, so that they close like a cone, and where they meet they are one
+ * glow that goes on up to the clouds. They leave the ground hard and narrow, and the higher the wider, softer and fainter.
+ * Still, with the snow falling through them.
  */
 import * as THREE from 'three'
 import { CENTRE, HOOP, RING } from './circularLamps'
 import type { Shared } from './materials'
 
-/** Where their axes would meet, far over what one can tell apart, and how far their light is drawn. Over `PAIRED` metres, where they are one glow, every other one hands its light to its neighbour: half the layers to paint. */
-const MEET = 560, REACH = 980, CLOUDS = 760, PAIRED = 250
+/** Where their axes meet, low enough for whoever flies over the square to see them close, and how far their light is drawn. Over `PAIRED` metres, where they overlap, every other one hands its light to its neighbour; past the meeting there is only one: a few layers to paint instead of fifty. */
+const MEET = 235, REACH = 980, CLOUDS = 760, PAIRED = 125
 
 const VERTEX = /* glsl */ `
-attribute vec4 aFoot; // where it stands, and its turn in the ring. Under the ground, the patch of light on the clouds
+attribute vec4 aFoot; // where it stands, and its turn in the ring. Under the ground, the patch of light on the clouds (-1) and what is left of them all past the meeting (-2)
 uniform float uClock;
 uniform float uHeight;
 uniform float uFogDensity;
@@ -19,12 +19,15 @@ varying vec2 vUv;
 varying vec4 vLight; // rgb, metres per pixel
 varying vec3 vTall; // half its width, how much of its light is left there, its turn
 flat varying float vHigh; // its share of the light up there
+varying float vAir; // how much from above it is seen
 void main() {
   vec3 foot = aFoot.xyz, way = normalize(vec3(${CENTRE.x.toFixed(1)}, ${MEET.toFixed(1)}, ${CENTRE.z.toFixed(1)}) - foot);
   vHigh = float(1 - (gl_InstanceID & 1)) * 2.0;
-  float up = uv.y * uv.y * (vHigh > 0.0 ? ${REACH.toFixed(1)} : ${PAIRED.toFixed(1)}), wide = 0.42 + up * 0.0095 + up * up * 1.8e-5;
-  vec3 axis = foot + way * up, look = cameraPosition - axis;
-  if (foot.y < 0.0) {
+  bool all = foot.y < -1.5;
+  float up = all ? mix(${(MEET * 0.45).toFixed(1)}, ${REACH.toFixed(1)}, uv.y * uv.y) : uv.y * uv.y * (vHigh > 0.0 ? ${MEET.toFixed(1)} : ${PAIRED.toFixed(1)}), past = min(up, ${MEET.toFixed(1)});
+  float wide = 0.42 + past * 0.017 + past * past * 8.0e-5 + (up - past) * 0.036;
+  vec3 axis = all ? vec3(foot.x, up, foot.z) : foot + way * up, look = cameraPosition - axis;
+  if (foot.y < 0.0 && !all) {
     vec3 eye = normalize(cameraPosition - vec3(foot.x, ${CLOUDS.toFixed(1)}, foot.z)), right = normalize(cross(vec3(0.0, 0.0, 1.0), eye));
     vUv = vec2(position.x, uv.y * 2.0 - 1.0);
     vTall = vec3(-1.0);
@@ -36,15 +39,20 @@ void main() {
   float far = length(look);
   // Never thinner than a pixel and a half: past that it only gets fainter.
   float px = far * 2.0 / (projectionMatrix[1][1] * uHeight), drawn = max(wide, px * 0.75);
-  vec3 side = normalize(cross(way, look) + vec3(1e-4, 0.0, 0.0));
+  vec3 side = normalize(cross(all ? vec3(0.0, 1.0, 0.0) : way, look) + vec3(1e-4, 0.0, 0.0));
   vec3 p = axis + side * position.x * drawn;
   // The brightness runs slowly round the corral; the beams themselves never move.
   float turn = 0.82 + 0.18 * sin(uClock * 0.7 - aFoot.w * 12.566);
   vLight = vec4(vec3(0.78, 0.90, 1.0) * turn * (wide / drawn) * exp(-far * uFogDensity * 0.42), px);
   vUv = vec2(position.x * drawn, up);
   // How many of them lie over each other up here. The same light is shared out among them, less what the air keeps on the way: no height burns, and none draws a point.
-  float left = abs(1.0 - up / ${MEET.toFixed(1)}), crowd = 36.0 * wide / (27.9 * left + wide) + 18.0 * wide / (14.3 * left + wide);
-  vTall = vec3(drawn, pow(crowd, -0.84) * exp(-up * 0.0017), aFoot.w);
+  float left = max(1.0 - up / ${MEET.toFixed(1)}, 0.0), crowd = 36.0 * wide / (27.9 * left + wide) + 18.0 * wide / (14.3 * left + wide), share = pow(crowd, -0.84) * exp(-up * 0.0017);
+  // From above one looks through all of them at once at what they stand round: there their feet hold back.
+  vAir = smoothstep(9.0, 45.0, cameraPosition.y);
+  share *= mix(1.0, 0.80 + 0.75 * smoothstep(8.0, 70.0, up), vAir);
+  float met = smoothstep(${(MEET * 0.62).toFixed(1)}, ${(MEET * 1.0).toFixed(1)}, up);
+  vTall = vec3(drawn, share * (all ? 15.0 * met * exp(-max(up - ${MEET.toFixed(1)}, 0.0) * 0.0030) * pow(${(0.42 + MEET * 0.017 + MEET * MEET * 8e-5).toFixed(2)} / wide, up > ${MEET.toFixed(1)} ? 0.7 : 0.0) : 1.0 - met), aFoot.w);
+  if (all) vHigh = 1.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `
@@ -55,6 +63,7 @@ varying vec2 vUv;
 varying vec4 vLight;
 varying vec3 vTall;
 flat varying float vHigh;
+varying float vAir;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   // So many faint layers would lose their light to the steps of eight bits: each rounds by chance.
@@ -65,8 +74,8 @@ void main() {
     gl_FragColor = vec4(floor(vec3(0.62, 0.76, 1.0) * lit * 0.11 * 255.0 + grain) / 255.0, 1.0);
     return;
   }
-  float x = abs(vUv.x) / vTall.x, up = vUv.y, soft = smoothstep(2.0, 210.0, up);
-  float body = mix(smoothstep(1.0, 0.45, x), (1.0 - x * x) * (1.0 - x * x) * (1.0 - x), soft) * (0.62 + 0.8 * exp(-up * 0.11));
+  float x = abs(vUv.x) / vTall.x, up = vUv.y, soft = max(smoothstep(2.0, 130.0, up), 0.72 * vAir);
+  float body = mix(smoothstep(1.0, 0.45, x), (1.0 - x * x) * (1.0 - x * x) * (1.0 - x), soft) * (0.62 + 0.8 * exp(-up * 0.11) * (1.0 - 0.6 * vAir));
   // What hangs in the air drifts down it, and close by one sees every flake.
   float mist = texture2D(uNoise, vec2(vUv.x * 0.02 + vTall.z * 7.0, (up + uClock * 1.1) * 0.012)).r;
   body *= 0.62 + 0.85 * mist;
@@ -80,7 +89,7 @@ void main() {
   gl_FragColor = vec4(vLight.rgb * body * 0.155, 1.0);
   #include <colorspace_fragment>
   // Shared out after that, so that however many cross, their sum never burns.
-  gl_FragColor.rgb = floor(gl_FragColor.rgb * vTall.y * mix(1.0, vHigh, smoothstep(${(PAIRED * 0.36).toFixed(1)}, ${(PAIRED * 0.96).toFixed(1)}, up)) * smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.55).toFixed(1)}, up) * 255.0 + grain) / 255.0;
+  gl_FragColor.rgb = floor(gl_FragColor.rgb * vTall.y * mix(1.0, vHigh, smoothstep(${(PAIRED * 0.55).toFixed(1)}, ${(PAIRED * 0.97).toFixed(1)}, up)) * smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.55).toFixed(1)}, up) * 255.0 + grain) / 255.0;
 }
 `
 
@@ -99,7 +108,7 @@ export function buildCorral(shared: Shared, clock: { value: number }): { mesh: T
   }
   stand(36, RING.radius + 0.9, 0.5)
   stand(18, HOOP.radius + 2.4, 0.5)
-  const strips = [...feet, CENTRE.x, -1, CENTRE.z, 0]
+  const strips = [...feet, CENTRE.x, -1, CENTRE.z, 0, CENTRE.x, -2, CENTRE.z, 0]
   geometry.setAttribute('aFoot', new THREE.InstancedBufferAttribute(new Float32Array(strips), 4))
   geometry.instanceCount = strips.length / 4
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(CENTRE.x, REACH / 2, CENTRE.z), REACH / 2 + RING.radius)

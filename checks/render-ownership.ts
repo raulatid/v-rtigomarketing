@@ -110,6 +110,7 @@ only('`.render()` on a renderer or composer only in the pipeline', /\b(?:gl|rend
   'src/city/scenery.ts': 'the reflection in the river, into a render target',
   // The show as its lacquered boards give it back: into a render target, never the canvas.
   'src/city/venues/theatreStage.ts': 'the reflection in the boards of the Romea, into a render target',
+  'src/city/tramRiders.ts': 'the passengers of the tram, drawn once into the sheet their windows show',
   // `warm()` draws once into a 1x1 render target to upload textures before
   // the city is shown; it never touches the canvas.
   'src/experiences/murcia/MurciaExperience.ts': 'warm-up into a render target',

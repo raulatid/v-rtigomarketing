@@ -2,6 +2,9 @@
 import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'
 import { Vector2 } from 'three/src/math/Vector2.js'
 
-/** Any flat polygon, cut into triangles that name its corners. */
-export const triangles = (ring: readonly (readonly [number, number])[]): [number, number, number][] =>
-  ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), []) as [number, number, number][]
+type Ring = readonly (readonly [number, number])[]
+const corners = (ring: Ring): Vector2[] => ring.map(([x, y]) => new Vector2(x, y))
+
+/** Any flat polygon, cut into triangles that name its corners: the outline's first and then those of each hole. */
+export const triangles = (ring: Ring, holes: readonly Ring[] = []): [number, number, number][] =>
+  ShapeUtils.triangulateShape(corners(ring), holes.map(corners)) as [number, number, number][]

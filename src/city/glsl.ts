@@ -66,7 +66,7 @@ vec3 render(vec3 paint, vec2 at, float foot, float px, float wear, inout vec2 bu
   float streak = noise(vec2(at.x * 9.0, at.y * 0.35 + 4.0)) * noise(vec2(at.x * 3.1 + 7.0, at.y * 0.12));
   c *= 1.0 - 0.34 * wear * close * smoothstep(0.30, 0.62, streak);
   float crack = abs(noise(at * 0.83 + 0.6 * noise(at * 3.7)) - 0.5);
-  c *= 1.0 - 0.35 * wear * close * smoothstep(0.004 + px * 0.3, 0.0, crack) * smoothstep(0.52, 0.62, cloud);
+  c *= 1.0 - 0.5 * max(wear - 0.3, 0.0) * close * smoothstep(0.004 + px * 0.3, 0.0, crack) * smoothstep(0.52, 0.62, cloud);
   // Where it came away, the mortar under it: more by the ground, where the damp climbs.
   // It breaks along no line, and the coat that is left throws its shadow on the hollow.
   float off = fbm(at * 2.3 + 23.0) + 0.15 * exp(-foot * 2.2) + 0.16 * (noise(at * 13.0) - 0.5) + 0.13 * (sharp(at * 47.0) - 0.5) - 0.90 - 0.2 * (1.0 - wear);
@@ -1412,15 +1412,25 @@ vec3 across(vec3 p, vec3 R, float soft) {
 vec3 foyer(vec2 at, vec3 d) {
   float back = 7.4 / max(d.z, 0.05), flat_ = d.y < 0.0 ? at.y / -d.y : 99.0, top = d.y > 0.0 ? (4.5 - at.y) / d.y : 99.0, side = (3.4 - at.x * sign(d.x)) / max(abs(d.x), 0.001);
   float t = min(min(back, side), min(flat_, top));
-  vec3 q = vec3(at, 0.0) + d * t, lamp = vec3(0.0, 3.55, 3.8), to = lamp - q;
-  vec3 c = vec3(0.80, 0.58, 0.34);
-  if (t == flat_) c = abs(q.x) < 0.78 ? vec3(0.34, 0.012, 0.016) : mix(vec3(0.66, 0.52, 0.36), vec3(0.16, 0.035, 0.022), mod(floor(q.x / 0.6) + floor(q.z / 0.6), 2.0));
-  else if (t == back && abs(q.x) < 1.1 && q.y < 2.75) c = abs(q.x) > 0.95 || q.y > 2.6 ? vec3(0.62, 0.38, 0.09) : vec3(0.22, 0.008, 0.014) * (0.55 + 0.6 * abs(sin(q.x * 13.0)));
-  else if (t != top) c = q.y < 0.92 ? vec3(0.20, 0.018, 0.018) : q.y < 0.99 || abs(q.y - 3.9) < 0.18 ? vec3(0.66, 0.42, 0.12) : c;
-  c *= 0.07 + 0.72 / (1.0 + 0.30 * dot(to, to));
+  vec3 q = vec3(at, 0.0) + d * t, lamp = vec3(0.0, 3.5, 3.8), to = lamp - q, c = vec3(0.66, 0.55, 0.40);
+  if (t == flat_) c = abs(q.x) < 0.78 ? vec3(0.30, 0.010, 0.014) : mix(vec3(0.52, 0.47, 0.39), vec3(0.025), mod(floor(q.x * 2.0) + floor(q.z * 2.0), 2.0));
+  else if (t != top) {
+    bool end = t == back;
+    float along = end ? abs(q.x) : abs(q.z - 3.8);
+    if (end && along < 1.3 && q.y < 2.95) c = along > 1.05 || q.y > 2.7 ? vec3(0.58, 0.44, 0.22) : vec3(0.20, 0.007, 0.012) * (0.45 + 0.75 * abs(sin(q.x * 13.0)));
+    else if (q.y < 0.92) c = vec3(0.045, 0.048, 0.042);
+    else if (q.y < 0.97 || abs(q.y - 3.46) < 0.03) c = vec3(0.60, 0.38, 0.12);
+    else if (q.y < 3.4) c = end ? (along > 2.02 && along < 2.95 ? vec3(0.42, 0.21, 0.13) : along > 1.5 && along < 1.85 ? vec3(0.62, 0.54, 0.41) : c) : abs(along - 1.9) < 0.18 ? vec3(0.05, 0.052, 0.046) : along < 1.05 ? vec3(0.30, 0.26, 0.20) : vec3(0.42, 0.21, 0.13);
+  }
+  c *= 0.05 + 0.80 / (1.0 + 0.34 * dot(to, to));
+  // The crown, globe by globe.
   vec3 o = lamp - vec3(at, 0.0);
-  float miss = length(cross(d, o)), ring = abs(miss - 0.55);
-  return c + vec3(1.0, 0.74, 0.42) * (1.3 * smoothstep(0.15, 0.04, ring) + 0.13 * exp(-miss * 1.3));
+  c += vec3(1.0, 0.72, 0.40) * 0.10 * exp(-length(cross(d, o)) * 1.5);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7854, miss = length(cross(d, o + vec3(0.62 * cos(a), -0.02, 0.62 * sin(a))));
+    c += vec3(1.0, 0.76, 0.46) * (1.5 * smoothstep(0.10, 0.075, miss) + 0.10 * exp(-miss * 9.0));
+  }
+  return c;
 }
 void main() {
   vec3 N = normalize(vN), V = normalize(vP - cameraPosition);
@@ -1488,7 +1498,7 @@ void main() {
   } else if (kind == 4) {
     // Forged and painted many times over.
     albedo *= 0.75 + 0.5 * mix(0.5, sharp(uv * 60.0 + vP.z * 9.0), near);
-    gloss = 0.9; soft = 0.35;
+    gloss = 1.1; soft = 0.30; shine = vec3(0.90, 0.94, 1.0);
   } else if (kind == 13) {
     // Zinc with its bloom, and brass that is bright where hands go by.
     bool brass = vPaint.r > vPaint.b * 1.6;
@@ -1505,18 +1515,37 @@ void main() {
   } else if (kind == 14) {
     // Joinery under its coats of paint: the brush along it, rubbed at the foot, chipped here and there.
     float fine = 1.0 - smoothstep(0.004, 0.016, px), chip = smoothstep(0.88, 0.92, sharp(uv * 63.0) * 0.55 + 0.45 * noise(uv * 4.0)) * fine;
+    if (vPaint.r > vPaint.b * 2.5) {
+      // Walnut under its varnish. The tone says how far from the hinge, and past the half, that the grain runs across.
+      float over_ = step(0.53, vPaint.a), fixed_ = step(0.48, vPaint.a) - over_, l = (vPaint.a - 0.5 * over_) * 2.5;
+      vec2 q = over_ > 0.5 ? vec2(y, l + 3.0 * floor(y * 1.3)) : vec2(fixed_ > 0.5 ? s : l, y); // what does not turn takes its place from the wall
+      float bend = noise(q * vec2(6.0, 0.9)), ring = noise(vec2(q.x * 38.0 + 5.0 * bend, q.y * 0.8 + bend)), figure = noise(vec2(q.x * 11.0 + 3.0 * bend, q.y * 0.5 + 7.0)), pore = noise(vec2(q.x * 420.0, q.y * 11.0));
+      albedo *= (0.42 + 0.62 * ring + 0.46 * figure) * (1.0 - 0.38 * smoothstep(0.62, 0.9, pore) * fine);
+      albedo = mix(albedo, albedo.rgb * vec3(1.25, 1.02, 0.80), figure);
+      // Where hands push and shoes kick, the varnish has gone dull and pale.
+      float worn = (1.0 - fixed_) * 0.75 * smoothstep(0.34, 0.10, length(vec2(l - 0.93, (y - 1.24) * 0.55)) + 0.12 * noise(q * 23.0)) + 0.9 * smoothstep(0.42, 0.18, y + 0.14 * noise(q * vec2(17.0, 9.0)));
+      albedo = mix(albedo, vec3(0.26, 0.155, 0.085) * (0.6 + 0.7 * ring), 0.42 * worn);
+      N = normalize(N + 0.03 * vec3(ring - 0.5, 0.0, bend - 0.5));
+      shine = vec3(1.0, 0.90, 0.78);
+      gloss = mix(1.7, 0.5, worn); soft = mix(0.34, 0.5, worn);
+    } else {
     albedo *= 0.95 + 0.07 * (noise(vec2(s * 90.0, y * 2.0)) - 0.5) * fine + 0.10 * (fbm(uv * 1.9) - 0.5);
     albedo *= mix(vec3(1.0), vec3(0.62, 0.55, 0.46), smoothstep(0.5, 0.0, y - 0.3 * noise(vec2(s * 5.0, 1.0))) * 0.7);
     albedo = mix(albedo, vec3(0.22, 0.15, 0.09), chip * 0.6);
     gloss = 0.55; soft = 0.28;
+    }
   } else if (kind == 15) {
     // Glass with its edges cut on the slant: there the look bends, and takes another piece of the street.
     float t = vPaint.a;
     vec2 cut = t < 0.2 ? vec2(-1.0, 0.0) : t < 0.4 ? vec2(1.0, 0.0) : t < 0.6 ? vec2(0.0) : t < 0.8 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
     vec3 along = vec3(N.z, 0.0, -N.x), d = normalize(vec3(dot(V, along) - cut.x * 0.30, V.y - cut.y * 0.30, max(-dot(V, N), 0.02)));
-    glow = foyer(vec2((vWash.r - 0.5) * 4.0, vWash.g * 5.0), d) * vPaint.rgb * (0.90 + 0.16 * fbm(uv * 3.1));
+    vec2 here = vec2((vWash.r - 0.5) * 4.0, vWash.g * 5.0);
+    // Breath and fingers at the height of a face, and the lantern of the porch behind whoever looks.
+    float smear = smoothstep(0.52, 0.74, fbm(here * vec2(5.0, 3.4) + 2.0)) * smoothstep(0.75, 0.2, abs(here.y - 1.45));
+    glow = foyer(here, d) * vPaint.rgb * (0.86 + 0.10 * fbm(uv * 3.1) - 0.10 * smear) + vec3(0.050, 0.042, 0.034) * smear;
+    glow += vec3(1.0, 0.70, 0.40) * 0.55 * smoothstep(0.24, 0.10, length(cross(d, vec3(-here.x, 3.75 - here.y, 1.15))));
     N = normalize(N + (along * cut.x + vec3(0.0, cut.y, 0.0)) * 0.24 + 0.012 * vec3(sharp(uv * 1.7) - 0.5, sharp(uv * 1.3 + 4.0) - 0.5, 0.0));
-    albedo *= 0.03; gloss = 1.6; soft = 0.02;
+    albedo *= 0.03; gloss = 2.0; soft = 0.09;
   } else if (kind == 16) {
     // Slabs of slate and quartzite laid across, each split by hand and of its own colour.
     vec2 q = mat2(0.7071, 0.7071, -0.7071, 0.7071) * vP.xz / vec2(0.66, 0.42);
@@ -1524,13 +1553,25 @@ void main() {
     float own = hash2(floor(q)), fine = 1.0 - smoothstep(0.010, 0.045, px), seen = 1.0 - smoothstep(0.05, 0.14, px);
     vec2 f = (0.5 - abs(fract(q) - 0.5)) * vec2(0.66, 0.42);
     vec3 slab = own < 0.34 ? vec3(0.20, 0.215, 0.235) : own < 0.58 ? vec3(0.30, 0.235, 0.165) : own < 0.76 ? vec3(0.27, 0.165, 0.115) : own < 0.9 ? vec3(0.215, 0.235, 0.20) : vec3(0.36, 0.33, 0.285);
-    albedo = mix(vec3(0.255, 0.225, 0.195), slab * (1.05 + 0.5 * fract(own * 17.0)), seen);
+    albedo = mix(vec3(0.255, 0.225, 0.195), mix(vec3(0.255, 0.228, 0.198), slab, 0.62) * (0.92 + 0.42 * fract(own * 17.0)), seen);
     float split = sharp(vP.xz * 3.1 + own * 9.0), grain = sharp(vP.xz * 24.0);
     albedo *= 1.0 + fine * (0.42 * (split - 0.5) + 0.34 * (grain - 0.5));
     albedo = mix(albedo, vec3(0.30, 0.27, 0.235) * (0.8 + 0.4 * grain), smoothstep(0.011 + px * 0.5, 0.005, min(f.x, f.y)) * seen * 0.8);
     N = normalize(N + fine * 0.35 * vec3(split - 0.5, 0.0, grain - 0.5));
     // Damp with melted snow and with everybody's shoes.
     gloss = 0.35 + 1.1 * smoothstep(0.42, 0.62, fbm(vP.xz * 0.6 + 5.0)); soft = 0.4;
+    // Whoever came in from the snow has left the shape of the soles, each time fainter.
+    if (vWash.a < 0.3 && px < 0.03) {
+      vec2 lane = vec2(vP.x + 0.0262 * vP.z, vP.z) / vec2(0.78, 0.62), n = floor(lane), g = fract(lane) - 0.5;
+      float who = hash2(vec2(n.x, 3.0)), odd = mod(n.y, 2.0) * 2.0 - 1.0;
+      vec2 at = (g - vec2(0.16 * odd + 0.3 * (who - 0.5), 0.24 * (hash2(n) - 0.5))) * vec2(0.78, 0.62);
+      at = mat2(0.985, 0.17 * odd, -0.17 * odd, 0.985) * at;
+      float sole = max(smoothstep(0.012, 0.0, length(at * vec2(1.0, 0.52) - vec2(0.0, 0.028)) - 0.044), smoothstep(0.012, 0.0, length(at * vec2(1.0, 0.8) + vec2(0.0, 0.078)) - 0.032));
+      float wet = max(sole * (0.35 + 0.65 * smoothstep(0.35, 0.6, noise(at * 60.0 + n))) * step(0.25, hash2(n + 9.0)), 0.7 * smoothstep(0.56, 0.66, fbm(vP.xz * 1.7 + 3.0))) * (1.0 - smoothstep(0.015, 0.03, px));
+      albedo *= 1.0 - 0.55 * wet;
+      N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.9 * wet));
+      gloss += 2.4 * wet; soft = mix(soft, 0.34, wet);
+    }
   } else if (kind == 11) {
     // Low planting: a skin of leaves and blooms, as many of these as its tone says. With no bloom, the paint is the green of the leaf.
     vec3 A = abs(N), leaf = vPaint.a < 0.02 ? vPaint.rgb : vec3(0.036, 0.066, 0.016);
@@ -1562,9 +1603,9 @@ void main() {
       float wear = (1.0 - smoothstep(0.0, 0.12, max(vWash.r, max(vWash.g, vWash.b)))) * (0.25 + 0.75 * smoothstep(0.2, 0.45, vWash.a)); // under a roof there is no rain to leave them
       float aged = texture(uSurface, vec3(vec2(s + N.x * 5.0, -y) / 14.0, 16.0)).b * 2.0;
       if (kind == 0) {
-        over = mix(vec3(1.0), texture(uSurface, vec3(vec2(s, -y) / 7.52, 10.0), 1.8 - 1.8 * smoothstep(0.004, 0.012, px)).rgb * 2.0, turned || vPaint.a < 0.05 ? 0.0 : mix(0.42, 0.85, wear)) * mix(1.0, aged, mix(0.38, 0.7, wear));
+        over = mix(vec3(1.0), texture(uSurface, vec3(vec2(s, -y) / 7.52, 10.0), 1.8 - 1.8 * smoothstep(0.004, 0.012, px)).rgb * 2.0, turned ? 0.0 : min(1.0, 2.0 * vPaint.a) * mix(0.42 - 0.20 * near, 0.85, wear)) * mix(1.0, aged, mix(0.38, 0.7, wear));
         // Close by, the pores of the stone and the moss at its foot.
-        if (near > 0.0) over *= 1.0 + near * (0.34 * (sharp(uv * 90.0) - 0.5) + 0.26 * (sharp(uv * 23.0) - 0.5) + 0.40 * (fbm(uv * 1.7) - 0.5)) - near * 0.30 * smoothstep(0.7, 0.0, y - 0.4 * noise(vec2(s * 1.3, 2.0))) * step(-0.1, y);
+        if (near > 0.0) over *= 1.0 + near * (0.22 * (sharp(uv * 90.0) - 0.5) + mix(0.09, 0.26, wear) * (sharp(uv * 23.0) - 0.5) + mix(0.24, 0.40, wear) * (fbm(uv * 1.7) - 0.5)) - near * 0.30 * smoothstep(0.7, 0.0, y - 0.4 * noise(vec2(s * 1.3, 2.0))) * step(-0.1, y);
       }
       else {
         over = vec3(mix(1.0, aged, mix(0.12, 0.62, wear)));
@@ -1597,7 +1638,7 @@ void main() {
     // Thinner the steeper; and on a roof, over whatever the photograph sees on it.
     vec3 photo = texture2D(uAerial, (vP.xz - uMapMin) / 3072.0).rgb;
     float lum = mix(0.25, dot(photo * photo, vec3(0.3, 0.6, 0.1)), smoothstep(6.0, 9.0, y));
-    vec4 snow = lain(vP.xz * 0.72, -0.05 + 1.3 * max(0.93 - N.y, 0.0) + 0.9 * (fbm(vP.xz * 0.045) - 0.5) - 0.5 * (lum - 0.25) + (kind == 8 ? 0.36 * (ridge - 0.42) : 0.0) - (kind == 16 ? 0.42 : vPaint.g > 1.15 * max(vPaint.r, vPaint.b) && y < 3.0 ? 0.32 : 0.0), px); // a football pitch is as white as a garden
+    vec4 snow = lain(vP.xz * 0.72, -0.05 + 1.3 * max(0.93 - N.y, 0.0) + 0.9 * (fbm(vP.xz * 0.045) - 0.5) - 0.5 * (lum - 0.25) + (kind == 8 ? 0.36 * (ridge - 0.42) : 0.0) - (kind == 16 ? -0.10 : vPaint.g > 1.15 * max(vPaint.r, vPaint.b) && y < 3.0 ? 0.32 : 0.0), px); // a football pitch is as white as a garden
     albedo = mix(albedo, vec3(0.74, 0.80, 0.90) * snow.z * (0.84 + 0.90 * lum), mix(mix(0.05, 0.26, smoothstep(0.07, 0.25, px)), 1.0, snow.x) * uSnow * smoothstep(0.34, 0.50, N.y) * smoothstep(0.26, 0.38, vWash.a)); // under a roof it does not snow
   }
   // A lamp grazes the wall from the side and from above.
@@ -1607,7 +1648,7 @@ void main() {
   if (kind == 3 || kind == 15) wash = vec3(0.0); // on glass it says where the window is (mason.ts)
   if (gloss > 0.0) {
     float edge = pow(1.0 - max(dot(-V, N), 0.0), 5.0);
-    glow += across(vP, reflect(V, N), soft) * shine * gloss * (0.06 + 0.8 * edge) * mix(1.0, vWash.a, 0.6) + (kind == 15 ? vec3(0.0) : wash * shine * gloss * (0.02 + 0.10 * edge));
+    glow += across(vP, reflect(V, N), soft) * shine * gloss * (0.06 + 0.8 * edge) * mix(1.0, vWash.a, 0.6) + (kind == 15 ? vec3(0.0) : wash * shine * gloss * (kind == 4 ? 0.045 + 0.09 * edge : 0.02 + 0.10 * edge));
   }
   vec3 light = wash + (uSkyLight * (0.75 + 0.35 * N.y + 0.32 * dot(N.xz, vec2(-0.86, 0.51))) + m.rgb * upWall(y) * 0.62) * vWash.a + beam(vP) * max(0.25, dot(N, -V)) * 0.7;
   gl_FragColor = vec4(air(albedo * light + glow, vP), 1.0);

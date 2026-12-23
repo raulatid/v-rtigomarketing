@@ -33,18 +33,20 @@ function curved(r: number, thick: number, from: number, to: number, y0: number, 
 }
 
 /** Ways across the island, that nothing blocks: headings from and to. */
-const WAYS = [[4, 16], [80, 92], [183, 194], [276, 285]] as const
+const WAYS = [[2.4, 14], [80, 92], [181, 193], [279, 290.5]] as const
+/** Headings from and to, and where the bed starts: `circularGround.ts` paints what grows between them. */
+export const FLOWERS = [[100, 172, 28.9], [-60, -6, 28.9], [22, 69, 30]] as const
 const open = (a: number): boolean => WAYS.some(([from, to]) => a > from && a < to)
 
 /** The bushes: `circularHedge.ts` draws them. */
 export function bushes(): Bush[] {
   const found: Bush[] = [], random = seeded(66), add = (r: number, a: number, wide: number, tall: number, tone: Colour): void => { if (!open(a)) { const [x, , z] = around(r, a * DEG, 0); found.push({ x, z, wide, tall, tone }) } }
   // Balls of cypress along the lawns, five metres apart.
-  for (let i = 0; i < 66; i += 1) add(54.6 + Math.sin(i * 2.1) * 0.5, (i / 66) * 360, 0.95 + random() * 0.1, 2.05 + random() * 0.25, [0.03, 0.085, 0.028])
+  for (let i = 0; i < 66; i += 1) if (Math.abs((i / 66) * 360 - 219.5) > 10) add(55.7 + Math.sin(i * 2.1) * 0.4, (i / 66) * 360, 0.95 + random() * 0.1, 2.05 + random() * 0.25, [0.03, 0.085, 0.028])
   // The belt between the path and the kerb, from the east round the north to the west: three rows, none of them straight.
   for (const [r, a, kind] of belt()) if (kind < 0.6) add(r, a, 0.7 + random() * 0.5, kind < 0.4 ? 0.95 + random() * 0.6 : 1.35 + random() * 0.9, kind < 0.4 ? [0.13, 0.17, 0.09] : [0.045, 0.13, 0.03])
-  // Low red flowers in front of the southern lawn.
-  for (let a = -74; a < 78; a += 1.35) add(52.4 + random() * 0.9, a, 0.34 + random() * 0.14, 0.42 + random() * 0.16, random() < 0.62 ? [0.42, 0.03, 0.035] : [0.06, 0.13, 0.04])
+  // The flowers of the round square, along the rim of its lawns: poinsettias, thick enough to be one red band from the air.
+  for (const [from, to, r] of FLOWERS) for (let row = 0; row < 2; row += 1) for (let a = from + row; a < to; a += 1.5) add(r + 0.45 + row * 0.72 + random() * 0.2, a + random() * 0.4, 0.40 + random() * 0.1, 0.46 + random() * 0.14, random() < 0.86 ? [0.46, 0.02, 0.03] : [0.06, 0.13, 0.04])
   return found
 }
 function belt(): (readonly [r: number, a: number, kind: number])[] {
@@ -68,7 +70,32 @@ function grass(): THREE.BufferGeometry {
   for (const [name, values, size] of [['position', position, 3], ['normal', normal, 3], ['aColor', colour, 4]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size))
   return geometry
 }
-export const garden = (): THREE.BufferGeometry[] => [grass(), ...cycads()]
+/** Benches along the rim, of slats on two iron feet, looking at the fountain. */
+function benches(): THREE.BufferGeometry[] {
+  const wood: Colour = [0.24, 0.085, 0.04]
+  return [102, 114, 126, 138, 150, 162, -12, -24, -36, -48].flatMap((deg) => {
+    const one = [part(box(1.9, 0.07, 0.46), wood, { at: [0, 0.45, 0] }), part(box(1.9, 0.4, 0.06), wood, { at: [0, 0.76, 0.24], turn: [0.2, 0, 0] })]
+    for (const s of [-0.75, 0.75]) one.push(part(box(0.07, 0.45, 0.5), IRON, { at: [s, 0.22, 0.02] }))
+    const [x, , z] = around(27.3, deg * DEG, 0)
+    return one.map((piece) => piece.rotateY(deg * DEG).translate(x, 0, z))
+  })
+}
+/** The playground of the east: a tower with its roof and slide, a swing and two animals on a spring. */
+function playground(): THREE.BufferGeometry[] {
+  const red: Colour = [0.5, 0.03, 0.025], yellow: Colour = [0.62, 0.36, 0.02], blue: Colour = [0.03, 0.14, 0.42], parts: THREE.BufferGeometry[] = []
+  for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]] as const) parts.push(part(box(0.11, 2.9, 0.11), yellow, { at: [38 + x, 1.45, 4.4 + z] }))
+  parts.push(part(box(1.5, 0.1, 1.5), blue, { at: [38, 1.3, 4.4] }), part(new THREE.ConeGeometry(1.35, 1.0, 4, 1, true).rotateY(Math.PI / 4), red, { at: [38, 3.35, 4.4] }))
+  parts.push(part(box(1.4, 0.7, 0.05), blue, { at: [38, 1.7, 5.1] }), part(box(0.05, 0.7, 1.4), yellow, { at: [38.7, 1.7, 4.4] }))
+  // The slide down to the west, and the ladder behind.
+  parts.push(bar([37.3, 1.32, 4.4], [34.9, 0.3, 4.4], 0.08, red), ...[-0.3, 0, 0.3].map((s) => bar([37.3, 1.36 + Math.abs(s) * 0.4, 4.4 + s], [34.8, 0.32 + Math.abs(s) * 0.4, 4.4 + s], 0.28, red)))
+  for (let i = 1; i < 5; i += 1) parts.push(part(box(0.7, 0.05, 0.08), IRON, { at: [38, i * 0.26, 3.66 - (4 - i) * 0.12] }))
+  for (const z of [3.4, 7]) parts.push(bar([32, 2.2, z], [31.3, 0, z], 0.09, yellow), bar([32, 2.2, z], [32.7, 0, z], 0.09, yellow))
+  parts.push(bar([32, 2.2, 3.4], [32, 2.2, 7], 0.1, yellow))
+  for (const z of [4.5, 5.9]) parts.push(part(box(0.24, 0.05, 0.5), IRON, { at: [32, 0.5, z] }), bar([32, 0.5, z - 0.22], [32, 2.2, z - 0.22], 0.02, IRON, 3), bar([32, 0.5, z + 0.22], [32, 2.2, z + 0.22], 0.02, IRON, 3))
+  for (const [x, z, tone] of [[51, 4.6, red], [53.4, 6.4, blue]] as const) parts.push(part(box(0.9, 0.42, 0.2), tone, { at: [x, 0.62, z] }), part(box(0.3, 0.46, 0.18), tone, { at: [x + 0.42, 0.95, z] }), bar([x, 0.08, z], [x, 0.45, z], 0.16, IRON, 5))
+  return parts
+}
+export const garden = (): THREE.BufferGeometry[] => [grass(), ...cycads(), ...benches(), ...playground()]
 
 /** The masts of the tram round the island: square, dark, nine metres tall. Where the platform runs, from the west by the south to the east, each has an arm to both tracks. */
 export function masts(): THREE.BufferGeometry[] {
@@ -100,7 +127,7 @@ const GLYPHS: readonly (readonly [wide: number, ...outlines: readonly (readonly 
 ]
 /** The city's name in red on its stone wall, south-east of the fountain and read from it: from the street one sees it from behind. */
 export function letters(): THREE.BufferGeometry[] {
-  const r = 30.4, high = 2.5, gap = 0.13, middle = 47 * DEG, parts = [...curved(r, 0.6, 17 * DEG, 78 * DEG, 0, 0.72, STONE), ...curved(r, 0.74, 17 * DEG, 78 * DEG, 0.72, 0.84, COPING)]
+  const r = 29.1, high = 2.5, gap = 0.13, middle = 47 * DEG, parts = [...curved(r, 0.6, 17 * DEG, 78 * DEG, 0, 0.72, STONE), ...curved(r, 0.74, 17 * DEG, 78 * DEG, 0.72, 0.84, COPING)]
   let u = (-(GLYPHS.reduce((n, [w]) => n + w + gap, -gap)) * high) / 2
   for (const [wide, ...outlines] of GLYPHS) {
     const a = middle - (u + (wide * high) / 2) / r, turn = a + Math.PI, letter: THREE.BufferGeometry[] = []
