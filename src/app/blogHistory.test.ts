@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  nextArticle,
   nextIndexDelta,
   readBlogState,
   stepsBackToIndex,
@@ -104,5 +105,41 @@ describe('depth bookkeeping', () => {
     expect(stepsBackToIndex(article)).toBe(1)
     // Having unwound, we are on the index entry again, not on a fourth entry.
     expect(stepsBackToScene(index)).toBe(1)
+  })
+})
+
+describe('an article opened straight from the towers', () => {
+  const opened = { indexDelta: 1, sceneDelta: 1 }
+
+  it('has the scene right behind it and no index', () => {
+    // THE REGRESSION THIS PREVENTS: two steps back from it is out of the site,
+    // to whatever page the visitor came from.
+    expect(stepsBackToScene(opened)).toBe(1)
+    expect(stepsBackToIndex(opened)).toBeNull()
+  })
+
+  it('still knows it from the next article', () => {
+    const next = nextArticle(opened)
+    expect(next).toEqual({ indexDelta: 2, sceneDelta: 2 })
+    expect(stepsBackToScene(next)).toBe(2)
+    expect(stepsBackToIndex(next)).toBeNull()
+  })
+
+  it('has an index behind once the reader has been through one', () => {
+    // Put in the place of the second article: the scene is still two away.
+    const index = { indexDelta: 0, sceneDelta: 2 }
+    expect(stepsBackToScene(index)).toBe(2)
+    const article = nextArticle(index)
+    expect(stepsBackToIndex(article)).toBe(1)
+    expect(stepsBackToScene(article)).toBe(3)
+  })
+
+  it('comes back whole from history', () => {
+    expect(readBlogState(writeBlogState(null, opened))).toEqual(opened)
+    expect(readBlogState({ vertigo: { indexDelta: 1, sceneDelta: 0 } })).toEqual({ indexDelta: 1 })
+  })
+
+  it('changes nothing for the ones opened from the index', () => {
+    expect(nextArticle({ indexDelta: 0, scrollTop: 300 })).toEqual({ indexDelta: 1 })
   })
 })

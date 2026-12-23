@@ -262,13 +262,13 @@ export function buildDrift(light: Light, small: boolean): THREE.Object3D[] {
   return all
 }
 
-/** The sand: finer than the bowl's own, over it, with the drifts the wind leaves against the boards. */
+/** The sand: finer than the bowl's own, over it, with the drifts the wind leaves against the boards, always over the bowl's. */
 export function buildSand(material: THREE.Material): THREE.Mesh {
   const stops = [0.01, 5, 9, 12, DISC[0], 15.2, 17, 18.8, DISC[1], 22, 23.6, 24.4, 25, 25.5, 25.93], around = 96, position: number[] = [], index: number[] = []
   stops.forEach((r, j) => {
     for (let i = 0; i < around; i += 1) {
       const a = (i / around) * Math.PI * 2, drift = Math.max(0, (r - 23.6 - 0.5 * Math.sin(a * 5) - 0.3 * Math.sin(a * 13)) / 2.4)
-      position.push(RING.x + Math.cos(a) * r, RING.sand + 0.02 + 0.3 * drift * drift, RING.z + Math.sin(a) * r)
+      position.push(RING.x + Math.cos(a) * r, RING.sand + 0.02 + (0.16 + 0.22 * drift) * drift, RING.z + Math.sin(a) * r)
       if (j) { const p = j * around + i, q = j * around + ((i + 1) % around); index.push(p - around, q, p, p - around, q - around, q) }
     }
   })

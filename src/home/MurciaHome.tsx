@@ -199,7 +199,7 @@ export function MurciaHome() {
   onChoose.current = (id, index) => {
     // The clients say it all on their own stage, and the services on theirs.
     const post = id === 'blog' && content.blog[index]
-    if (post) nav.openPost(post.id)
+    if (post) nav.openPostFromScene(post.id)
   }
 
   const start = (): void => {
@@ -372,6 +372,7 @@ export function MurciaHome() {
             exitToScene: leaveBlog,
             openPost: nav.openPost,
             returnToIndex: nav.returnToIndex,
+            leavePost: nav.leavePost,
             replaceTopic: nav.replaceTopic,
             rememberScroll: nav.rememberScroll,
             storedScrollTop: nav.storedScrollTop,

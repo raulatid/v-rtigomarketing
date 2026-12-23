@@ -44,6 +44,8 @@ export interface BlogHost {
   openPost: (slug: string) => void
   /** Article -> index. Unwinds; see `blogHistory.ts`. */
   returnToIndex: () => void
+  /** Article -> where it was opened, for a host that also opens them from its scene. The index if left out. */
+  leavePost?: () => void
   /** Sets or clears the topic filter on the current entry. */
   replaceTopic: (topic: string | null) => void
   /** Called just before leaving the index, with its scroll offset. */
@@ -328,7 +330,7 @@ function Article({
   )
 
   return (
-    <BlogSurface onBack={host.returnToIndex} onHome={host.returnToIndex} onSearch={onSearch}>
+    <BlogSurface onBack={host.leavePost ?? host.returnToIndex} onHome={host.returnToIndex} onSearch={onSearch}>
       <div className="blog-root">
         {/* The page's main content, as the index has (accessibility audit
             2026-11-18, B8): the article and what follows it, not the footer.

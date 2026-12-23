@@ -414,10 +414,12 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       host.onShow(to)
     },
     turn(right, down) {
-      if (clock < IN || leaving >= 0) return
+      if (leaving >= 0) return
       if (!stroke.from) Object.assign(stroke, { across: 0, down: 0, from: performance.now(), round: Math.hypot(look.yaw, look.pitch) > CLOSE })
       stroke.across += right
       stroke.down += down
+      // On the way in the head stays where the way leads, but a stroke across counts already.
+      if (clock < IN) return
       look.held = true
       // Against its stops the head gives a little less each time.
       const push = (at: number, by: number, low: number, high: number): number => { const room = by > 0 ? (high - at) / high : (at - low) / -low; return at + by * Math.min(1, Math.max(0, room) * 2.2) }

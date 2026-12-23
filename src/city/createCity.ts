@@ -21,6 +21,7 @@ import { advance, nearestFree, type Controls, type Ride } from './ride'
 import { facadeTexture } from './facades'
 import { buildRiver, buildSky, buildSnowfall, buildTiles } from './scenery'
 import { buildHorizon } from './horizon'
+import { hangMoon } from './moon'
 import { facesSierra } from './sierra'
 import { buildStreet } from './street'
 import { clearTramway } from './tramClear'
@@ -120,6 +121,7 @@ export async function createCity(options: CityOptions) {
   await breathe()
   const horizon = buildHorizon(shared)
   scene.add(buildSky(materials), horizon.group)
+  hangMoon(materials.sky, canvas.clientHeight > canvas.clientWidth)
   shared.uSnow.value = options.festive ? 1 : 0
   if (options.festive) scene.add(buildSnowfall(materials, 34, small ? 3500 : 9000), buildSnowfall(materials, 150, small ? 2500 : 9000))
   void announce()

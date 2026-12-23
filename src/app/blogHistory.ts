@@ -31,6 +31,12 @@ export interface BlogHistoryState {
    * like any other.
    */
   indexDelta: number
+  /**
+   * How many entries back the scene sits, when it is not the one right before the
+   * index. An article opened straight from the towers has the scene behind it and
+   * no index at all: both numbers are then the same.
+   */
+  sceneDelta?: number
   /** Where the index was scrolled to when the reader left it, in pixels. */
   scrollTop?: number
 }
@@ -52,10 +58,11 @@ export function readBlogState(state: unknown): BlogHistoryState | null {
   const scoped = (state as Namespaced).vertigo
   if (scoped === null || scoped === undefined || typeof scoped !== 'object') return null
 
-  const { indexDelta, scrollTop } = scoped as Record<string, unknown>
+  const { indexDelta, sceneDelta, scrollTop } = scoped as Record<string, unknown>
   if (typeof indexDelta !== 'number' || !Number.isInteger(indexDelta) || indexDelta < 0) return null
 
   const value: BlogHistoryState = { indexDelta }
+  if (typeof sceneDelta === 'number' && Number.isInteger(sceneDelta) && sceneDelta > 0) value.sceneDelta = sceneDelta
   if (typeof scrollTop === 'number' && Number.isFinite(scrollTop) && scrollTop >= 0) {
     value.scrollTop = scrollTop
   }
@@ -73,16 +80,24 @@ export function nextIndexDelta(current: BlogHistoryState | null): number {
   return current === null ? 1 : current.indexDelta + 1
 }
 
+/** What an article records: one deeper than where we are, with the scene as far behind as it really is. */
+export function nextArticle(current: BlogHistoryState | null): BlogHistoryState {
+  const indexDelta = nextIndexDelta(current)
+  return current?.sceneDelta === undefined ? { indexDelta } : { indexDelta, sceneDelta: current.sceneDelta + 1 }
+}
+
 /**
  * How far back the index is, or `null` when there is none behind us.
  *
  * `null` is the deep-linked article — someone opened `/blog/<slug>` directly, so
  * there is no index entry to unwind to and the caller must REPLACE to `/blog`
  * rather than push. Pushing there would add an entry that swallows the reader's
- * next attempt to leave.
+ * next attempt to leave. It is also the article opened from the towers: what is
+ * behind that one is the scene.
  */
 export function stepsBackToIndex(current: BlogHistoryState | null): number | null {
   if (current === null) return null
+  if (current.sceneDelta !== undefined && current.sceneDelta <= current.indexDelta) return null
   return current.indexDelta === 0 ? 0 : current.indexDelta
 }
 
@@ -98,5 +113,5 @@ export function stepsBackToIndex(current: BlogHistoryState | null): number | nul
  */
 export function stepsBackToScene(current: BlogHistoryState | null): number | null {
   if (current === null) return null
-  return current.indexDelta + 1
+  return current.sceneDelta ?? current.indexDelta + 1
 }

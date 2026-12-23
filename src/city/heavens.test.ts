@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { flash, moonAge } from './heavensSky'
+import { flash } from './heavensSky'
 import { sculptPlane, sculptTeam } from './heavensTeam'
+import { moonAge } from './moon'
 
 describe('the sky over Murcia', () => {
   it('has tonight\'s moon', () => {

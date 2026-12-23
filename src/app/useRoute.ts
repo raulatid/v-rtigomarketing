@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { INITIAL_ROUTE, type Route, parseRoute, routeToPath } from './route'
 import {
   type BlogHistoryState,
-  nextIndexDelta,
+  nextArticle,
   readBlogState,
   stepsBackToIndex,
   stepsBackToScene,
@@ -30,8 +30,12 @@ export interface RouteNavigation {
   openBlogIndex: () => void
   /** Index -> article. A push, recording how far back the index now is. */
   openPost: (slug: string) => void
+  /** Scene -> article, with no index in between: its card was on the towers. */
+  openPostFromScene: (slug: string) => void
   /** Article -> index. UNWINDS; never pushes. See `blogHistory.ts`. */
   returnToIndex: () => void
+  /** Article -> wherever it was opened from: the towers, or the index. */
+  leavePost: () => void
   /** Replaces the current entry. Filters and canonicalisation, not navigation. */
   replaceTopic: (topic: string | null) => void
   /** Stores the index's scroll offset on the entry we are about to leave. */
@@ -100,20 +104,31 @@ export function useRoute(): RouteNavigation {
 
   const openPost = useCallback(
     (slug: string) => {
-      push({ name: 'blog-post', slug }, { indexDelta: nextIndexDelta(currentBlogState()) })
+      push({ name: 'blog-post', slug }, nextArticle(currentBlogState()))
+    },
+    [push],
+  )
+
+  const openPostFromScene = useCallback(
+    (slug: string) => {
+      push({ name: 'blog-post', slug }, { indexDelta: 1, sceneDelta: 1 })
     },
     [push],
   )
 
   const returnToIndex = useCallback(() => {
-    const steps = stepsBackToIndex(currentBlogState())
+    const current = currentBlogState()
+    const steps = stepsBackToIndex(current)
     if (steps === null || steps === 0) {
-      // A deep-linked article: there is no index entry behind us, so REPLACE.
-      // Pushing would add an entry that swallows the reader's next attempt to
-      // leave the blog entirely.
+      // A deep-linked article, or one opened from the towers: there is no index
+      // entry behind us, so REPLACE. Pushing would add an entry that swallows the
+      // reader's next attempt to leave the blog entirely.
       const next: Route = { name: 'blog-index', topic: null }
       window.history.replaceState(
-        writeBlogState(window.history.state, { indexDelta: 0 }),
+        writeBlogState(window.history.state, {
+          indexDelta: 0,
+          ...(current?.sceneDelta === undefined ? {} : { sceneDelta: current.sceneDelta }),
+        }),
         '',
         routeToPath(next),
       )
@@ -126,6 +141,13 @@ export function useRoute(): RouteNavigation {
     window.history.go(-steps)
   }, [])
 
+  const leavePost = useCallback(() => {
+    const current = currentBlogState()
+    // Straight from the towers: back is where the article was opened.
+    if (current?.sceneDelta !== undefined && stepsBackToIndex(current) === null) window.history.go(-current.sceneDelta)
+    else returnToIndex()
+  }, [returnToIndex])
+
   const replaceTopic = useCallback(
     (topic: string | null) => {
       if (route.name !== 'blog-index') return
@@ -133,8 +155,8 @@ export function useRoute(): RouteNavigation {
       const existing = currentBlogState()
       window.history.replaceState(
         writeBlogState(window.history.state, {
+          ...existing,
           indexDelta: existing?.indexDelta ?? 0,
-          ...(existing?.scrollTop === undefined ? {} : { scrollTop: existing.scrollTop }),
         }),
         '',
         routeToPath(next),
@@ -148,6 +170,7 @@ export function useRoute(): RouteNavigation {
     const existing = currentBlogState()
     window.history.replaceState(
       writeBlogState(window.history.state, {
+        ...existing,
         indexDelta: existing?.indexDelta ?? 0,
         scrollTop,
       }),
@@ -172,7 +195,9 @@ export function useRoute(): RouteNavigation {
     route,
     openBlogIndex,
     openPost,
+    openPostFromScene,
     returnToIndex,
+    leavePost,
     replaceTopic,
     rememberScroll,
     storedScrollTop,
