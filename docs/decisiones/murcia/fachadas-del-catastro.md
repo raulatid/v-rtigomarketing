@@ -4,10 +4,10 @@
 
 ## Decisión
 
-Cada edificio lleva una ficha de fachada: material y color, segundo material y dónde va, orden de ventanas, balcones y miradores de la planta tipo, barandilla, persianas, toldos y bajo. Se leyeron, una a una, de las fotos de fachada que publica el Catastro para unos 1.800 edificios a menos de 700 m del centro, y viven en `scripts/murcia-city/fachadas.jsonl` por referencia catastral.
+Cada edificio lleva una ficha de fachada: material y color, segundo material y dónde va, orden de ventanas, balcones y miradores de la planta tipo, barandilla, persianas, toldos y bajo. Se leyeron, una a una, de las fotos de fachada que publica el Catastro para unos 1.900 edificios: los de menos de 700 m del centro y los que más se ven en los vuelos a la plaza de toros y a Torres Fuertes, y viven en `scripts/murcia-city/fachadas.jsonl` por referencia catastral.
 
 - **Las fotos no se guardan ni se publican.** Solo queda lo apuntado: colores, materiales y orden de huecos.
-- Un edificio sin foto lleva la ficha de uno fotografiado de su época, altura y tipo.
+- Un edificio sin foto lleva la ficha de uno fotografiado de su época, altura y tipo. El cristal, la chapa y los muros ciegos no se prestan: son de un solo edificio.
 - `facades.py` empaqueta cada ficha en 48 bytes. El sombreador de las paredes la lee como textura y los balcones cercanos leen los mismos bytes (`src/city/facades.ts`). Las cuentas de los dos tienen que ser las mismas.
 - Los rótulos de las tiendas son oficios inventados: ninguna marca real.
 

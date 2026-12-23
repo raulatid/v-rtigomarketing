@@ -57,10 +57,12 @@ def assign(path, bodies, fronts):
         if ref in seen and (ref not in kin or f > kin[ref][2]): kin[ref] = (st, y, f)
     refs = sorted(kin); index = {ref: i + 1 for i, ref in enumerate(refs)}
     records = [bytes(SIZE)] + [pack(seen[ref], spacing_of(seen[ref], fronts.get(ref, 0))) for ref in refs]
+    # Glass, sheet metal and blank walls are one building's own: nobody without a photograph gets them.
+    rare = np.array([1000 * (seen[r]['mat'] in ('cristal', 'metal') or set(seen[r]['planta']) <= {'G', 'C'}) for r in refs])
     st, year, high = (np.array([kin[r][k] for r in refs], float) for k in range(3)); known = {}; chosen = []
     for ref, a, y, f in bodies:
         if ref in index: chosen.append(index[ref]); continue
-        if (a, y, f) not in known: known[a, y, f] = np.argsort(np.abs(year - y) / 8 + np.abs(high - f) / 1.5 + 60 * (st != a), kind='stable')[:14]
+        if (a, y, f) not in known: known[a, y, f] = np.argsort(np.abs(year - y) / 8 + np.abs(high - f) / 1.5 + 60 * (st != a) + rare, kind='stable')[:14]
         near = known[a, y, f]; chosen.append(int(near[zlib.crc32(ref.encode()) % len(near)]) + 1)
     return records, chosen
 
