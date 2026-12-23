@@ -13,12 +13,6 @@ export const ZARAICHE = {
   west: [-271.9, -949.3], east: [-250.7, -966.8], back: [-257.6, -975.1], home: [-278.7, -957.6], centre: [6.4, 21.5],
   lantern: [[-269.1, -956.2], [-257.7, -965.5]], y: 12.05, radius: 0.62, platforms: { long: 100.2, wide: 6.4 },
 } as const
-/** Whether a point is on its plan, platforms and all, with half a metre to spare. */
-export const onZaraiche = (x: number, z: number): boolean => {
-  const { west, east, home } = ZARAICHE, dx = x - west[0], dz = z - west[1], l = Math.hypot(east[0] - west[0], east[1] - west[1]), ux = (east[0] - west[0]) / l, uz = (east[1] - west[1]) / l
-  const u = dx * ux + dz * uz, d = dz * ux - dx * uz
-  return u > -0.5 && u < l + 0.5 && d < 2.2 && d > -Math.hypot(home[0] - west[0], home[1] - west[1]) - ZARAICHE.platforms.long - 0.5
-}
 /** The two rows of slanted bays in the yard between the platforms, in metres from the head. */
 const YARD = { from: 9, pitch: 3.2, bays: 23, reach: 4.2 } as const
 /** The cars left in some of them: where, and which way they point. */

@@ -53,6 +53,29 @@
 .home-act__ask:active { background: #1656d6; }
 .home-act button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 
+/* While the hall is what is looked at. */
+.home-act__back {
+  position: fixed;
+  z-index: 33;
+  bottom: calc(34px + env(safe-area-inset-bottom));
+  left: 50%;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(12, 14, 22, 0.78);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  cursor: pointer;
+  translate: -50% 0;
+  transition: opacity 220ms ease, background-color 160ms ease;
+}
+.home-act__back:hover { background: #1c67ff; }
+.home-act__back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
+.home-act__back[data-away='true'] { opacity: 0; visibility: hidden; }
+
 /* Read next to the object. */
 .home-act__proof { left: calc(50% + 54.4 * var(--u)); top: calc(50% + 21 * var(--u)); width: calc(17 * var(--u)); font-family: var(--font-display); font-size: max(14px, calc(2.1 * var(--u))); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
 .home-act[data-set='page'] .home-act__proof { left: calc(50% + 35.6 * var(--u)); top: calc(50% + 31.4 * var(--u)); width: calc(32 * var(--u)); translate: -50% -50%; text-align: center; }

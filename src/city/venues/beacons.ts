@@ -25,8 +25,10 @@ void main() {
   vec3 to = at.xyz + uAcross[k] * at.w * (aAim.x * wide * 0.42 + 0.35 * sin(uTime * 0.4 + aAim.y));
   vec3 ray = to - aFoot, axis = normalize(ray), mid = aFoot + ray * uv.y * 1.45;
   vec3 side = normalize(cross(axis, cameraPosition - mid));
-  vec3 p = mid + side * position.x * mix(0.8, at.w * 0.95, uv.y);
-  vColor = aLight.rgb * (0.62 + 0.7 * hot) * exp(-distance(cameraPosition, p) * uFogDensity * 0.55);
+  float half_ = mix(0.8, at.w * 0.95, uv.y), away = distance(cameraPosition, mid);
+  vec3 p = mid + side * position.x * half_;
+  // One that passes close to the eye would be a wall of light over the town: it goes out as it comes near.
+  vColor = aLight.rgb * (0.62 + 0.7 * hot) * exp(-away * uFogDensity * 0.55) * smoothstep(5.0, 17.0, away / half_) * smoothstep(40.0, 160.0, away);
   vUv = vec2(position.x, uv.y * 1.45);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
@@ -46,7 +48,7 @@ void main() {
 export function buildBeacons(shared: Shared, festive: boolean, still: boolean) {
   const hot = new THREE.Vector3(), wanted = new THREE.Vector3(), show = { value: 0 }, rise = { value: 0 }
   const signs = buildSigns(shared, hot, show, festive, still)
-  const strip = new THREE.PlaneGeometry(2, 1, 1, 10), geometry = new THREE.InstancedBufferGeometry()
+  const strip = new THREE.PlaneGeometry(2, 1, 1, 18), geometry = new THREE.InstancedBufferGeometry()
   geometry.index = strip.index
   geometry.setAttribute('position', strip.getAttribute('position')!)
   geometry.setAttribute('uv', strip.getAttribute('uv')!)

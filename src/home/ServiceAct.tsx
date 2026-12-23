@@ -7,7 +7,7 @@ interface Props {
   /** Something else has the visitor's attention: the words go and the clients stop taking turns. */
   busy: boolean
   onAsk(): void
-  /** To the act before or after. */
+  /** To the act before or after; with 0, back to this one from looking round the hall. */
   onTurn(way: number): void
 }
 
@@ -35,6 +35,8 @@ export function ServiceAct({ act, busy, onAsk, onTurn }: Props) {
   }
 
   return (
+    <>
+    <button type="button" className="home-act__back" data-away={!on || busy || !aside} onClick={() => onTurn(0)}>Volver al escenario</button>
     <section
       className="home-act"
       data-set={said.set}
@@ -75,5 +77,6 @@ export function ServiceAct({ act, busy, onAsk, onTurn }: Props) {
       {/* The figure stands on the stage in letters of its own; what it counts goes on the step under it. */}
       {now && <p key={`${said.id} ${index} label`} className="home-act__label"><span>{now.figure === STARS ? '5 estrellas de 5' : now.figure} </span>{now.label}</p>}
     </section>
+    </>
   )
 }

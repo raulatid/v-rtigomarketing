@@ -27,6 +27,7 @@
   touch-action: none;
   transition: opacity 340ms linear;
 }
+.home-city[data-ready='false'] { cursor: progress; }
 .home-city[data-ready='true'] .home-city__canvas { opacity: 1; cursor: grab; }
 .home-city[data-ready='true'] .home-city__canvas:active { cursor: grabbing; }
 

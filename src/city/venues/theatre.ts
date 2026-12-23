@@ -24,8 +24,12 @@ import { GATES, type OpenVenue, type Venue } from './venue'
 const IN = 3.25, OUT = 1.15
 /** The plane where the street stops being drawn: just inside the doors. */
 const SILL = DOORS - 0.5
-/** How far round, down and up the hand may look from the seat. */
-const ROUND = 2.45, DOWN = 0.42, UP = 1.0
+/** How far down and up the hand may look. Round, all the way. */
+const DOWN = 0.62, UP = 1.2
+/** Whoever looks round does it from the middle of the stalls, with more in sight than from the seat before the stage. */
+const MIDDLE = { y: 2.9, z: -21.4, wide: 62, tall: 74 }
+/** Let go nearer than this to the stage, the head goes back to it; farther round, it stays where it was left. */
+const CLOSE = 0.24
 /** The light left in the house while the show is on. */
 const DUSK = 0.15
 
@@ -228,7 +232,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
 
   // --- The hand ----------------------------------------------------------------------------------------------------------
   const look = { yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0, held: false }, pointer = { x: 0, y: 0, at: -9 }, drift = { x: 0, y: 0 }
-  const stroke = { across: 0, down: 0, from: 0 }
+  const stroke = { across: 0, down: 0, from: 0, round: false }
   let glow = 0
   const ray = new THREE.Vector3()
   /** Where a line of sight crosses the scene, in the stage's own metres; null if something else is in its way. */
@@ -286,23 +290,27 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     stage.curtain.value += (1 - stage.curtain.value) * Math.min(1, elapsed * 8)
     if (stage.curtain.value > 0.999) stage.curtain.value = 1
     stage.sway.value *= 1 - k
-    // The hand turns the head; when it lets go, the head turns back to the stage.
-    if (!look.held) { look.wantYaw *= Math.exp(-elapsed * 3.4); look.wantPitch *= Math.exp(-elapsed * 3.4) }
+    // The hand turns the head, all the way round if it likes, and there it stays.
+    const whole = Math.PI * 2 * Math.round(look.yaw / (Math.PI * 2))
+    look.yaw -= whole
+    look.wantYaw -= whole
+    if (!look.held && Math.hypot(look.wantYaw, look.wantPitch) < CLOSE) { look.wantYaw *= Math.exp(-elapsed * 3.4); look.wantPitch *= Math.exp(-elapsed * 3.4) }
     const quick = Math.min(1, elapsed * (still ? 60 : 14))
     look.yaw += (look.wantYaw - look.yaw) * quick
     look.pitch += (look.wantPitch - look.pitch) * quick
     const seen = pointer.at > now - 3 && !look.held && !still, dx = seen ? pointer.x * 0.42 : 0, dy = seen ? pointer.y * 0.16 : 0
     drift.x += (dx - drift.x) * Math.min(1, elapsed * 2.6)
     drift.y += (dy - drift.y) * Math.min(1, elapsed * 2.6)
-    eye.set(drift.x, rest.y + drift.y, rest.z)
-    aim.set(rest.pitch + look.pitch - drift.y * 0.05, look.yaw + drift.x * 0.055, 0)
-    fov += (rest.fov - fov) * k
+    const turned = Math.hypot(look.yaw, look.pitch), round = smooth(0.12, 0.95, turned)
+    eye.set(drift.x, lerp(rest.y, MIDDLE.y, round) + drift.y, lerp(rest.z, MIDDLE.z, round))
+    aim.set(rest.pitch * (1 - round) + look.pitch - drift.y * 0.05, look.yaw + drift.x * 0.055, 0)
+    fov += (lerp(rest.fov, tall ? MIDDLE.tall : MIDDLE.wide, round) - fov) * (round > 0 ? quick : k)
     // Looking round, there is more light to look with.
     glow = Math.max(0, glow - elapsed * 0.45)
-    const away = Math.max(smooth(0.3, 1.1, Math.hypot(look.yaw, look.pitch)), smooth(0, 0.6, glow)), house = lerp(DUSK, 0.95, away)
+    const away = Math.max(smooth(0.3, 1.1, turned), smooth(0, 0.6, glow)), house = lerp(DUSK, 0.95, away)
     uniforms.uHouse.value += (house - uniforms.uHouse.value) * Math.min(1, elapsed * 4)
     dark.value = Math.max(0, dark.value - elapsed * 5)
-    cue({ on: clock > IN + 0.35, aside: Math.hypot(look.yaw, look.pitch) > 0.16 })
+    cue({ on: clock > IN + 0.35, aside: turned > 0.16 })
   }
 
   const goOut = (elapsed: number): void => {
@@ -407,13 +415,13 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     },
     turn(right, down) {
       if (clock < IN || leaving >= 0) return
-      if (!stroke.from) Object.assign(stroke, { across: 0, down: 0, from: performance.now() })
+      if (!stroke.from) Object.assign(stroke, { across: 0, down: 0, from: performance.now(), round: Math.hypot(look.yaw, look.pitch) > CLOSE })
       stroke.across += right
       stroke.down += down
       look.held = true
       // Against its stops the head gives a little less each time.
       const push = (at: number, by: number, low: number, high: number): number => { const room = by > 0 ? (high - at) / high : (at - low) / -low; return at + by * Math.min(1, Math.max(0, room) * 2.2) }
-      look.wantYaw = push(look.wantYaw, right * 2.5, -ROUND, ROUND)
+      look.wantYaw += right * 2.5
       look.wantPitch = push(look.wantPitch, down * 1.7, -DOWN, UP)
     },
     release() {
@@ -421,7 +429,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       // On a telephone a quick stroke across is the way to the next act: the head hardly turns.
       const { across, down, from } = stroke
       stroke.from = 0
-      if (small && from && performance.now() - from < 420 && Math.abs(across) > 0.06 && Math.abs(across) > Math.abs(down) * 1.6) venue.go(index - Math.sign(across))
+      if (small && !stroke.round && from && performance.now() - from < 420 && Math.abs(across) > 0.06 && Math.abs(across) > Math.abs(down) * 1.6) venue.go(index - Math.sign(across))
     },
     press(right, up) {
       if (leaving >= 0) return

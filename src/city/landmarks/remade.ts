@@ -23,9 +23,29 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-56, -286, 1], [-48.5, -291, 1], [-41, -294.5, 1], [-36, -296, 1], [-31, -298, 1],
   // The old Hacienda and La Convalecencia, by the river (`flomesta.ts`)
   [30, 174, 0], [35, 150, 0], [47.6, 177.4, 0], [62, 175, 0], [110, 207, 0], [125, 212.5, 0],
+  // The old station of Zaraíche: its two platforms, its head and the skylight on it (`zaraiche.ts`)
+  [-308.5, -998.5, 0], [-255, -969, 0], [-264, -962, 0],
   // Santa Clara la Real, whole (`santaClara.ts`)
   [-185.3, -415, 0], [-140, -434, 0], [-154, -383.5, 0], [-154.5, -446, 0], [-170, -439, 0],
 ]
+/**
+ * Fronts drawn by hand on buildings whose roofs and yards stay as they were packed:
+ * each from its left end to its right one, as seen from the street. Whatever wall
+ * lies along one is not built, nor anything hung from it.
+ */
+export const REFACED: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [
+  // San Fulgencio: to the river, by the bishop's palace and by Hacienda (`seminary.ts`)
+  [-57.3, 147.5, 5.9, 170.4], [-54.8, 130.2, -57.3, 147.5], [5.9, 170.4, 10.2, 159.8],
+]
+/** Whether a wall lies along one of them. */
+export function refaced(x0: number, z0: number, x1: number, z1: number): boolean {
+  return REFACED.some(([ax, az, bx, bz]) => {
+    const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l
+    const on = (x: number, z: number): boolean => { const u = (x - ax) * ux + (z - az) * uz; return Math.abs((x - ax) * uz - (z - az) * ux) < 0.4 && u > -0.4 && u < l + 0.4 }
+    return on(x0, z0) && on(x1, z1)
+  })
+}
+
 /** For whoever is left alone. */
 export const WHOLE = 255
 

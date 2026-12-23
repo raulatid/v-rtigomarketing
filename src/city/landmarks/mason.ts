@@ -64,10 +64,12 @@ export class Mason {
   flood: Flood = DARK
   /** Set, flat walls are laid in pieces no wider than this and every corner answers for its own spot. */
   weather: { cell: number; at(u: number, y: number, d: number, facing: Local): Wear } | null = null
-  /** What follows is drawn from no further than this: 0 wherever it is, 1 from 420 metres, 2 from 150. */
+  /** What follows is drawn from no further than this: 0 wherever it is, 1 from 270 metres, 2 from 150. */
   least: 0 | 1 | 2 = 0
-  /** Anything narrower is not worth drawing beyond 420 metres. */
+  /** Anything narrower is not worth drawing beyond 270 metres. */
   private slight = 0.1
+  /** What the lamps leave at the foot of a wall that starts on a ledge: more, the thinner it is. */
+  ledge = 0.32
 
   /** Stands before the wall from `a` to `b`, `a` on the left. Answers its length. */
   at(a: Point, b: Point): number {
@@ -202,7 +204,7 @@ export class Mason {
    * the ledge it starts on keeps its first metre in shadow.
    */
   wall(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, openings: readonly Opening[] = [], tone = 0.5): void {
-    const shadow = 1.3, lit = (y: number): number => y0 < 0.5 ? 1 : 0.32 + 0.68 * Math.min(1, (y - y0) / shadow)
+    const shadow = 1.3, { ledge } = this, lit = (y: number): number => y0 < 0.5 ? 1 : ledge + (1 - ledge) * Math.min(1, (y - y0) / shadow)
     const plain = (a: number, b: number, low: number, high: number): void => {
       if (b - a < 0.001 || high - low < 0.001) return
       const cut = y0 + shadow, levels = low < cut && high > cut && y0 >= 0.5 ? [low, cut, high] : [low, high]

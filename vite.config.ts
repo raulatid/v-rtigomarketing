@@ -15,7 +15,7 @@ import {
   blogDocuments, blogRewrite, blogTreeProblems, documentCanonical, isBlogDocument, isNotFoundDocument, seoFiles,
 } from './scripts/publicationPolicy'
 import { HOME_SCENE } from './src/home/homeScene'
-import { platePreloads, plateStyle } from './src/home/loading/plates'
+import { platePreloads, plateStyle, WAIT_MARKUP } from './src/home/loading/plates'
 import { replaceRegion } from './scripts/blogShell'
 import {
   blogIndexRegion,
@@ -927,7 +927,7 @@ function homeScene(): Plugin {
         return html
           .replace(UNIVERSE_REGION, () => `${platePreloads()}    <style>${plateStyle()}</style>\n`)
           // Seen until React's first commit clears the root and puts the same picture in its place.
-          .replace('<div id="root">', '<div id="root">\n    <div class="home-first"></div>')
+          .replace('<div id="root">', `<div id="root">\n    <div class="home-first">${WAIT_MARKUP}</div>`)
           .replace(HOME_ENTRIES.universe, HOME_ENTRIES.murcia)
       },
     },

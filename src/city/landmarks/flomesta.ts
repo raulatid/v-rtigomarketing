@@ -9,6 +9,7 @@ import { EUROPE, flag, REGION, SPAIN } from './civic2'
 import { facade, type Skin } from './facade'
 import { type Flood, GLASS, type Mason, type Opening, paint, type Paint, type Point, RAIL } from './mason'
 import { closer, Frame } from './santoDomingoKit'
+import { seminary } from './seminary'
 
 const lamps = (r: number, g: number, b: number, from: readonly number[], reach: number): Flood => ({ colour: [r, g, b], from, reach })
 const VOID = paint(0x14110e, 'plaster')
@@ -19,6 +20,8 @@ const ABOVE = lamps(0.1, 0.085, 0.06, [0], 40)
 export function flomesta(m: Mason): void {
   hacienda(m)
   convalecencia(m)
+  // Next door, and seen with them: one mesh for the whole promenade.
+  seminary(m)
 }
 
 /** A level roof of four corners, that keeps its snow as white as any other. */
@@ -26,11 +29,12 @@ const flat = (m: Mason, F: Frame, u0: number, u1: number, d0: number, d1: number
 
 // --- Hacienda -----------------------------------------------------------------------------------------
 const COURSED = paint(0xc4aa7c, 'ashlar'), STONE = paint(0xcbb286, 'plaster'), RED = paint(0xa2745e, 'brick'), WHITE_SASH = paint(0xd9d6cc, 'lacquer'), ROOF = paint(0xb5b0a6, 'plaster'), STEEL = paint(0x79858c, 'metal')
-const H = { long: 51.79, deep: 37.35, in: 18, out: 33.8, first: 5, second: 9.4, order: 13.3, eaves: 17.1, top: 17.9, back: 20.4 } as const
+// The middle ends where the Catastro parts the building, 35.2 m from its corner, and as far from the other one.
+const H = { long: 51.79, deep: 37.35, in: 16.56, out: 35.23, first: 5, second: 9.4, order: 13.3, eaves: 17.1, top: 17.9, back: 20.4 } as const
 const HOUSE = new Frame([11.3, 172.5], [58.6, 193.6])
 
 const SKIN: Skin = {
-  wall: RED, trim: STONE, joinery: WHITE_SASH, bay: 3.6, frame: 0.24, bands: true, cornice: { h: 0.75, out: 0.72, dentils: false }, base: { h: 0.95, paint: COURSED }, flood: lamps(0.42, 0.33, 0.21, [0, H.order], 8),
+  wall: RED, trim: STONE, joinery: WHITE_SASH, bay: 3.31, frame: 0.24, bands: true, cornice: { h: 0.75, out: 0.72, dentils: false }, base: { h: 0.95, paint: COURSED }, flood: lamps(0.42, 0.33, 0.21, [0, H.order], 8),
   storeys: [
     { y: 0, h: H.first, sill: 1.55, head: 3.95, w: 1.32, wall: COURSED },
     { y: H.first, h: H.second - H.first, sill: 0.95, head: 3.35, w: 1.26, hood: 'flat' },
@@ -79,7 +83,7 @@ function hacienda(m: Mason): void {
 
 /** The last floor, over the cornice: brick again, windows two by two and a slab of stone between each two pairs. */
 function attic(m: Mason, from: number, to: number, d = 0, plain = false): void {
-  const n = Math.max(1, Math.round((to - from) / 3.6)), step = (to - from) / n, y = H.order + 0.62, openings: Opening[] = []
+  const n = Math.max(1, Math.round((to - from) / 3.31)), step = (to - from) / n, y = H.order + 0.62, openings: Opening[] = []
   for (let i = 0; i < n; i += 1) for (const s of [-0.58, 0.58]) openings.push({ u: from + (i + 0.5) * step + s, y0: y + 0.75, y1: y + 2.05, w: 0.92, depth: 0.25, joinery: WHITE_SASH })
   m.wall(from, to, H.order, H.eaves - 0.2, d, RED, openings)
   if (!plain) for (let i = 0; i < n; i += 1) {
@@ -104,7 +108,7 @@ function grilles(m: Mason, from: number, to: number): void {
 /** Under a roof no snow lies: the shader asks the normal. */
 const DRY = [0, 0.32, 0.95] as const
 function entrance(m: Mason, F: Frame): void {
-  const d = 0.5, floor = 0.45, head = 4.35, deep = -2.6, posts = [18.6, 23.45, 28.35, 33.2], half = 0.55, windows = [21, 25.9, 30.8]
+  const d = 0.5, floor = 0.45, head = 4.35, deep = -2.6, posts = [17.16, 22.98, 28.81, 34.63], half = 0.55, windows = [20.07, 25.9, 31.72]
   F.stand(m, 'front', 0, H.long, -1, 0)
   // Under it the lamps of the porch, that light it whole.
   m.flood = lamps(0.95, 0.72, 0.42, [0], 7)
@@ -113,7 +117,7 @@ function entrance(m: Mason, F: Frame): void {
   m.quad([H.in, head, deep], [H.out, head, deep], [H.out, head, d], [H.in, head, d], STONE)
   m.quad([H.in, floor, d], [H.in, floor, deep], [H.in, head, deep], [H.in, head, d], COURSED)
   m.quad([H.out, floor, deep], [H.out, floor, d], [H.out, head, d], [H.out, head, deep], COURSED)
-  for (const [u, w] of [[21, 2.4], [25.9, 2.9], [30.8, 2.4]] as const) {
+  for (const [u, w] of [[20.07, 2.4], [25.9, 2.9], [31.72, 2.4]] as const) {
     m.box(u - w / 2 - 0.2, u + w / 2 + 0.2, floor, 3.75, deep, deep + 0.12, STONE)
     m.glaze({ u, y0: floor, y1: 3.5, w }, () => m.panel(u - w / 2, u + w / 2, floor, 3.5, deep + 0.14, GLASS, 0.8))
     closer(m, 1, () => { for (let k = 0, bars = Math.round(w / 0.85); k <= bars; k += 1) { const x = u - w / 2 + (k * w) / bars; m.box(x - 0.05, x + 0.05, floor, 3.5, deep + 0.14, deep + 0.22, VOID) } m.box(u - w / 2, u + w / 2, 2.7, 2.8, deep + 0.14, deep + 0.22, VOID) })
@@ -160,7 +164,7 @@ const C = { long: 40.64, wing: 13.3, east: 27.2, yard: -6.2, body: [15.7, 24.7],
 const PALACE = new Frame([103.9, 212.5], [142.2, 226.1])
 const NIGHT = lamps(0.62, 0.5, 0.33, [0, C.first, C.second], 7)
 /** The windows of a wing: one, three together and one. */
-const WING = [2.25, 4.75, 6.65, 8.55, 11.05], TRIO: readonly [number, number] = [3.75, 9.55]
+const WING = [1.85, 4.75, 6.65, 8.55, 11.45], TRIO: readonly [number, number] = [3.8, 9.5]
 
 function convalecencia(m: Mason): void {
   const F = PALACE

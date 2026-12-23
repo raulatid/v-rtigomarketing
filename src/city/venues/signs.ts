@@ -213,10 +213,12 @@ export function buildSigns(shared: Shared, hot: THREE.Vector3, show: { value: nu
         box.y += one.lift
         through(spot, camera, box.x, box.y - h, away * NEARER)
         one.at.set(spot.x, spot.y, spot.z, size * NEARER)
-        through(spot, camera, flat.x + Math.max(-FOLLOW * box.w, Math.min(FOLLOW * box.w, box.x - flat.x)), box.y - h, away)
-        one.lit.set(spot.x, spot.y, spot.z, size)
-        // Too far round, it is unwritten where it stands: a word cut by the edge says nothing.
+        // Behind the eye a building is projected the other way round, and its searchlights would cross the whole picture to get there: unseen, they stand over it.
         one.kept = still ? (seen ? 1 : 0) : Math.max(0, Math.min(1, one.kept + (seen ? elapsed : -elapsed) * 2.5))
+        high.set(x, height + 6 + size * 2.3, z)
+        if (flat.z < 1) high.lerp(through(spot, camera, flat.x + Math.max(-FOLLOW * box.w, Math.min(FOLLOW * box.w, box.x - flat.x)), box.y - h, away), one.kept)
+        one.lit.set(high.x, high.y, high.z, size)
+        // Too far round, it is unwritten where it stands: a word cut by the edge says nothing.
         one.box = seen ? box : null
         if (seen) front.push(box)
       }

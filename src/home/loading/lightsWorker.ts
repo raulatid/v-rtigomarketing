@@ -3,20 +3,22 @@
  * seconds, and this goes on. No three, no dependencies: two triangles, some flakes and four small shaders.
  */
 import { arrive, ENTRY, poseAt, type Pose } from './flight'
+import { drawGarland, type Garland } from './garland'
 import { plate, SHAPES, type Shape } from './plates'
 import { advance, newRise, report } from './rise'
 import { CURRENT, FLAKE, FULL, PICTURE, SNOW, SOFTEN } from './shaders'
 
 export type Order =
-  | { type: 'open'; canvas: OffscreenCanvas; shape: Shape; clock: number; small: boolean }
-  | { type: 'size'; width: number; height: number }
+  | { type: 'open'; canvas: OffscreenCanvas; garland: OffscreenCanvas; shape: Shape; clock: number; small: boolean }
+  | { type: 'size'; width: number; height: number; hung: Garland }
   | { type: 'share'; share: number }
   /** Where the visitor points, 0 to 1 from the top left corner. */
   | { type: 'hand'; x: number; y: number }
   /** The city is ready, or will not be (`stay`): everything on. */
   | { type: 'lift'; stay: boolean }
   | { type: 'close' }
-export type Word = 'lit' | 'failed'
+/** A number is how much has loaded, in hundredths. */
+export type Word = 'lit' | 'failed' | number
 
 /** The last lights, in seconds: when the last one is switched on, and when all of them have settled. */
 const LAST = 0.42, SETTLED = 0.78
@@ -35,18 +37,46 @@ const rows = ({ right, up, back }: Pose): number[] => [right[0], up[0], back[0],
 const rise = newRise(), hand = { x: 0, y: 0, stir: 0 }
 /** Seconds since everything was asked for, or before that -1. */
 let lifted = -1, stay = false
-let gl: WebGL2RenderingContext | null = null, size: { width: number; height: number } | null = null
+/** When that was, for the garland. */
+let asked = 0
+let gl: WebGL2RenderingContext | null = null, size: { width: number; height: number; hung: Garland } | null = null
+/** What the garland and its number say. Not the town's own share: that one waits for its pictures. */
+const count = newRise()
 
 self.onmessage = ({ data }: MessageEvent<Order>) => {
-  if (data.type === 'open') open(data).catch(fail)
+  if (data.type === 'open') { hang(data.garland); open(data).catch(fail) }
   else if (data.type === 'size') size = data
-  else if (data.type === 'share') report(rise, data.share)
+  else if (data.type === 'share') { report(rise, data.share); report(count, data.share) }
   else if (data.type === 'hand') Object.assign(hand, { x: data.x, y: data.y, stir: 1 })
-  else if (data.type === 'lift') { stay = data.stay; if (lifted < 0) lifted = 0 }
+  else if (data.type === 'lift') { stay = data.stay; if (lifted < 0) lifted = 0; asked ||= performance.now() }
   else {
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
     self.close()
   }
+}
+
+const soon = (then: () => void): void => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(then); else setTimeout(then, 16) }
+
+/** The string of bulbs and its number, from the first moment: it does not wait for any picture. */
+function hang(canvas: OffscreenCanvas): void {
+  const pen = canvas.getContext('2d')
+  if (!pen) return
+  let before = performance.now(), told = -1, from = 0
+  const frame = (): void => {
+    const now = performance.now(), elapsed = Math.min(0.1, (now - before) / 1000)
+    before = now
+    if (!asked) from = advance(count, elapsed)
+    else count.shown = from + (1 - from) * Math.min(1, (now - asked) / 1000 / LAST)
+    const hundredths = Math.floor(count.shown * 100 + 1e-6)
+    if (hundredths !== told) say((told = hundredths))
+    if (size) {
+      const { hung } = size, width = Math.round(hung.width * hung.ratio), height = Math.round(hung.height * hung.ratio)
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
+      drawGarland(pen, hung, count.shown, now / 1000)
+    }
+    soon(frame)
+  }
+  frame()
 }
 
 function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): { use(): void; at(name: string): WebGLUniformLocation | null } {
@@ -139,9 +169,8 @@ async function open({ canvas, shape, clock, small }: Extract<Order, { type: 'ope
 
   let before = 0, behind = 0, pace = 0, left = { behind: 0, pace: 0, shown: 0 }, told = false, age = 0
   let usual = 0.016, scale = 1, drawn = 0
-  const next = (): void => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame); else setTimeout(frame, 16) }
   const frame = (): void => {
-    next()
+    soon(frame)
     // The page's own clock: its snow falls by it.
     const seconds = (performance.timeOrigin - clock + performance.now()) / 1000, late = before ? seconds - before : 0.016
     // A pause is not made up for, except at the end: the city is waiting.
@@ -224,6 +253,6 @@ async function open({ canvas, shape, clock, small }: Extract<Order, { type: 'ope
     }
     g.disable(g.BLEND)
   }
-  next()
+  soon(frame)
 }
 interface State { made: WebGLTexture; frame: WebGLFramebuffer }

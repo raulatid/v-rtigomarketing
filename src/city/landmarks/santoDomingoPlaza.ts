@@ -16,17 +16,17 @@ const LEAVES = [paint(0x2e5426, 'leaf'), paint(0x3d6430, 'leaf'), paint(0x223f22
 const COVERS = [0xb02a2a, 0xe2c23a, 0x2d5c94, 0xe6e1d6, 0x2f7f55, 0xd27a2b, 0xdad4c4].map((hex) => paint(hex, 'plaster'))
 const WARM = paint(0x8f5a2a, 'glow'), LAMP = paint(0xffd9a0, 'glow'), SIT: Local = [0, 0.33, 0.944], LOW_FLOOD = { colour: [0.62, 0.44, 0.25], from: [0], reach: 5 } as const
 
-/** A mound of flowers or leaves: its top leans, or the snow would hide it. Those in the ground show nothing of what is under their widest. */
-function mound(m: Mason, at: Local, r: number, h: number, p: Paint, n = 6, sunk = false): void {
-  const [u, y, d] = at, turn = m.random() * 6.28, rough = Array.from({ length: n }, () => 0.85 + 0.3 * m.random())
+/** A mound of flowers or leaves. Those in the ground or in a pot show nothing of what is under their widest; `level` is how flat their tops say they are, and so how much snow they take: what stands under a roof, none. */
+function mound(m: Mason, at: Local, r: number, h: number, p: Paint, n = 6, sunk = false, level = 0.42): void {
+  const [u, y, d] = at, turn = m.random() * 6.28, rough = Array.from({ length: n }, () => 0.85 + 0.3 * m.random()), low = sunk ? 0.3 : 0.5
   const on = (k: number, q: number, up: number): Local => { const a = turn + (k / n) * Math.PI * 2; return [u + Math.cos(a) * r * q * rough[k % n]!, y + h * up, d + Math.sin(a) * r * q * rough[k % n]!] }
   const out = (k: number, up: number): Local => { const a = turn + (k / n) * Math.PI * 2, c = Math.sqrt(1 - up * up); return [Math.cos(a) * c, up, Math.sin(a) * c] }
   for (let k = 0; k < n; k += 1) {
-    if (!sunk) m.quad(on(k + 1, 0.86, 0), on(k, 0.86, 0), on(k, 1, 0.5), on(k + 1, 1, 0.5), p, m.random(), 0.7, [out(k + 1, 0), out(k, 0), out(k, 0.2), out(k + 1, 0.2)])
-    m.quad(on(k + 1, 1, sunk ? 0.3 : 0.5), on(k, 1, sunk ? 0.3 : 0.5), on(k, 0.62, 0.9), on(k + 1, 0.62, 0.9), p, m.random(), 0.95, [out(k + 1, 0.2), out(k, 0.2), out(k, 0.34), out(k + 1, 0.34)])
+    if (!sunk) m.quad(on(k + 1, 0.86, 0), on(k, 0.86, 0), on(k, 1, 0.5), on(k + 1, 1, 0.5), p, m.random(), 0.7, [out(k + 1, 0), out(k, 0), out(k, 0.3), out(k + 1, 0.3)])
+    m.quad(on(k + 1, 1, low), on(k, 1, low), on(k, 0.62, 0.9), on(k + 1, 0.62, 0.9), p, m.random(), 0.95, [out(k + 1, 0.3), out(k, 0.3), out(k, level), out(k + 1, level)])
   }
   // Its top, two sides to each piece.
-  for (let k = 0; k < n; k += 2) m.quad(on(Math.min(k + 2, n), 0.62, 0.9), on(k + 1, 0.62, 0.9), on(k, 0.62, 0.9), [u, y + h * 1.05, d], p, m.random(), 1, [out(k + 2, 0.34), out(k + 1, 0.34), out(k, 0.34), [0, 0.36, 0.93]])
+  for (let k = 0; k < n; k += 2) m.quad(on(Math.min(k + 2, n), 0.62, 0.9), on(k + 1, 0.62, 0.9), on(k, 0.62, 0.9), [u, y + h * 1.05, d], p, m.random(), 1, [out(k + 2, level), out(k + 1, level), out(k, level), [0, level, Math.sqrt(1 - level * level)]])
 }
 
 export function plaza(m: Mason): void {
@@ -62,8 +62,8 @@ function bed(m: Mason, ring: readonly Point[], i: number): void {
   const within = (t: number, k: number): Local => { const a = ring[k % ring.length]!, b = ring[(k + 1) % ring.length]!, s = t % 1, q = 0.52 + 0.26 * m.random(); return [((a[0] - cx) * (1 - s) + (b[0] - cx) * s) * q, high - 0.1, ((a[1] - cz) * (1 - s) + (b[1] - cz) * s) * q] }
   // Poinsettias in the two of the flower stalls, box and cyclamen in the others.
   const blooms = i < 2 ? [RED, RED, LEAVES[0]!, WHITE, RED, LEAVES[1]!] : [LEAVES[0]!, WHITE, LEAVES[1]!, PINK, LEAVES[2]!]
-  closer(m, 1, () => { for (let k = 0; k < 30; k += 1) mound(m, within(k * 0.618, k), 0.4 + 0.22 * m.random(), 0.36 + 0.2 * m.random(), blooms[k % blooms.length]!, 6, true) })
-  closer(m, 2, () => { for (let k = 0; k < 40; k += 1) { const [u, y, d] = within(k * 0.382, k); mound(m, [u * 1.12, y, d * 1.12], 0.2 + 0.12 * m.random(), 0.28 + 0.16 * m.random(), blooms[(k * 5 + 1) % blooms.length]!, 5, true) } })
+  closer(m, 1, () => { for (let k = 0; k < 30; k += 1) mound(m, within(k * 0.618, k), 0.4 + 0.22 * m.random(), 0.36 + 0.2 * m.random(), blooms[k % blooms.length]!, 6, true, 0.8) })
+  closer(m, 2, () => { for (let k = 0; k < 40; k += 1) { const [u, y, d] = within(k * 0.382, k); mound(m, [u * 1.12, y, d * 1.12], 0.2 + 0.12 * m.random(), 0.28 + 0.16 * m.random(), blooms[(k * 5 + 1) % blooms.length]!, 5, true, 0.8) } })
 }
 
 /** Three boards with this and that on them, against the light of the back. */

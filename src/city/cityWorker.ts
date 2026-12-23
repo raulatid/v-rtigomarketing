@@ -8,9 +8,8 @@ import {
   confess, gunzip, heightOf, packed, LIGHT_SIZE, MAP_MIN, MAP_SIZE, PARAPET, WALL_BYTES, WALL_FIELDS, type CityIndex,
 } from './format'
 import { ownLamps, setByHand } from './grounds'
-import { onZaraiche, ZARAICHE } from './landmarks/dials'
 import { standLandmarks } from './landmarks/footings'
-import { floorsKept } from './landmarks/remade'
+import { floorsKept, refaced } from './landmarks/remade'
 import { raster } from './raster'
 
 export interface Mesh {
@@ -132,9 +131,7 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
         const u = view.getUint16(at + 8, true), length = view.getUint16(at + 10, true)
         const b = view.getUint16(at + 12, true) * 8
         const baseFloor = view.getUint8(at + 14), topFloor = Math.min(view.getUint8(at + 15), kept[b / 8]!), hidden = view.getUint8(at + 16)
-        if (baseFloor >= topFloor) { for (let k = 0; k < 4; k += 1) position.set([x0, 0, z0], w * 12 + k * 3); continue }
-        // The old station is built by hand (`landmarks/zaraiche.ts`): of the packed one nothing is left but a point.
-        if (onZaraiche((x0 + x1) / 2, (z0 + z1) / 2)) { for (let k = 0; k < 4; k += 1) position.set([x0, 0, z0], w * 12 + k * 3); continue }
+        if (baseFloor >= topFloor || refaced(x0, z0, x1, z1)) { for (let k = 0; k < 4; k += 1) position.set([x0, 0, z0], w * 12 + k * 3); continue }
         const style = buildings[b]!, seed = buildings[b + 1]!, facade = buildings[b + 2]! + buildings[b + 7]! * 256
         const y0 = heightOf(baseFloor), y1 = heightOf(topFloor) + (topFloor > 1 ? PARAPET : 0.35)
         const span = Math.hypot(x1 - x0, z1 - z0)
@@ -171,7 +168,7 @@ function build(index: CityIndex, bin: ArrayBuffer): CityData {
         const at = tile[4]! + i * 8
         const b = view.getUint16(at + 4, true) * 8, floors = Math.min(view.getUint8(at + 6), kept[b / 8]!), lift = floors < view.getUint8(at + 6) ? 0 : view.getUint8(at + 7)
         const x = view.getInt16(at, true) / 10, z = view.getInt16(at + 2, true) / 10
-        position.set(onZaraiche(x, z) ? [ZARAICHE.west[0], 0, ZARAICHE.west[1]] : [x, floors ? heightOf(floors) + lift / 10 : -0.3, z], v * 3)
+        position.set([x, floors ? heightOf(floors) + lift / 10 : -0.3, z], v * 3)
         info.set([buildings[b]!, floors, buildings[b + 1]!, lift > 0 ? 1 : 0], v * 4)
         tint.set([buildings[b + 4]!, buildings[b + 5]!, buildings[b + 6]!, lie[b / 8]!], v * 4)
       }

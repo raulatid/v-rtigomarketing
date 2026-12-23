@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { City } from '../city/createCity'
 import type { Items, VenueId } from '../city/venues/venue'
@@ -38,6 +38,11 @@ type Open = 'services' | 'cases' | 'credits' | 'places' | null
 const RETRY = [1500, 20_000, 130_000] as const
 interface Loaded { city: City; map: HTMLCanvasElement | null; places: typeof import('../city/places').PLACES }
 interface Content { services: Act[]; cases: CaseStudy[]; blog: Items['blog'] }
+
+/** How much of the city has loaded. Written from outside React, many times a second (`loading/curtain.ts`); the same the document brings painted (`loading/plates.ts`). */
+const Wait = memo(function Wait() {
+  return <div className="home-wait" aria-hidden="true"><div /><p><b>0</b> %</p><span>Cargando Murcia</span></div>
+})
 
 /**
  * The home page: Murcia as it is, at dusk and under the snow, seen from above
@@ -243,8 +248,8 @@ export function MurciaHome() {
           <h1 className="home-title">{HOME_HEADLINE.headline}</h1>
           <SiteMenuStage className="app__stage" viewportClassName="app__viewport">
             <div className="home-city" data-ready={loaded !== null} data-riding={riding}>
-              <div ref={poster} className="home-city__poster"><div className="home-city__dusk" /></div>
-              {!loaded && !failed && <div className="home-said" role="progressbar" aria-label="Cargando Murcia" />}
+              <div ref={poster} className="home-city__poster"><div className="home-city__dusk" /><Wait /></div>
+              {!loaded && !failed && <div className="home-said" role="progressbar" aria-label="Cargando Murcia" aria-valuemin={0} aria-valuemax={100} />}
               <canvas key={attempt} ref={setCanvas} className="home-city__canvas" tabIndex={-1} aria-label="Murcia en Navidad, vista en tres dimensiones" />
             </div>
           </SiteMenuStage>

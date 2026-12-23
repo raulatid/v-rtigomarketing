@@ -17,17 +17,32 @@ const EMBER = paint(0x9c5a26, 'glow')
 export const BASE = 6.3, SECOND = 11.3, CROWN = 16.7, BELLS = 21.7, EAVES = 26.4
 /** Width of the front and of each tower, and how deep the body under them goes before the transept. */
 export const FRONT = 19.8, TOWER = 5.4, DEEP = 8.7
+/** How far the middle of the front stands behind its towers. */
+const STEP = 0.4
 const LEVELS = [0, BASE, SECOND, CROWN, BELLS]
 
 const WARM = { colour: [1.0, 0.72, 0.42], from: LEVELS, reach: 5 } as const
 const aged = (lamps: readonly number[], more: Partial<Weathering> = {}): { cell: number; at: ReturnType<typeof weathered> } =>
   ({ cell: 1.45, at: weathered({ lamps, levels: LEVELS, ledges: [BASE - 0.1, SECOND - 0.1, CROWN - 0.8, BELLS - 0.5, EAVES - 0.3], dirt: 0.95, ...more }) })
 
-/** The ledge between two storeys, broken forward over whatever pilasters it crosses. */
-function ledge(m: Mason, u0: number, u1: number, y: number, h: number, out: number, d: number, over: readonly number[] = []): void {
-  const run = (a: number, b: number, e: number): void => m.mould(a, b, y, [[0, 0], [out * 0.35, h * 0.2], [out * 0.4, h * 0.45], [out * 0.9, h * 0.6], [out, h * 0.85], [out, h], [0, h * 1.05]], MOULD, e)
-  run(u0, u1, d)
-  closer(m, 1, () => { for (const u of over) run(u - 0.42, u + 0.42, d + 0.14) })
+/** Which ends of a wall turn a corner of the building, the left one and the right one. */
+type Turns = readonly [boolean, boolean]
+/** The ledge between two storeys, broken forward over whatever pilasters it crosses, and cut on the slant where it turns a corner. */
+function ledge(m: Mason, u0: number, u1: number, y: number, h: number, out: number, d: number, over: readonly number[] = [], turns: Turns = [false, false]): void {
+  const steps = [[0, 0], [out * 0.35, h * 0.2], [out * 0.4, h * 0.45], [out * 0.9, h * 0.6], [out, h * 0.85], [out, h], [0, h * 1.05]] as const
+  const run = (a: number, b: number, e: number, [left, right]: Turns): void => {
+    if (!left && !right) { m.mould(a, b, y, steps, MOULD, e); return }
+    for (let i = 0; i + 1 < steps.length; i += 1) {
+      const [d0, h0] = steps[i]!, [d1, h1] = steps[i + 1]!, n0 = e + d0, n1 = e + d1
+      m.quad([left ? a - n0 : a, y + h0, n0], [right ? b + n0 : b, y + h0, n0], [right ? b + n1 : b, y + h1, n1], [left ? a - n1 : a, y + h1, n1], MOULD, 0)
+      closer(m, 1, () => {
+        if (!left) m.quad([a, y + h0, e], [a, y + h0, n0], [a, y + h1, n1], [a, y + h1, e], MOULD)
+        if (!right) m.quad([b, y + h0, n0], [b, y + h0, e], [b, y + h1, e], [b, y + h1, n1], MOULD)
+      })
+    }
+  }
+  run(u0, u1, d, turns)
+  closer(m, 1, () => { for (const u of over) { const left = turns[0] && u - 0.42 <= u0, right = turns[1] && u + 0.42 >= u1; run(left ? u0 : u - 0.42, right ? u1 : u + 0.42, d + 0.14, [left, right]) } })
 }
 /** A pilaster of brick: base, shaft and a cap of three courses. */
 function pier(m: Mason, u: number, w: number, y0: number, y1: number, d: number, out = 0.2): void {
@@ -39,16 +54,23 @@ function pier(m: Mason, u: number, w: number, y0: number, y1: number, d: number,
 }
 const grille = (m: Mason, o: Opening, d: number): void => m.panel(o.u - o.w / 2, o.u + o.w / 2, o.y0, o.y1, d, RAIL, 0.2)
 
+/** The ashlar stands a hand's breadth out of the brick: where it turns a corner it goes on until it meets the other side. */
+function base(m: Mason, l: number, holes: readonly Opening[], [left, right]: Turns): void {
+  m.wall(left ? -0.1 : 0, right ? l + 0.1 : l, 0, BASE, 0.1, ASHLAR, holes)
+  m.box(left ? -0.2 : 0, right ? l + 0.2 : l, 0, 0.95, 0.1, 0.2, FOOT)
+}
+function ledges(m: Mason, l: number, piers: readonly number[], turns: Turns): void {
+  ledge(m, 0, l, BASE - 0.12, 0.42, 0.34, 0, [], turns)
+  ledge(m, 0, l, SECOND - 0.05, 0.42, 0.32, 0, piers, turns)
+  ledge(m, 0, l, CROWN - 0.75, 0.8, 0.7, 0, piers, turns)
+}
 /** A side of the body under the towers, `l` long, with its own openings and its piers. */
-function flank(m: Mason, l: number, holes: { base: readonly Opening[]; first: readonly Opening[]; second: readonly Opening[] }, piers: readonly number[]): void {
-  m.wall(0, l, 0, BASE, 0.1, ASHLAR, holes.base)
-  m.box(0, l, 0, 0.95, 0.1, 0.2, FOOT)
+function flank(m: Mason, l: number, holes: { base: readonly Opening[]; first: readonly Opening[]; second: readonly Opening[] }, piers: readonly number[], turns: Turns): void {
+  base(m, l, holes.base, turns)
   m.wall(0, l, BASE, SECOND, 0, BRICK, holes.first)
   m.wall(0, l, SECOND, CROWN - 0.6, 0, BRICK, holes.second)
   for (const u of piers) { pier(m, u, 0.62, BASE + 0.3, SECOND, 0); pier(m, u, 0.62, SECOND + 0.35, CROWN - 0.65, 0) }
-  ledge(m, -0.1, l + 0.1, BASE - 0.12, 0.42, 0.34, 0)
-  ledge(m, 0, l, SECOND - 0.05, 0.42, 0.32, 0, piers)
-  ledge(m, 0, l, CROWN - 0.75, 0.8, 0.7, 0, piers)
+  ledges(m, l, piers, turns)
 }
 
 /** The whole front, in the church's own frame: `f` runs from its south corner to the north. */
@@ -61,17 +83,22 @@ export function towers(m: Mason, f: Frame): void {
     const c = TOWER / 2, small: Opening = { u: s ? 2.2 : 3, y0: 3.1, y1: 4.2, w: 0.85, depth: 0.45, back: VOID, joinery: null }
     const low: Opening = { u: c, y0: 7, y1: 9.6, w: 1.5, joinery: WOOD }, high: Opening = { u: c, y0: 11.95, y1: 14.15, w: 1.5, depth: 0.7, back: VOID, joinery: null }
     m.weather = aged([0.5, c, TOWER - 0.5])
-    flank(m, TOWER, { base: [small], first: [low], second: [high] }, [0.42, TOWER - 0.42])
+    flank(m, TOWER, { base: [small], first: [low], second: [high] }, [0.42, TOWER - 0.42], [true, true])
     grille(m, low, 0.05)
     grille(m, small, 0.02)
     for (const o of [low, high]) { closer(m, 1, () => m.surround(o, 0.2, 0, 0.1, MOULD)); bow(m, c, o.y1 + 0.55, 1.35, 0.5, 0, 0.3, MOULD) }
+    // The side of that step.
+    const l = f.stand(m, s ? 'left' : 'right', u0, u0 + TOWER, -STEP, 0), turns: Turns = [s === 0, s === 1]
+    base(m, l, [], turns)
+    m.panel(0, l, BASE, CROWN - 0.6, 0, BRICK)
+    ledges(m, l, [], turns)
   }
   // --- The middle: three bays, the arches of the gallery over barred windows ---
-  const wide = FRONT - 2 * TOWER, back = -0.4, bays = [wide / 2 - 2.75, wide / 2, wide / 2 + 2.75]
+  const wide = FRONT - 2 * TOWER, back = -STEP, bays = [wide / 2 - 2.75, wide / 2, wide / 2 + 2.75]
   f.stand(m, 'front', TOWER, FRONT - TOWER, 0, back)
   m.weather = aged([0.4, ...bays.map((u) => u - 1.35), wide - 0.4])
   const low = bays.map((u): Opening => ({ u, y0: 7, y1: 9.55, w: 1.2, joinery: WOOD })), high = bays.map((u): Opening => ({ u, y0: 11.85, y1: 14.95, w: 1.95, arch: 0.97, depth: 1.1, back: VOID, joinery: null }))
-  flank(m, wide, { base: [{ u: wide / 2 + 0.1, y0: 3.1, y1: 4.2, w: 0.85, depth: 0.45, back: VOID, joinery: null }], first: low, second: high }, [0.3, bays[0]! + 1.375, bays[1]! + 1.375, wide - 0.3])
+  flank(m, wide, { base: [{ u: wide / 2 + 0.1, y0: 3.1, y1: 4.2, w: 0.85, depth: 0.45, back: VOID, joinery: null }], first: low, second: high }, [0.3, bays[0]! + 1.375, bays[1]! + 1.375, wide - 0.3], [false, false])
   low.forEach((o, i) => {
     grille(m, o, 0.05)
     closer(m, 1, () => m.surround(o, 0.18, 0, 0.1, MOULD))
@@ -93,7 +120,7 @@ export function towers(m: Mason, f: Frame): void {
     const blind: Opening = { u: c, y0: 7.3, y1: 8.5, w: 1.15, depth: 0.5, back: VOID, joinery: null }, over: Opening = { ...blind, y0: 12.3, y1: 13.4 }, slit: Opening = { u: l - 5.6, y0: 7.2, y1: 8, w: 0.7, depth: 0.4, back: VOID, joinery: null }
     const door: Opening = { u: c, y0: 0, y1: 2.5, w: 1.35, arch: 0.6, depth: 0.45, back: WOOD, joinery: null }
     // To the north there is nothing but brick; to the south, over the way into the chapel, blind windows and the sexton's door.
-    flank(m, l, s ? { base: [], first: [], second: [] } : { base: [door], first: [blind, slit], second: [over] }, s ? [0.42, l - 0.42] : [l - TOWER + 0.42, l - 0.42])
+    flank(m, l, s ? { base: [], first: [], second: [] } : { base: [door], first: [blind, slit], second: [over] }, s ? [0.42, l - 0.42] : [l - TOWER + 0.42, l - 0.42], [s === 1, s === 0])
     if (!s) {
       for (const o of [blind, over]) {
         closer(m, 1, () => { m.surround(o, 0.16, 0, 0.08, MOULD); for (const e of [-1, 1]) m.box(o.u + e * 1.25 - 0.16, o.u + e * 1.25 + 0.16, o.y0 - 0.5, o.y1 + 1.1, 0, 0.09, BRICK) })
@@ -157,7 +184,7 @@ function belfry(m: Mason, f: Frame, u0: number): void {
     closer(m, 1, () => m.box(0, l, y0, y0 + 0.5, 0, 0.12, BRICK))
     for (const [e, main] of [[0.36, true], [1.2, false], [l - 1.2, false], [l - 0.36, true]] as const) closer(m, 1, () => pier(m, e, main ? 0.62 : 0.4, y0 + 0.45, y1 - 0.45, 0, main ? 0.2 : 0.11))
     closer(m, 1, () => { m.arch(c, o.y1 - 0.67, 0.67, 0.67, 0.2, 0, 0.12, MOULD); m.box(c - 0.85, c + 0.85, o.y0 - 0.14, o.y0, 0, 0.2, MOULD) })
-    if (y0 === CROWN) ledge(m, -0.12, l + 0.12, y1 - 0.5, 0.62, 0.5, 0, [0.36, l - 0.36])
+    if (y0 === CROWN) ledge(m, 0, l, y1 - 0.5, 0.62, 0.5, 0, [0.36, l - 0.36], [true, true])
     else {
       m.cornice(-0.75, l + 0.75, y1 - 0.45, 0.75, 0.75, MOULD)
       // A bell and its yoke.
