@@ -8,7 +8,7 @@ import { CENTRE, HOOP, RING } from './circularLamps'
 import type { Shared } from './materials'
 
 /** Where their axes meet, low enough for whoever flies over the square to see them close, and how far their light is drawn. Over `PAIRED` metres, where they overlap, every other one hands its light to its neighbour; past the meeting there is only one: a few layers to paint instead of fifty. */
-const MEET = 235, REACH = 980, CLOUDS = 760, PAIRED = 125
+const MEET = 150, REACH = 980, CLOUDS = 760, PAIRED = 88
 
 const VERTEX = /* glsl */ `
 attribute vec4 aFoot; // where it stands, and its turn in the ring. Under the ground, the patch of light on the clouds (-1) and what is left of them all past the meeting (-2)
@@ -25,7 +25,7 @@ void main() {
   vHigh = float(1 - (gl_InstanceID & 1)) * 2.0;
   bool all = foot.y < -1.5;
   float up = all ? mix(${(MEET * 0.45).toFixed(1)}, ${REACH.toFixed(1)}, uv.y * uv.y) : uv.y * uv.y * (vHigh > 0.0 ? ${MEET.toFixed(1)} : ${PAIRED.toFixed(1)}), past = min(up, ${MEET.toFixed(1)});
-  float wide = 0.42 + past * 0.017 + past * past * 8.0e-5 + (up - past) * 0.036;
+  float wide = 0.42 + past * 0.020 + past * past * 1.4e-4 + (up - past) * 0.036;
   vec3 axis = all ? vec3(foot.x, up, foot.z) : foot + way * up, look = cameraPosition - axis;
   if (foot.y < 0.0 && !all) {
     vec3 eye = normalize(cameraPosition - vec3(foot.x, ${CLOUDS.toFixed(1)}, foot.z)), right = normalize(cross(vec3(0.0, 0.0, 1.0), eye));
@@ -46,12 +46,12 @@ void main() {
   vLight = vec4(vec3(0.78, 0.90, 1.0) * turn * (wide / drawn) * exp(-far * uFogDensity * 0.42), px);
   vUv = vec2(position.x * drawn, up);
   // How many of them lie over each other up here. The same light is shared out among them, less what the air keeps on the way: no height burns, and none draws a point.
-  float left = max(1.0 - up / ${MEET.toFixed(1)}, 0.0), crowd = 36.0 * wide / (27.9 * left + wide) + 18.0 * wide / (14.3 * left + wide), share = pow(crowd, -0.84) * exp(-up * 0.0017);
+  float left = max(1.0 - up / ${MEET.toFixed(1)}, 0.0), crowd = 36.0 * wide / (27.9 * left + wide) + 18.0 * wide / (14.3 * left + wide), share = pow(crowd, -0.84) * exp(-up * 0.0017) * (1.0 - 0.45 * smoothstep(${(MEET * 0.3).toFixed(1)}, ${(MEET * 0.9).toFixed(1)}, up));
   // From above one looks through all of them at once at what they stand round: there their feet hold back.
   vAir = smoothstep(9.0, 45.0, cameraPosition.y);
   share *= mix(1.0, 0.80 + 0.75 * smoothstep(8.0, 70.0, up), vAir);
   float met = smoothstep(${(MEET * 0.62).toFixed(1)}, ${(MEET * 1.0).toFixed(1)}, up);
-  vTall = vec3(drawn, share * (all ? 15.0 * met * exp(-max(up - ${MEET.toFixed(1)}, 0.0) * 0.0030) * pow(${(0.42 + MEET * 0.017 + MEET * MEET * 8e-5).toFixed(2)} / wide, up > ${MEET.toFixed(1)} ? 0.7 : 0.0) : 1.0 - met), aFoot.w);
+  vTall = vec3(drawn, share * (all ? 14.0 * met * exp(-max(up - ${MEET.toFixed(1)}, 0.0) * 0.0030) * pow(${(0.42 + MEET * 0.02 + MEET * MEET * 1.4e-4).toFixed(2)} / wide, up > ${MEET.toFixed(1)} ? 0.7 : 0.0) : 1.0 - met), aFoot.w);
   if (all) vHigh = 1.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
@@ -74,7 +74,7 @@ void main() {
     gl_FragColor = vec4(floor(vec3(0.62, 0.76, 1.0) * lit * 0.11 * 255.0 + grain) / 255.0, 1.0);
     return;
   }
-  float x = abs(vUv.x) / vTall.x, up = vUv.y, soft = max(smoothstep(2.0, 130.0, up), 0.72 * vAir);
+  float x = abs(vUv.x) / vTall.x, up = vUv.y, soft = max(smoothstep(2.0, 100.0, up), 0.72 * vAir);
   float body = mix(smoothstep(1.0, 0.45, x), (1.0 - x * x) * (1.0 - x * x) * (1.0 - x), soft) * (0.62 + 0.8 * exp(-up * 0.11) * (1.0 - 0.6 * vAir));
   // What hangs in the air drifts down it, and close by one sees every flake.
   float mist = texture2D(uNoise, vec2(vUv.x * 0.02 + vTall.z * 7.0, (up + uClock * 1.1) * 0.012)).r;

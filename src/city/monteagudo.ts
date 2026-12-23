@@ -114,9 +114,10 @@ function castle(m: Model): void {
   // The lower ward goes round it from the north, a step down, and shows again past the crag, over the houses.
   const WARD = [[-3.5, -40, 80, 0], [2.6, -49.6, 79, 0.1], [18, -51.8, 78, 0], [33.4, -49.4, 77, 0.15], [48.4, -43.8, 76, 0.45], [58, -37, 75.4, 0.65], [66.6, -29, 75, 0.85], [73.4, -20, 74.6, 1.05], [80.4, -9.6, 73.6, 1.15]] as const
   WARD.forEach(([x, z, to, turn], k) => {
-    m.block({ ...earth, x, z, wide: 5.8, deep: 5.6, turn, from: 54, to })
-    const next = WARD[k + 1]
-    if (next) m.block({ ...earth, x: (x + next[0]) / 2, z: (z + next[1]) / 2, wide: Math.hypot(next[0] - x, next[1] - z), deep: 2.2, turn: Math.atan2(next[1] - z, next[0] - x), from: 54, to: Math.min(to, next[2]) - 4.4, share: 0.4 })
+    // The crag hides the first of them from every roof in the city: they do without the wear.
+    const own = k < 5 ? { ...earth, ragged: 0 } : earth, next = WARD[k + 1]
+    m.block({ ...own, x, z, wide: 5.8, deep: 5.6, turn, from: 54, to })
+    if (next) m.block({ ...own, x: (x + next[0]) / 2, z: (z + next[1]) / 2, wide: Math.hypot(next[0] - x, next[1] - z), deep: 2.2, turn: Math.atan2(next[1] - z, next[0] - x), from: 54, to: Math.min(to, next[2]) - 4.4, share: 0.4 })
   })
 }
 
@@ -166,7 +167,7 @@ function christ(m: Model): void {
 
   // Tunic and cloak. Angles go from his front to his left.
   const RINGS: readonly Vec[] = [[0, 1.28, 1.24], [0.5, 1.28, 1.22], [2.5, 1.22, 1.1], [5, 1.18, 1], [6.6, 1.17, 0.95], [8, 1.34, 1.02], [8.8, 1.5, 0.95], [9.35, 1.36, 0.78], [9.75, 0.72, 0.56], [10.3, 0.5, 0.5]] // height, across, deep
-  const folds: number[] = [], COLS = 52, ROWS = 32
+  const folds: number[] = [], COLS = 50, ROWS = 28
   m.cloth(COLS, ROWS, (i, j) => {
     const a = (i / COLS) * LAP, y = 10.2 * (1 - j / ROWS), sx = Math.sin(a), sz = Math.cos(a)
     const k = Math.max(1, RINGS.findIndex((ring) => ring[0] >= y)), under = RINGS[k - 1]!, over = RINGS[k]!, t = smooth(under[0], over[0], y)

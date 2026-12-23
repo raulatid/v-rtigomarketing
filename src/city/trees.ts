@@ -50,8 +50,8 @@ const PLANTED: readonly (readonly [number, number, number, number, number, numbe
   [-165.2, -841.6, -165.2, -841.6, 1, FIG, 8, 13, 0], [-155.2, -842.6, -155.2, -842.6, 1, FIG, 8.5, 14, 0],
   [-224.2, -849.6, -224.2, -849.6, 1, FIG, 9, 14.5, 0], [-213.2, -843.6, -213.2, -843.6, 1, FIG, 9, 14, 0], [-220.2, -832.6, -220.2, -832.6, 1, FIG, 7.5, 12, 0],
   [-226.2, -874.6, -226.2, -874.6, 1, FIG, 5.5, 9, 0], [-234.2, -873.6, -234.2, -873.6, 1, FIG, 5.5, 9, 0],
-  // the pine of the north-west (there is no pine: the nearest kind), two lighter trees and the cypresses of the way in
-  [-228.6, -915.2, -228.6, -915.2, 1, LAUREL, 5.5, 14, 0], [-150.2, -907.6, -150.2, -907.6, 1, LAUREL, 5, 7.5, 0], [-147.2, -845.6, -147.2, -845.6, 1, LAUREL, 4.5, 7, 0],
+  // the pine of the north-west, two lighter trees and the cypresses of the way in
+  [-228.6, -915.2, -228.6, -915.2, 1, PINE, 5.5, 14, 0], [-150.2, -907.6, -150.2, -907.6, 1, LAUREL, 5, 7.5, 0], [-147.2, -845.6, -147.2, -845.6, 1, LAUREL, 4.5, 7, 0],
   [-190.2, -916.6, -190.2, -916.6, 1, CYPRESS, 1.6, 15, 0], [-209.6, -912.6, -209.6, -912.6, 1, CYPRESS, 1.7, 9, 0],
   // date palms: the clump of the east and its tall one, the pairs of the way in, the very tall one of the south
   [-162.2, -885.6, -156.2, -885.6, 6, PALM, 2.9, 12.5, 0], [-159.2, -881.6, -154.2, -880.6, 5, PALM, 2.9, 12, 0], [-158.2, -888.6, -158.2, -888.6, 1, PALM, 2.9, 13, 0], [-149.2, -883.6, -149.2, -883.6, 1, PALM, 3, 16, 0],
