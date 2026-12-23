@@ -77,7 +77,7 @@ function walked(ring: readonly Point[], step: number): Point[] {
 }
 
 /** Clipped all round an islet: `off` metres in from its kerb, so high and so thick. */
-function hedge(m: Mason, islet: readonly Point[], off: number, h: number, thick: number, paints: readonly Paint[]): void {
+export function hedge(m: Mason, islet: readonly Point[], off: number, h: number, thick: number, paints: readonly Paint[]): void {
   const line = walked(islet, 1.4), n = line.length
   const rows = ([[off, 0.13, 0.1], [off + 0.03, h * 0.88, 0.25], [off + 0.2, h + 0.1, 0.8], [off + thick - 0.12, h + 0.1, 0.8], [off + thick, 0.3, 0.1]] as const)
     .map(([by, y, up]) => ({ up, at: inset(line, by).map(([x, z]): Local => [x + 0.06 * (m.random() - 0.5), y * (0.97 + 0.06 * m.random()), z + 0.06 * (m.random() - 0.5)]) }))

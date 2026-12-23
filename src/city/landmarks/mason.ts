@@ -81,6 +81,8 @@ export class Mason {
   weather: { cell: number; at(u: number, y: number, d: number, facing: Local): Wear } | null = null
   /** What follows is drawn from no further than this: 0 wherever it is, 1 from 270 metres, 2 from 150. */
   least: 0 | 1 | 2 = 0
+  /** Set, what follows is told from across the city however thin it is: the cables of a bridge are nothing but thin. */
+  across = false
   /** Anything narrower is not worth drawing beyond 270 metres. */
   private slight = 0.1
   /** What the lamps leave at the foot of a wall that starts on a ledge: more, the thinner it is. */
@@ -174,8 +176,8 @@ export class Mason {
       const nu = Math.ceil((b[0] - a[0]) / weather.cell), nv = Math.ceil((d[1] - a[1]) / weather.cell)
       if (nu > 1 || nv > 1) { this.sheet(a, c, nu, nv, p, tone, typeof shade === 'number' ? [shade, shade, shade, shade] : shade); return }
     }
-    const across = Math.sqrt(ex * ex + ey * ey + ez * ez), up = Math.sqrt(fx * fx + fy * fy + fz * fz)
-    const size = Math.max(across, up), thin = Math.min(across, up)
+    const wide = Math.sqrt(ex * ex + ey * ey + ez * ez), up = Math.sqrt(fx * fx + fy * fy + fz * fz)
+    const size = Math.max(wide, up), thin = Math.min(wide, up)
     // Under a pixel at 150 metres, and at 270 (`trimTo`).
     const level = Math.max(this.least, size < 0.3 || thin < 0.09 ? 2 : size < 0.45 || thin < this.slight ? 1 : 0) as 0 | 1 | 2
     if (level > finest) return
@@ -183,9 +185,9 @@ export class Mason {
       const n = normals?.[o], t = typeof tone === 'number' ? tone : tone[o], s = typeof shade === 'number' ? shade : shade[o]
       return n ? this.vertex(q[0], q[1], q[2], n[0], n[1], n[2], p, t, s) : this.vertex(q[0], q[1], q[2], nx, ny, nz, p, t, s)
     }
-    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || (thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1]
+    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || this.across || (thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1]
     // Two corners in one spot make a triangle, and half of it would be nothing.
-    const foot = across > 1e-4, head = up > 1e-4 && Math.abs(c[0] - d[0]) + Math.abs(c[1] - d[1]) + Math.abs(c[2] - d[2]) > 1e-4, at = into.add(foot && head ? 6 : 3), { array } = into
+    const foot = wide > 1e-4, head = up > 1e-4 && Math.abs(c[0] - d[0]) + Math.abs(c[1] - d[1]) + Math.abs(c[2] - d[2]) > 1e-4, at = into.add(foot && head ? 6 : 3), { array } = into
     if (foot) {
       array[at] = i
       array[at + 1] = j
@@ -303,20 +305,19 @@ export class Mason {
         this.quad([r, o.y0, d - depth], [r, o.y0, d], [r, spring, d], [r, spring, d - depth], p, tone, 0.6)
         this.quad([l, o.y0, d], [r, o.y0, d], [r, o.y0, d - depth], [l, o.y0, d - depth], p, tone, 0.8)
       })
-      this.pane(o, d - depth, head)
+      // From afar an opening has no sides: its pane goes on behind the wall as far as it stands in from it, or one would see past its edge.
+      const on = depth < 0.45 ? depth : 0
+      this.pane(o, d - depth, [Math.min(l, Math.max(u0, l - on)), Math.max(r, Math.min(u1, r + on)), Math.min(o.y0, Math.max(y0, o.y0 - on)), Math.max(o.y1, Math.min(y1, o.y1 + on))])
       from = r
     }
     plain(from, u1, y0, y1)
   }
 
-  private pane(o: Opening, d: number, head: readonly Point[]): void {
-    const back = o.back ?? GLASS, tone = this.random(), spring = o.y1 - (o.arch ?? 0), l = o.u - o.w / 2, r = o.u + o.w / 2
+  /** One sheet up to over the head of its opening, for the wall before it gives it its shape. */
+  private pane(o: Opening, d: number, [west, east, foot, top]: readonly [number, number, number, number]): void {
+    const tone = this.random(), spring = o.y1 - (o.arch ?? 0), l = o.u - o.w / 2, r = o.u + o.w / 2
     this.window = o
-    this.panel(l, r, o.y0, spring, d, back, tone)
-    if (o.arch) for (let i = 0; i + 1 < head.length; i += 1) {
-      const [ua, ya] = head[i]!, [ub, yb] = head[i + 1]!
-      this.quad([ua, spring, d], [ub, spring, d], [ub, yb, d], [ua, ya, d], back, tone)
-    }
+    this.panel(west, east, foot, top, d, o.back ?? GLASS, tone)
     this.window = null
     if (!o.joinery) return
     const t = 0.07, j = o.joinery
@@ -504,13 +505,19 @@ export class Mason {
   }
 }
 
-/** Without the corners that make no corner. */
+/** Without the corners that make no corner, the flattest first: taken all at once, a rounded corner loses every one of its points and the wall cuts it short. */
 export function tidy(ring: readonly Point[]): Point[] {
-  return ring.filter((p, i) => {
-    const a = ring[(i + ring.length - 1) % ring.length]!, b = ring[(i + 1) % ring.length]!
-    const area = Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]))
-    return area / Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5
-  })
+  const kept = [...ring]
+  const off = (i: number): number => {
+    const p = kept[i]!, a = kept[(i + kept.length - 1) % kept.length]!, b = kept[(i + 1) % kept.length]!
+    return Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1])
+  }
+  while (kept.length > 3) {
+    const flattest = kept.reduce((best, _, i) => (off(i) < off(best) ? i : best), 0)
+    if (off(flattest) > 0.5) break
+    kept.splice(flattest, 1)
+  }
+  return kept
 }
 
 /** The polygon's sides, each with its left end first as seen from the street. */

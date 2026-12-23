@@ -65,7 +65,18 @@ function tube(m: Mason, path: readonly Spot[], radius: (t: number) => number, p:
     lay(m, [a[0], b[0], c[0], d[0]], p, 1, [a[1], b[1], c[1], d[1]])
   }
 }
-const cable = (m: Mason, a: Spot, b: Spot, r: number, p: Paint): void => tube(m, [a, b], () => r, p, 3)
+/** Twelve centimetres, where the real ones have seven: any thinner, `Mason` only tells of them from the next bank, and from the air the bridges lose their harps. */
+const CABLE = 0.06
+const cable = (m: Mason, a: Spot, b: Spot, p: Paint, r = CABLE): void => tube(m, [a, b], () => r, p, 3)
+/** One cable in three is there from across the city: enough to read the harp. All of them together, thinner than a pixel, would weave a pattern of dots: the rest wait for 270 metres. */
+function harp(m: Mason, i: number, a: Spot, b: Spot): void {
+  const { least } = m
+  m.across = i % 3 === 1
+  if (!m.across) m.least = 1
+  cable(m, a, b, STEEL)
+  m.across = false
+  m.least = least
+}
 /** A bar of `w` across by `h` deep, without its ends unless they show. */
 function bar(m: Mason, a: Spot, b: Spot, w: number, h: number, p: Paint, shade = 1, ends = false): void {
   const [side, up] = square(unit(less(b, a)))
@@ -300,7 +311,7 @@ function hospital(m: Mason): void {
       const t = 0.035 + (0.93 * i) / (pairs - 1), edge = at(l * t, 0.1, s * (w + 0.95)), head = arch(0.5 + (t - 0.5) * 0.9)
       // Each pair hangs from a white fin that also holds a lamp.
       bar(m, at(l * t, -0.32, s * (w - 0.4)), at(l * t, 0.06, s * (w + 1.05)), 0.24, 0.2, STEEL)
-      for (const o of [-0.16, 0.16]) cable(m, [edge[0], edge[1], edge[2]], [head[0] + o, head[1], head[2] + o], 0.032, STEEL)
+      for (const o of [-0.16, 0.16]) harp(m, i, [edge[0], edge[1], edge[2]], [head[0] + o, head[1], head[2] + o])
       if (i % 2 === 0) bead(m, at(l * t, 0.16, s * (w + 0.45)), 0.09, LED)
     }
     for (const side of [-1, 1]) rails(m, [at(from, 0, side * (w - 0.15)), at(to, 0, side * (w - 0.15))], 3, STEEL, 0)
@@ -360,12 +371,13 @@ function vistabella(m: Mason): void {
   lay(m, away([at(0, -0.3, 2.7), at(0, -0.3, -2.7), at(l, -0.3, -2.7), at(l, -0.3, 2.7)], at(l / 2, 0, 0)), STEEL, 0.4)
   // Its feet stand a little to either side of the middle, so that the way through stays open.
   m.flood = HIGH
+  // Of six sides, like the mast of the Malecón: with more, each is under twenty centimetres, and from afar the bridge would lose its arch.
   const arch = (t: number): Spot => at(l * (0.03 + 0.94 * t), -0.4 + 10.1 * Math.sin(Math.PI * t) ** 0.92, 2.75 * Math.cos(Math.PI * t))
-  tube(m, Array.from({ length: 31 }, (_, i) => arch(i / 30)), (t) => 0.23 + 0.06 * (2 * t - 1) ** 2, STEEL, 8)
+  tube(m, Array.from({ length: 31 }, (_, i) => arch(i / 30)), (t) => 0.23 + 0.06 * (2 * t - 1) ** 2, STEEL, 6)
   const hangers = 42
   for (let i = 0; i < hangers; i += 1) {
     const t = 0.06 + (0.88 * i) / (hangers - 1)
-    for (const s of [-1, 1]) cable(m, edge(t, s, 0.02), arch(0.5 + (t - 0.5) * 0.86), 0.03, STEEL)
+    for (const s of [-1, 1]) harp(m, i, edge(t, s, 0.02), arch(0.5 + (t - 0.5) * 0.86))
     if (i % 4 === 0) for (const s of [-1, 1]) bead(m, edge(t, s, 0.1, 0.05), 0.08, LED)
   }
 }
@@ -411,19 +423,19 @@ function malecon(m: Mason): void {
     for (const s of [-1, 1]) lay(m, away([edge(i, s * 2.15, 0.02), edge(i + 1, s * 2.15, 0.02), edge(i + 1, s * 2.62, 0.06), edge(i, s * 2.62, 0.06)], core), STEEL)
   }
   for (const s of [-1, 1]) rails(m, Array.from({ length: n + 1 }, (_, i) => edge(i, s * 2.5, 0.04)), 4, BLUE, s * -0.32, 1.9)
-  // The mast: a cigar of steel cut near its head, where a needle carries on.
+  // The mast: a cigar of steel cut near its head, where a needle carries on. Few sides, for faces wide enough to be told from anywhere.
   m.flood = { colour: [0.85, 0.92, 1.05], from: [UPPER_WATER], reach: 30 }
   m.at([foot[0], foot[2]], [foot[0] + 1, foot[2]])
-  m.turned(0, 0, foot[1] - 0.6, [[1.3, 0], [1.3, 0.7], [0.62, 0.72], [0.66, 9], [0.6, 17], [0.48, 24.2], [0.12, 24.25], [0.12, 24.7], [0.5, 24.75], [0.34, 27.4], [0.05, 30.4], [0, 30.5]], STEEL, 16)
+  m.turned(0, 0, foot[1] - 0.6, [[1.3, 0], [1.3, 0.7], [0.62, 0.72], [0.66, 9], [0.6, 17], [0.48, 24.2], [0.12, 24.25], [0.12, 24.7], [0.5, 24.75], [0.34, 27.4], [0.05, 30.4], [0, 30.5]], STEEL, 10)
   const head = foot[1] + 13.6
   for (let i = 0; i < n; i += 1) {
     const t = Math.abs((2 * (i + 0.5)) / n - 1), a = edge(i, -2.72, -0.06)
-    cable(m, between(a, edge(i + 1, -2.72, -0.06), 0.5), [foot[0] + 0.45, head + 7.6 * t, foot[2] + (i < n / 2 ? 0.3 : -0.3)], 0.034, STEEL)
+    harp(m, i, between(a, edge(i + 1, -2.72, -0.06), 0.5), [foot[0] + 0.45, head + 7.6 * t, foot[2] + (i < n / 2 ? 0.3 : -0.3)])
     if (i % 2 === 0) bead(m, edge(i, -2.95, -0.22), 0.1, LED)
   }
   for (let i = 0; i < 15; i += 1) {
     const t = i / 14
-    cable(m, [mix(-430.5, -424, t), UPPER_WATER + 1.4, mix(238.5, 250, t)], [foot[0] - 0.5, head + 0.3 + 7.4 * (1 - Math.abs(2 * t - 1)), foot[2] + 0.2], 0.036, STEEL)
+    harp(m, i, [mix(-430.5, -424, t), UPPER_WATER + 1.4, mix(238.5, 250, t)], [foot[0] - 0.5, head + 0.3 + 7.4 * (1 - Math.abs(2 * t - 1)), foot[2] + 0.2])
   }
   islet(m)
 }
@@ -543,7 +555,7 @@ function sardine(m: Mason): void {
   fin([[-176.4, y - 0.1, 200.5], [-175.4, y - 0.1, 200.6], [-175.1, y + 0.62, 200.65]], 0.05)
   fin([[-167.6, y + 0.35, 202], [-172.4, y - 0.15, 201.2], [-170.4, y + 0.45, 201.5], [-168.9, y + 1.25, 201.7], [-167.8, y + 2.2, 201.95], [-166.9, y + 3.25, 202.15], [-167, y + 1.9, 202.1], [-167.4, y + 0.85, 202]], 0.09)
   fin([[-167.6, y + 0.35, 202], [-167.4, y + 0.85, 202], [-166.6, y + 0.45, 202.1], [-166.5, y - 0.15, 202.1], [-172.4, y - 0.15, 201.2]], 0.09)
-  for (let k = 0; k < 6; k += 1) cable(m, [-171.4 + k * 0.6, y - 0.1, 201.35 + k * 0.1], [-169.4 + k * 0.45, y + 0.95 + k * 0.42, 201.65 + k * 0.08], 0.1, bronze)
+  for (let k = 0; k < 6; k += 1) cable(m, [-171.4 + k * 0.6, y - 0.1, 201.35 + k * 0.1], [-169.4 + k * 0.45, y + 0.95 + k * 0.42, 201.65 + k * 0.08], bronze, 0.1)
 }
 
 /** A boat on the water: gives back its own metres, from the middle of it. */

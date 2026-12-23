@@ -390,7 +390,10 @@ export function sanAndres(m: Mason, plan: readonly Point[]): void {
   for (const [u, b, top] of [[f0, 1, 25.3], [f1, 1, 25.3], [f0, 3.6, 21.6], [f1, 3.6, 21.6]] as const) { front(g, b); m.box(u - 0.09, u + 0.09, 17, top, -0.09, 0.09, steel) }
   for (const y of [18.3, 21.5, 23.2]) { front(g, 1); m.box(f0, f1, y, y + 0.17, -0.08, 0.08, steel); if (y > 22) continue; front(g, 3.6); m.box(f0, f1, y, y + 0.17, -0.08, 0.08, steel); for (const u of [f0, f1]) { m.at(g.put(u, 1), g.put(u, 3.6)); m.box(0, 2.6, y, y + 0.17, -0.08, 0.08, steel) } }
   front(g, 1)
+  // Gone from afar with its posts, or it would hang from nothing.
+  m.least = 1
   for (const [a, z] of [[f0, f1], [f1, f0]] as const) m.quad([a, 18.4, 0], [a, 18.55, 0], [z, 21.6, 0], [z, 21.45, 0], steel)
+  m.least = 0
   front(g, 2.2)
   bell(m, c - 8.85, 0, 18.9, 0.55)
   m.box(f0, f1, 20.1, 20.35, -0.12, 0.12, steel)
@@ -478,11 +481,14 @@ export function museoSalzillo(m: Mason, plan: readonly Point[]): void {
     m.panel(l, r, eave, eave + 0.18, 0.75, ORANGE)
     m.quad([u0, eave, 0], [u1, eave, 0], [r, eave, 0.75], [l, eave, 0.75], paint(0x5b4030, 'wood'), 0.5, 0.7)
     m.quad([l, eave + 0.18, 0.75], [r, eave + 0.18, 0.75], [mitre > 0 ? u1 - length : r, eave + 0.9, -length], [mitre < 0 ? u0 + length : l, eave + 0.9, -length], ORANGE, 0.5, 1, four([0, 0.67, 0.742]))
+    // And closed towards the yard, over the low mass behind.
+    m.panel(mitre < 0 ? u0 + length : u0, mitre > 0 ? u1 - length : u1, 8.4, eave + 0.9, -length, white)
     // Curled irons carry the eaves.
     for (let u = u0 + 0.9; u < u1; u += 2.35) { m.quad([u, eave - 1.15, 0.03], [u, eave - 1, 0.12], [u, eave - 0.1, 0.62], [u, eave - 0.22, 0.62], IRON); m.box(u - 0.025, u + 0.025, eave - 1.3, eave - 0.2, 0, 0.06, IRON) }
   }
   slope(0, jesus - 1.75, 3)
   slope(jesus + 1.75, L, 3, 1)
+  m.panel(jesus - 1.75, jesus + 1.75, 8.4, eave + 0.9, -3, white)
   m.quad([jesus - 1.7, eave + 0.3, -0.1], [jesus + 1.7, eave + 0.3, -0.1], [jesus + 1.7, eave + 0.9, -3], [jesus - 1.7, eave + 0.9, -3], ORANGE, 0.5, 1, four([0, 0.67, 0.742]))
   for (const [l, r] of [[0, jesus - 4], [jesus + 4, museum - 2.3], [museum + 2.3, L]] as const) { m.box(l, r, 0, 1.25, 0, 0.1, plinth); m.mould(l, r, 1.25, [[0.1, 0], [0.16, 0.06], [0.16, 0.16], [0, 0.24]], plinth) }
   for (const [u, y, w, h, p] of [[2.1, 5.9, 1.5, 1.1, paint(0xd8d0c2, 'plaster')], [17.6, 6.3, 0.9, 0.9, paint(0xa06c48, 'plaster')], [20.6, 5.2, 1, 0.75, plinth], [20.6, 3.2, 0.8, 0.65, plinth]] as const) m.box(u - w / 2, u + w / 2, y - h / 2, y + h / 2, 0, 0.05, p)

@@ -108,6 +108,7 @@ function side(m: Mason, a: Point, b: Point, y0: number, y1: number): void {
 function centre(m: Mason): void {
   const [low, mid, high] = [base(1), base(2), base(3)]
   for (const i of [11, 12, 13, 0]) side(m, MALL[i]!, MALL[(i + 1) % MALL.length]!, 0, mid)
+  for (const i of [9, 10]) side(m, MALL[i]!, MALL[i + 1]!, low, mid)
   deck(m, MALL, mid, PAVED)
   SHOPS.forEach((a, i) => {
     if (i === 4 || i === 5) return // against the block of offices

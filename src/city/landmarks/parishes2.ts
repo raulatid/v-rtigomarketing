@@ -573,13 +573,14 @@ export function sanMiguel(m: Mason, plan: readonly Point[], _courts: readonly (r
 
 // --- San Esteban: the Jesuits' long flank, a Renaissance door, stone chancel and thin brick tower -------------
 export function sanEsteban(m: Mason, plan: readonly Point[], _courts: readonly (readonly Point[])[]): void {
-  const g = axes(m, plan[8]!, plan[7]!), L = g.length
+  // The four corners after the second are the little rooms behind the chancel, that the last map has and the first did not.
+  const g = axes(m, plan[12]!, plan[11]!), L = g.length
   const brick = paint(0xb09174, 'brick'), rosy = paint(0xc2a081, 'brick'), stone = paint(0xc5a27a), rubble = paint(0x9f8868), plaster = paint(0xbd9d72, 'plaster')
   const S = 4, N = 18, E = 38.85, W = -5.9, top = 17.8
   m.flood = lamp(0.45, [0], 8)
   const isDoor = (a: Point, z: Point): boolean => Math.abs(a[1]) < 0.3 && Math.abs(z[1]) < 0.3
   // Low chapels before the chancel, and the aisles.
-  const chapels = [g.put(L, 0), plan[6]!, plan[5]!, plan[4]!], low = [plan[0]!, plan[1]!, g.put(E, N), g.put(37, N), g.put(26.3, S), g.put(26.3, 0), plan[8]!, plan[9]!, plan[10]!, plan[11]!, plan[12]!]
+  const chapels = [g.put(L, 0), plan[10]!, plan[9]!, plan[8]!], low = [plan[0]!, plan[1]!, g.put(E, N), g.put(37, N), g.put(26.3, S), g.put(26.3, 0), plan[12]!, plan[13]!, plan[14]!, plan[15]!, plan[16]!]
   skirt(g, low, 11.2, brick, brick, (a, z) => isDoor(a, z) || (a[0] > 26 && z[0] > 26 && Math.min(a[1], z[1]) < 17), (l) => plain(l, 8.2, 9.6, 8), stone)
   skirt(g, chapels, 4.5, brick, brick, isDoor, (l) => plain(l, 1.7, 2.9, 2.7, 0.75), stone)
   sheet(g, [[L, -3.5, 4.8], [27, -3.6, 4.8], [27, 0, 6.2], [L, 0, 6.2]], TILE)
@@ -707,7 +708,7 @@ export function santaAna(m: Mason, plan: readonly Point[], _courts: readonly (re
   m.flood = lamp(0.5, [0], 8)
   const church = [plan[16]!, plan[0]!, g.put(41.4, B0), plan[13]!, plan[14]!, plan[15]!], convent = plan.slice(0, 14)
   const isWest = (a: Point, z: Point): boolean => a[0] < 1 && z[0] < 1, isFront = (a: Point, z: Point): boolean => Math.abs(a[1]) < 0.3 && Math.abs(z[1]) < 0.3
-  skirt(g, church, eave, brick, brick, (a, z) => isFront(a, z) || isWest(a, z) || (a[0] > 40 && z[0] > 40 && a[1] < 24), (l) => plain(l, 5, 6.3, 7), stone)
+  skirt(g, church, eave, brick, brick, (a, z) => isFront(a, z) || isWest(a, z) || (a[0] > 40 && z[0] > 40 && Math.min(a[1], z[1]) < 23), (l) => plain(l, 5, 6.3, 7), stone)
   nave(g, [-0.75, 41.4, B0, B1], eave, high, 15.7, brick, brick, true)
   nave(g, [T0, T1, 0.02, 24.6], eave, high, 15.7, brick, brick)
   nave(g, [-1.6, 9.5, 24.8, 29.1], eave, eave + 0.1, 10.2, brick, brick, true)

@@ -3,18 +3,49 @@ import { gunzipSync } from 'node:zlib'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { type CityIndex, MAP_SIZE, WATER_LEVEL } from '../format'
+import { putBack } from '../columns'
 import { Terrain } from '../paths'
 import { standLandmarks } from './footings'
 import { carveLandmarks, JOINED } from './index'
 import { raise, stand } from './raise'
+import { covered, gaps, unheld } from './unheld'
 
 const index = JSON.parse(gunzipSync(fs.readFileSync('public/city/murcia.json.gz')).toString()) as CityIndex
 const mask = new Uint8Array(MAP_SIZE * MAP_SIZE)
 standLandmarks(index, mask)
 const group = new THREE.Group(), material = new THREE.MeshBasicMaterial()
 const landmarks = carveLandmarks(index)
+const packed = gunzipSync(fs.readFileSync('public/city/murcia.bin.gz')), bin = putBack(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length) as ArrayBuffer, index)
 for (const { name, stone } of landmarks) group.add(Object.assign(raise(stone, material), { name }))
 const box = (name: string): THREE.Box3 => new THREE.Box3().setFromObject(group.getObjectByName(name)!)
+
+/**
+ * Roofs that are open below in the real building too: whose, between which heights, how many metres of edge at most, and
+ * why. The metres are what they measure today and a little more, so that a wall lost beside one of them still fails.
+ */
+const OPEN: readonly (readonly [name: string, from: number, to: number, metres: number, why: string])[] = [
+  ['toros', 11, 11.2, 135, 'the boxes and the covered stand look at the ring through their arches'],
+  ['zaraiche', 4.3, 4.5, 165, 'the platform of the old station, on posts'],
+  ['zaraiche', 5.2, 6, 170, 'the canopy of the bus station, on posts'],
+  ['condomina', 15.8, 16.3, 80, 'the roof of the grandstand, that flies over it from its trusses'],
+  ['condomina', 2.3, 12, 36, 'the ends of the terraces: the last step of each one'],
+  ['auditorio', 2.9, 21.4, 245, 'terraces and glazed galleries, set back under their slabs'],
+  ['ayuntamiento', 2.6, 3.5, 105, 'the pergolas of the Glorieta and the shelter of its bus stop'],
+  ['carmen', 8.8, 9, 50, 'the deep eaves of its aisles, 1.9 m'],
+  ['constancia', 22.4, 22.8, 55, 'the visor of its terrace, on posts'],
+  ['constancia', 31.5, 31.7, 1.5, 'the slit between its two towers'],
+  ['tornel', 19.4, 19.6, 46, 'the eaves of the top floor, 3 m deep, on wooden posts'],
+  ['flomesta', 4.2, 5.2, 14, 'the porch and the balcony over it'],
+  ['sannicolas', 9, 9.2, 12, 'the front is set back between the ends of its eaves'],
+  ['moneo', 21.6, 21.8, 2, 'the roof of the lift house, over its door'],
+  ['domingo', 16.3, 16.5, 3.5, 'behind the scroll of the façade: only its back sees it'],
+  ['atalayas', 10.2, 10.4, 16, 'the terrace runs on inside the blue tower'],
+  ['almodovar', 4.4, 4.6, 2, 'the yard, between the backs of its houses'],
+]
+/** Plans that are not covered from side to side, with the part of them that is. */
+const YARDS: Record<string, readonly [part: number, why: string]> = {
+  salzillo: [0.87, 'the yard behind the chapel'], agustinas: [0.94, 'the orchard, that looks over its wall'], banco: [0.83, 'the light well under the glass of the hall'],
+}
 
 describe('the landmarks', () => {
   // Real heights in metres, from the photographs and the cadastre, chimneys and lift housings included.
@@ -38,6 +69,28 @@ describe('the landmarks', () => {
       expect(count, name).toBeGreaterThan(200)
     }
   })
+
+  it('stands every one on its plan, and fills it', () => {
+    // New data may number the corners of a plan anew: whoever counts them then builds the church askew.
+    for (const { name, part } of covered(landmarks, index)) expect(part, name).toBeGreaterThan(YARDS[name]?.[0] ?? 0.965)
+  })
+
+  it('leaves no roof in the air', () => {
+    const bare = new Map<string, { metres: number; most: number; allowed: number; at: string }>()
+    for (const { name, x, y, z, metres } of unheld(landmarks, index, bin)) {
+      const why = OPEN.find(([whose, from, to]) => whose === name && y > from && y < to), key = why ? why.slice(0, 3).join() : `${name},${y.toFixed(1)}`
+      // Half a metre is one step of the measure.
+      const row = bare.get(key) ?? { metres: 0, most: 0, allowed: why?.[3] ?? 0.75, at: '' }
+      bare.set(key, { ...row, metres: row.metres + metres, ...(metres > row.most && { most: metres, at: `${name} at ${y.toFixed(1)} m, by (${x.toFixed(0)}, ${z.toFixed(0)})` }) })
+    }
+    expect([...bare.values()].filter(({ metres, allowed }) => metres > allowed).map(({ at, metres }) => `${at}: ${metres.toFixed(1)} m with nothing under them`)).toEqual([])
+  }, 60_000)
+
+  it('gives a wall to every side of the plain houses', () => {
+    // A house next door that a landmark has replaced took its wall away with it: `scripts/murcia-city/retouch.py` puts it back.
+    const missing = gaps(landmarks, index, bin)
+    expect(missing.map(({ body, line: [x0, z0, x1, z1], low, top }) => `house ${body} from (${x0 / 10}, ${z0 / 10}) to (${x1 / 10}, ${z1 / 10}), floors ${low} to ${top}`)).toEqual([])
+  }, 60_000)
 
   it('has no broken vertex', () => {
     for (const child of group.children) {

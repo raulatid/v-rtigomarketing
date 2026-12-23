@@ -37,7 +37,8 @@ export class Frame {
       const flat = Math.hypot(n[0], n[2]) || 1, out = Math.sqrt(1 - steep * steep)
       n = [(n[0] / flat) * out, steep, (n[2] / flat) * out]
     }
-    const q: [Local, Local, Local, Local] = up ? [a, b, c, d] : [d, c, b, a]
+    // The other way round it still starts on the eaves: a hip that started on its point would count as thin, and be left out from afar.
+    const q: [Local, Local, Local, Local] = up ? [a, b, c, d] : [b, a, d, c]
     m.quad(...q, p, tone, 1, [n, n, n, n])
   }
   /** Two slopes under a ridge that runs along `u`, with their eaves out over the walls. */

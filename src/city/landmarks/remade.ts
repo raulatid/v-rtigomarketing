@@ -6,6 +6,7 @@
  * every time the city is packed.
  */
 import type { CityIndex } from '../format'
+import { CORNERS } from './officePlan'
 
 /** x, z, and how many of its floors stay: 1 keeps the shops and their signs, 0 keeps nothing. */
 export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[] = [
@@ -48,7 +49,9 @@ export type Front = readonly [ax: number, az: number, bx: number, bz: number]
 export const SEMINARY: readonly Front[] = [[-57.3, 147.5, 5.9, 170.4], [-54.8, 130.2, -57.3, 147.5], [5.9, 170.4, 10.2, 159.8]]
 /** The chapel at the end of the old bridge and the house it is part of: to the river, to the road and to the west (`oldBridge.ts`). */
 export const PERILS: readonly Front[] = [[-260.4, 213.1, -286, 218.4], [-258.3, 222.5, -260.4, 213.1], [-286, 218.4, -285.7, 223.7]]
-export const REFACED: readonly Front[] = [...SEMINARY, ...PERILS]
+/** Vértigo's office on the avenida de la Libertad and the houses at its sides, all three in one line (`libertad.ts`). */
+export const LIBERTAD: Front = [...CORNERS[0], ...CORNERS[3]]
+export const REFACED: readonly Front[] = [...SEMINARY, ...PERILS, LIBERTAD]
 /** Whether a wall lies along one of them. */
 export function refaced(x0: number, z0: number, x1: number, z1: number): boolean {
   return REFACED.some(([ax, az, bx, bz]) => {

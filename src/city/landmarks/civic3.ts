@@ -65,8 +65,8 @@ function cloister(m: Mason, outer: Four, inner: Four, y: number, rise: number, p
   }
 }
 /** What a yard shows of itself, side by side, `draw` standing in the middle of it. */
-function within(m: Mason, court: readonly Point[], draw: (length: number) => void): void {
-  for (const [a, b] of sides(court)) draw(m.at(b, a))
+function within(m: Mason, court: readonly Point[], draw: (length: number, from: Point, to: Point) => void): void {
+  for (const [a, b] of sides(court)) draw(m.at(b, a), b, a)
 }
 
 // --- Small work ------------------------------------------------------------------------------------------
@@ -423,6 +423,7 @@ function roofsOfCulture(m: Mason, plan: readonly Point[], court: readonly Point[
   // From the turret's cap up to the hall.
   m.at([0, 0], [1, 0])
   plane(m, [-192.6, y, -598.7], [-183.2, y, -599.8], [-180.4, y + 1.1, -592.4], [-192.6, y + 1.1, -590.8], TILE)
+  m.quad([-180.4, y - 0.7, -592.4], [-192.6, y - 0.7, -590.8], [-192.6, y + 1.1, -590.8], [-180.4, y + 1.1, -592.4], CREAM)
   // A tile cap on the turret, and another on the bay towards the west.
   const heart: Point = [-187.4, -595]
   for (let i = 18; i < 25; i += 1) {
@@ -523,7 +524,6 @@ export function palacioSanEsteban(m: Mason, plan: readonly Point[], courts: Cour
   if (great) cloister(m, outer, grow(great, -0.35), y, 2.7, PALE_TILE)
   // The southern half: a wing on the lane and another on the street, round the old cloister; to the east a lower roof.
   const inner = small ?? grow([jog, church, sse, sne], -9), west = grow([jog, church, sse, sne], 0.55)
-  const eastern: Four = [mid(inner[1], inner[0], -0.2), church, plan[7]!, mid(inner[2], inner[3], -0.2)]
   m.at([0, 0], [1, 0])
   m.flood = UNLIT
   const [i0, i1, i2, i3] = grow(inner, -0.35), start = lift(mid(jog, i0), y + 2.4), ridge = lift(mid(west[3], i3), y + 2.4), tip: Spot = [-452.4, y + 2.1, -371.4], over = lift(mid([ridge[0], ridge[2]], [tip[0], tip[2]], 0.46), y + 2.26)
@@ -534,9 +534,11 @@ export function palacioSanEsteban(m: Mason, plan: readonly Point[], courts: Cour
   plane(m, over, tip, lift(plan[7]!, y), lift(i2, y), PALE_TILE)
   for (const [p, q] of [[west[2], plan[4]!], [plan[4]!, plan[5]!], [plan[5]!, plan[6]!], [plan[6]!, plan[7]!]] as const) plane(m, lift(p, y), lift(q, y), tip, tip, PALE_TILE)
   plane(m, lift(jog, y), lift(church, y), lift([i1[0], i1[1]], y), lift(i0, y), PALE_TILE)
-  m.slab([...eastern], 9, FLAT)
-  m.at(eastern[0], eastern[3])
-  m.panel(0, 11, 9, y, 0, WHITEWASH, 0.5, 0.4)
+  // Where the wing on the lane starts, over the flat one: its end is tile too.
+  m.quad(lift(i0, y), lift(west[0], y), start, start, PALE_TILE, 0.5, 0.8)
+  // From the old cloister to the church it is a floor lower, and the wings on both sides look down on it.
+  m.slab([i1, church, plan[7]!, i2], 9.05, FLAT)
+  for (const [p, q] of [[i1, church], [plan[7]!, i2]] as const) m.panel(0, m.at(p, q), 9, y, 0, WHITEWASH, 0.5, 0.6)
   if (great && courts[0]) {
     m.slab(courts[0], 0.05, paint(0x6f6a50, 'plaster'))
     within(m, courts[0], (L) => {
@@ -628,7 +630,8 @@ function presidency(m: Mason, L: number): void {
 function renaissance(m: Mason, court: readonly Point[], top: number): void {
   const stone = paint(0xcbb48c), marble = paint(0xd8d3ca), deep = -3, joists = paint(0x3a2618, 'wood')
   m.slab(corners(court).length ? grow(corners(court), 3) : court, 0.05, paint(0xb5a78c))
-  within(m, court, (L) => {
+  const east = Math.max(...court.map(([x]) => x)) - 3
+  within(m, court, (L, a, b) => {
     m.flood = flood(WARM, 0.5, [0, 5.2], 7)
     // Gallery walls and floors, seen between the columns.
     m.panel(deep, L - deep, 0, 4.8, deep, WHITEWASH, 0.5, 0.8)
@@ -641,7 +644,8 @@ function renaissance(m: Mason, court: readonly Point[], top: number): void {
     m.panel(0, L, 5.2, 6.15, 0.02, RAIL)
     arcade(m, L, 3, 5.2, 7.5, 0.8, 8.8, stone, marble)
     m.mould(0, L, 8.75, [[0, 0], [0.2, 0.12], [0.2, 0.3], [0, 0.34]], stone)
-    // Above, the plain wall of the floor that was added, set back a little.
+    // Above, the plain wall of the floor that was added, on every side but the one by the church.
+    if (a[0] > east && b[0] > east) return
     m.panel(0, L, 9.05, top, 0, WHITEWASH)
     for (const u of evenly(3, 0, L)) flatWindow(m, u, 10.6, 12.4, 1.2, OCHRE, CHESTNUT)
     m.box(-0.2, L + 0.2, top - 0.3, top, 0, 0.3, OCHRE)

@@ -14,6 +14,7 @@ import { flomesta } from './flomesta'
 import { glorieta } from './glorieta'
 import { oldBridge } from './oldBridge'
 import { plano } from './plano'
+import { planters } from './planters'
 import { almudi, casino, circo, veronicas } from './palaces'
 import { elCarmen, laMerced, sanBartolome, sanJuan, sanLorenzo, sanNicolas, sanPedro, santaCatalina } from './parishes'
 import { sanEsteban, sanMiguel, santaAna, santaEulalia } from './parishes2'
@@ -29,7 +30,10 @@ import { almodovar } from './santoDomingoPalace'
 import { plaza } from './santoDomingoPlaza'
 import { flowerFountain, fountains, immaculate } from './squares'
 import { santaClara } from './santaClara'
-import { riverTiles, RING_TILES, tiles, TORNEL_TILES, TOWERS_TILES } from './tiles'
+import { CLAY, ridged, riverTiles, RING_TILES, tiles, TORNEL_TILES, TOWERS_HOUSES, TOWERS_TILES } from './tiles'
+import { folded } from './folded'
+import { laFama } from './laFama'
+import { libertad } from './libertad'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
@@ -85,6 +89,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? [])
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
+      if (name === 'almacenes') { planters(m); libertad(m) }
       for (const beside of Object.keys(JOINED)) if (JOINED[beside] === name && index.plans[beside]) BUILDERS[beside]!(m, index.plans[beside][0]!, index.courts[beside] ?? [])
     })
   }
@@ -94,12 +99,12 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   // Each with the roofs of tile of the houses round it.
   carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES) })
   carve('constancia', constancia)
-  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES) })
-  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES) })
+  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY) })
+  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m) })
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
   carve('ribera', riverside)
-  carve('malecon', (m) => { upstream(m); dyke(m); const plan = index.plans.consejo?.[0]; if (plan) consejo(m, plan) })
+  carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []) })
   carve('fuentes', (m) => fountains(m, index.fountains))
   carve('flores', flowerFountain)
   carve('inmaculada', immaculate)

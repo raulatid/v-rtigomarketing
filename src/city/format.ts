@@ -50,7 +50,7 @@ export const heightOf = (floors: number): number =>
 export const PARAPET = 0.95
 
 /** The size of `murcia.bin.gz`, for the bar that counts it in. Whoever repacks the city writes it here. */
-export const BIN_BYTES = 2_273_231
+export const BIN_BYTES = 2_280_128
 export const WALL_BYTES = 17
 /** Bytes per facade record. */
 export const FACADE_BYTES = 48

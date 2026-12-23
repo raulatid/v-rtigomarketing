@@ -19,6 +19,11 @@ export function inset(ring: readonly Point[], by: number): Point[] {
   })
 }
 
+/** Whether a spot is inside an outline. */
+export function within(ring: readonly Point[], x: number, z: number): boolean {
+  return ring.reduce((odd, p, i) => { const q = ring[(i + ring.length - 1) % ring.length]!; return p[1] > z !== q[1] > z && x < ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]) + p[0] ? !odd : odd }, false)
+}
+
 /** One slope for each side, from an outline up or down to another. */
 function slopes(m: Mason, outer: readonly Point[], y0: number, inner: readonly Point[], y1: number, p: Paint): void {
   world(m)
@@ -113,7 +118,7 @@ export function townHallRoof(m: Mason, y: number): void {
   const terrace = paint(0xc2ab88), red = paint(0xa85f45), white = paint(0xd9d5ca, 'plaster'), salmon = paint(0xd48c72, 'plaster'), lamp: Flood = { colour: [0.5, 0.38, 0.24], from: [0], reach: 30 }
   const yard: Point[] = [[-163.9, 95.2], [-132.2, 86], [-132.2, 101.2], [-166.4, 101.2]]
   m.slab([[-166.4, 101.2], [-120.6, 101.2], [-122.57, 116.83], [-149.9, 114.47], [-169.19, 113.08], [-167.38, 105.62], [-166.96, 105.55]], y, terrace, 0.55)
-  m.slab([[-132.2, 82.4], [-119.2, 78.4], [-118.4, 79], [-120.6, 101.2], [-132.2, 101.2]], y, red, 0.52)
+  m.slab([[-132.2, 82.4], [-120.6, 78.9], [-122.4, 72.8], [-119.2, 74.2], [-118.45, 76.2], [-120.6, 101.2], [-132.2, 101.2]], y, red, 0.52)
   // Down to the first floor, with the light of whoever stayed late.
   m.flood = { colour: [0.42, 0.33, 0.22], from: [4], reach: 8 }
   lining(m, yard, (l) => {
@@ -134,7 +139,7 @@ export function townHallRoof(m: Mason, y: number): void {
   m.at([-148.2, 96.4], [-147.2, 96.4])
   m.turned(0, 0, y + 2.95, [[0.3, 0], [0.12, 0.25], [0.26, 0.55], [0, 0.95]], STONE, 8)
   // Tile over the wing behind: two slopes and a hip at each end.
-  const wing: Point[] = [[-165.2, 86.3], [-121.9, 73.6], [-119.2, 78.4], [-119.6, 82.2], [-163.6, 95.2]], comb: readonly [Point, Point] = [[-160, 89.6], [-124, 79]]
+  const wing: Point[] = [[-166.1, 85.5], [-122, 72.5], [-119.2, 78.4], [-119.6, 82.2], [-163.6, 95.2]], comb: readonly [Point, Point] = [[-160, 89.6], [-124, 79]]
   world(m)
   const at = ([x, z]: Point, h: number): readonly [number, number, number] => [x, h, z], up = y + 2.3
   m.quad(at(wing[1]!, y + 0.1), at(wing[0]!, y + 0.1), at(comb[0], up), at(comb[1], up), TILE)

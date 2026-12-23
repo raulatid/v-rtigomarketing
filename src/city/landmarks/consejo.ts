@@ -6,11 +6,14 @@
 import { GLASS, type Mason, type Opening, paint, type Point, sides } from './mason'
 
 const STONE = paint(0xcdb88e), TAN = paint(0xb79a6c), PALE = paint(0xd8cdb4, 'plaster'), STEEL = paint(0x8d9194, 'rail'), FRAME = paint(0x55595c, 'plaster'), CONCRETE = paint(0xa9a59c, 'plaster'), TILE = paint(0x9a5a42, 'plaster'), GRILLE = paint(0x2b2e30, 'rail')
-const TOP = 8.8, ROOF = 8.05, BAY = 3.9
+const TOP = 8.8, ROOF = 8.05, LOW = 3.75, BAY = 3.9
 /** The corner where the porch is, and how wide and deep it goes. */
 const PORCH = { at: [-478.2, 208.2] as Point, u0: 0.35, u1: 4.15, deep: 2.9, floor: 0.45, head: 3.5 }
 
-export function consejo(m: Mason, plan: readonly Point[]): void {
+/** Every part the cadastre draws: the house of two floors, and the low room with a wavy front that fills its corner. */
+export function consejo(m: Mason, parts: readonly (readonly Point[])[]): void {
+  const reach = (p: readonly Point[]): number => Math.max(...p.map(([x]) => x)) - Math.min(...p.map(([x]) => x)), [plan, ...low] = [...parts].sort((a, b) => reach(b) - reach(a))
+  if (!plan) return
   for (const [a, b] of sides(plan)) {
     const l = m.at(a, b), toPorch = (p: Point): boolean => Math.hypot(p[0] - PORCH.at[0], p[1] - PORCH.at[1]) < 0.6
     // Enough light at its feet for the stone to be seen clean.
@@ -22,10 +25,35 @@ export function consejo(m: Mason, plan: readonly Point[]): void {
   // Red tile underfoot, and the skylight over the hall in the middle.
   m.flood = { colour: [0, 0, 0], from: [0], reach: 1 }
   m.slab(plan, ROOF, TILE)
-  m.at([-472.4, 212.8], [-466.8, 210.8])
-  m.box(0, 5.94, ROOF, ROOF + 0.55, 0, 5.94, PALE)
-  m.quad([5.94, ROOF, 0], [0, ROOF, 0], [0, ROOF + 0.55, 0], [5.94, ROOF + 0.55, 0], PALE)
-  for (let i = 0; i < 4; i += 1) { const u = 0.3 + i * 1.36; m.quad([u, ROOF + 0.6, 5.6], [u + 1.24, ROOF + 0.6, 5.6], [u + 1.24, ROOF + 0.6, 0.34], [u, ROOF + 0.6, 0.34], GLASS, 0.9, 1, [[0, 0.3, 0.95], [0, 0.3, 0.95], [0, 0.3, 0.95], [0, 0.3, 0.95]]) }
+  skylight(m, [-472.4, 212.8], [-466.8, 210.8])
+  skylight(m, [-475.8, 227], [-471.3, 225.4])
+  for (const room of low) corner(m, room, plan)
+}
+
+/** A square of glass on a kerb, on the inner side of the line. */
+function skylight(m: Mason, a: Point, b: Point): void {
+  const l = m.at(a, b), w = (l - 0.5) / 4
+  m.box(0, l, ROOF, ROOF + 0.55, 0, l, PALE)
+  m.quad([l, ROOF, 0], [0, ROOF, 0], [0, ROOF + 0.55, 0], [l, ROOF + 0.55, 0], PALE)
+  for (let i = 0; i < 4; i += 1) { const u = 0.3 + i * w; m.quad([u, ROOF + 0.6, l - 0.34], [u + w - 0.12, ROOF + 0.6, l - 0.34], [u + w - 0.12, ROOF + 0.6, 0.34], [u, ROOF + 0.6, 0.34], GLASS, 0.9, 1, [[0, 0.3, 0.95], [0, 0.3, 0.95], [0, 0.3, 0.95], [0, 0.3, 0.95]]) }
+}
+
+/** One floor of glass on a wavy line, under a flat roof that closes the corner straight. */
+function corner(m: Mason, room: readonly Point[], plan: readonly Point[]): void {
+  const on = ([x, z]: Point): boolean => sides(plan).some(([[ax, az], [bx, bz]]) => { const l = Math.hypot(bx - ax, bz - az), t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l; return t > -0.1 && t < l + 0.1 && Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l < 0.15 })
+  m.flood = { colour: [0.17, 0.14, 0.1], from: [0], reach: 6 }
+  for (const [a, b] of sides(room)) {
+    if (on(a) && on(b)) continue
+    const l = m.at(a, b)
+    m.box(0, l, 0, 0.4, -0.1, 0.05, TAN)
+    m.panel(0, l, 0.4, LOW - 0.35, 0, GLASS, 0.8)
+    m.box(l - 0.04, l + 0.04, 0.4, LOW - 0.35, -0.02, 0.06, FRAME)
+  }
+  // From the end of one wing to the end of the other, its underside with it.
+  const [knee] = plan.filter((p) => room.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.1)), i = plan.indexOf(knee!), [p, q] = [plan[(i + 1) % plan.length]!, plan[(i + plan.length - 1) % plan.length]!]
+  if (!knee) return
+  m.slab([knee, p, q], LOW, CONCRETE)
+  for (const [a, b] of sides([knee, p, q])) if (a !== knee && b !== knee) { const l = m.at(a, b); m.panel(0, l, LOW - 0.35, LOW, 0, PALE); m.quad([0, LOW - 0.35, -4], [l, LOW - 0.35, -4], [l, LOW - 0.35, 0], [0, LOW - 0.35, 0], PALE) }
 }
 
 function front(m: Mason, u0: number, u1: number): void {
