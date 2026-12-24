@@ -72,3 +72,42 @@ export function field(m: Mason, [x, z]: Point, [ux, uz]: Point, w: number, h: nu
   const spot = (u: number, v: number): readonly [number, number, number] => [x + ux * u - uz * v, y + 0.4, z + uz * u + ux * v], a = w / across, b = h / rows
   for (let j = 0; j < rows; j += 1) for (let i = 0; i < across; i += 1) WORLD.slope(m, [spot(i * a, (j + fill) * b), spot((i + 0.94) * a, (j + fill) * b), spot((i + 0.94) * a, j * b), spot(i * a, j * b)], CELLS)
 }
+
+/** A plain wall in lifts: the light of the street is worked out at their corners, so on one tall sheet it would climb to the eaves. */
+export function lifts(m: Mason, u0: number, u1: number, y0: number, y1: number, p: Paint, d = 0, lift = 3): void {
+  const n = Math.max(1, Math.round((y1 - y0) / lift))
+  for (let i = 0; i < n; i += 1) m.panel(u0, u1, y0 + ((y1 - y0) * i) / n, y0 + ((y1 - y0) * (i + 1)) / n, d, p)
+}
+/** The joints of a wall clad in panels: every so far along, and at some heights. */
+export function joints(m: Mason, u0: number, u1: number, y0: number, y1: number, across: number, levels: readonly number[], p: Paint, d = 0): void {
+  const n = Math.max(1, Math.round((u1 - u0) / across))
+  closer(m, 1, () => {
+    for (let i = 1; i < n; i += 1) { const u = u0 + ((u1 - u0) * i) / n; m.panel(u - 0.04, u + 0.04, y0, y1, d + 0.03, p) }
+    for (const y of levels) m.panel(u0, u1, y - 0.04, y + 0.04, d + 0.035, p)
+  })
+}
+const STEEL = paint(0x7d8285, 'plaster'), SLAT = paint(0x54585b, 'plaster'), HATCH = paint(0x33383b, 'plaster'), BULB = paint(0xffe2b0, 'glow')
+/** Rainwater pipes down a wall. */
+export function pipes(m: Mason, at: readonly number[], y0: number, y1: number, p: Paint = STEEL): void {
+  closer(m, 1, () => { for (const u of at) m.box(u - 0.07, u + 0.07, y0, y1, 0.03, 0.17, p) })
+}
+/** A steel door, or a wide one that rolls up. */
+export function shutter(m: Mason, u0: number, u1: number, y0: number, y1: number, d = 0): void {
+  m.panel(u0, u1, y0, y1, d + 0.05, STEEL)
+  closer(m, 2, () => { for (let y = y0 + 0.3; y < y1 - 0.1; y += 0.3) m.panel(u0, u1, y, y + 0.05, d + 0.07, SLAT) })
+}
+/** A way out for emergencies, and the lamp over it. */
+export function exit(m: Mason, u: number, y = 0): void {
+  m.panel(u - 0.95, u + 0.95, y, y + 2.2, 0.06, HATCH)
+  closer(m, 1, () => { m.panel(u - 0.03, u + 0.03, y, y + 2.2, 0.08, STEEL); m.box(u - 0.22, u + 0.22, y + 2.5, y + 2.72, 0.03, 0.25, BULB) })
+}
+/** A grille of the ventilation. */
+export function grille(m: Mason, u0: number, u1: number, y0: number, y1: number): void {
+  m.panel(u0, u1, y0, y1, 0.05, HATCH)
+  closer(m, 2, () => { for (let y = y0 + 0.12; y < y1; y += 0.24) m.panel(u0, u1, y, y + 0.09, 0.09, STEEL) })
+}
+/** Air conditioners on a flat roof: a dark side for the fan and a pale lid. */
+export function coolers(m: Mason, f: Frame, at: readonly (readonly [u: number, d: number, w: number])[], y: number): void {
+  closer(m, 1, () => { for (const [u, d, w] of at) { hut(m, f, [u - w / 2, u + w / 2, d - 0.6, d + 0.6], y, y + 1.3, STEEL, LID); f.stand(m, 'front', u - w / 2, u + w / 2, d - 0.6, d + 0.6); m.panel(0.15, w - 0.15, y + 0.2, y + 1.1, 0.03, HATCH) } })
+}
+const LID = paint(0xb9bab6, 'plaster')

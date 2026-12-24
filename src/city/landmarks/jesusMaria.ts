@@ -8,7 +8,7 @@
  * that no picture shows, are taken to be as the north; so is how deep the porch is.
  */
 import { type Mason, paint } from './mason'
-import { deck, light } from './publicKit'
+import { deck, exit, grille, lifts, light, pipes } from './publicKit'
 import { closer, Frame, type Four } from './santoDomingoKit'
 
 const WALL = paint(0xcaa87e, 'plaster'), QUOIN = paint(0xd8bb90, 'plaster'), CREAM = paint(0xe8d6b4, 'plaster'), WHITE = paint(0xeae6dc, 'plaster'), BLIND = paint(0x6d5747, 'plaster'), TILE = paint(0xb0694a, 'tile')
@@ -17,22 +17,22 @@ const FELT = paint(0xc9b792, 'plaster'), GREY = paint(0x8c8b88, 'plaster'), DARK
 const PLINTH = 1.6, FLOORS = [2.5, 5.9, 9.3, 12.6] as const, TOP = 15.2, TERRACE = 14.4, EAVES = 17.6, RIDGE = 19.7
 const MID = 19.3
 /** What the lamps of the avenue leave on its walls. */
-const STREET = { colour: [0.24, 0.17, 0.1], from: [0], reach: 6 } as const
+const STREET = { colour: [0.46, 0.33, 0.19], from: [0], reach: 4.5 } as const
 
 export function jesusMaria(m: Mason): void {
   m.flood = STREET
   const f = new Frame([-110.2, -535.1], [-104.2, -497.9]), l = f.length
   front(m, f, l)
   // The ends of the front, then the wings, that go up one floor more.
-  for (const side of ['left', 'right'] as const) { const w = f.stand(m, side, 0, l, -7.6, 0); m.panel(0, w, 0, TOP, 0, WALL); m.back(0, w, TERRACE, TOP, -0.3, WALL); m.quad([0, TOP, 0], [w, TOP, 0], [w, TOP, -0.3], [0, TOP, -0.3], CREAM); plinth(m, w); rows(m, w, 2) }
+  for (const side of ['left', 'right'] as const) { const w = f.stand(m, side, 0, l, -7.6, 0); lifts(m, 0, w, 0, TOP, WALL); m.back(0, w, TERRACE, TOP, -0.3, WALL); m.quad([0, TOP, 0], [w, TOP, 0], [w, TOP, -0.3], [0, TOP, -0.3], CREAM); plinth(m, w); rows(m, w, 2) }
   deck(m, f, [0, l, -7.6, 0], TERRACE, FELT, 0.8)
   for (const [u0, u1, out, inn] of [[-0.4, 8.3, 'left', 'right'], [28.5, l - 0.3, 'right', 'left']] as const) {
     let w = f.stand(m, out, u0, u1, -55.6, -7.6)
-    m.panel(0, w, 0, EAVES, 0, WALL); plinth(m, w); rows(m, w, 11); attic(m, w, 11)
+    lifts(m, 0, w, 0, EAVES, WALL); plinth(m, w); rows(m, w, 11); attic(m, w, 11); long(m, w)
     w = f.stand(m, inn, u0, u1, -55.6, -7.6)
-    m.panel(0, w, 0, EAVES, 0, WALL); rows(m, w, 10, 9); attic(m, w, 10)
+    lifts(m, 0, w, 0, EAVES, WALL); rows(m, w, 10, 9); attic(m, w, 10)
     w = f.stand(m, 'back', u0, u1, -55.6, -7.6)
-    m.panel(0, w, 0, EAVES, 0, WALL); plinth(m, w); rows(m, w, 2); attic(m, w, 2)
+    lifts(m, 0, w, 0, EAVES, WALL); plinth(m, w); rows(m, w, 2); attic(m, w, 2)
     w = f.stand(m, 'front', u0, u1, -55.6, -7.6)
     m.panel(0, w, TERRACE - 1, EAVES, 0, WALL)
     f.hipped(m, u0, u1, -55.6, -7.6, EAVES, RIDGE, TILE, 0.5)
@@ -74,14 +74,32 @@ function panel(u0: number, u1: number, d0: number, d1: number): Four {
 }
 
 function plinth(m: Mason, l: number): void { m.panel(0, l, 0, PLINTH, 0.05, QUOIN); closer(m, 1, () => m.panel(0, l, 5.2, 5.38, 0.06, CREAM)) }
+/** What breaks the length of a wing: courses at its corners, a band under the top floor, pipes between the windows, and the doors to the yard. */
+function long(m: Mason, l: number): void {
+  for (const u of [0, l - 1.3]) {
+    m.box(u, u + 1.3, 0, EAVES - 0.3, 0, 0.12, QUOIN)
+    closer(m, 2, () => { for (let y = 0.55; y < EAVES - 0.6; y += 0.55) m.panel(u, u + 1.3, y, y + 0.05, 0.14, BLIND) })
+  }
+  closer(m, 1, () => { m.box(0, l, 15.1, 15.4, 0, 0.16, CREAM); m.box(0, l, EAVES - 0.35, EAVES - 0.05, 0, 0.3, CREAM) })
+  const step = l / 11
+  pipes(m, [2, 5, 9].map((i) => i * step), 0, EAVES - 0.4)
+  exit(m, 3 * step); exit(m, 8 * step)
+  for (const i of [1, 6, 10]) grille(m, i * step - 0.6, i * step + 0.6, 0.5, 1.2)
+  // Boxes of the air conditioning, where somebody has had one put.
+  closer(m, 2, () => { for (const [i, y] of [[1, 5.6], [4, 9], [6, 5.6], [7, 12.3], [9, 9]] as const) m.box(i * step - 0.45, i * step + 0.45, y, y + 0.65, 0, 0.35, WHITE) })
+}
 function rows(m: Mason, l: number, columns: number, one = 5): void {
-  for (const y of FLOORS) for (let i = 0; i < columns; i += 1) light(m, ((i + 0.5) * l) / columns, 1.5, y, y + 1.9, one, BLIND)
+  for (const y of FLOORS) for (let i = 0; i < columns; i += 1) {
+    const u = ((i + 0.5) * l) / columns
+    closer(m, 1, () => { m.panel(u - 0.95, u + 0.95, y - 0.05, y + 2.1, 0.04, CREAM); m.box(u - 1.05, u + 1.05, y - 0.22, y - 0.05, 0, 0.16, CREAM) })
+    light(m, u, 1.5, y, y + 1.9, one, BLIND, 0.03)
+  }
 }
 function attic(m: Mason, l: number, columns: number): void { for (let i = 0; i < columns; i += 1) light(m, ((i + 0.5) * l) / columns, 1.3, 16, 17, 12, BLIND) }
 
 function front(m: Mason, f: Frame, l: number): void {
   f.stand(m, 'front', 0, l, -7.6, 0)
-  m.panel(0, l, 0, TOP, 0, WALL); plinth(m, l)
+  lifts(m, 0, l, 0, TOP, WALL); plinth(m, l)
   // Pilasters of courses at its corners and to both sides of the porch.
   for (const [u0, u1] of [[0, 1.5], [l - 1.5, l], [MID - 6.2, MID - 4.8], [MID + 4.8, MID + 6.2]] as const) {
     m.box(u0, u1, 0, TOP - 0.7, 0, 0.14, QUOIN)
