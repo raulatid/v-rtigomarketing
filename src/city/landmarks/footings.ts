@@ -11,6 +11,12 @@ import { WORKS_FEET, WORKS_WALLS } from './worksPlan'
 /** The fence of the bullring: its end by the avenue, its corner and its end by the lane (`bullring.ts`). */
 export const FORECOURT: readonly [Point, Point, Point] = [[485.2, -73], [502.3, -42], [536.8, -52.4]]
 
+/** What stands on ground of its own that no plan of the cadastre tells: the raised square over the car park (`europa.ts`), the museum of water (`agua.ts`) and the dig of San Esteban (`digs.ts`). */
+const SITES: readonly (readonly Point[])[] = [
+  [[126.4, -186.6], [169.2, -202.2], [158.6, -231.5], [152.4, -232.4], [115.5, -219], [116.7, -213]],
+  [[-453, 446], [-425, 472], [-386.9, 431], [-414.9, 405]],
+  [[-524.5, -491.5], [-431, -513.5], [-412.5, -495], [-383, -486], [-384, -404], [-413, -402.5], [-417, -418], [-448.5, -417], [-452.5, -449.5], [-462, -447], [-462.5, -441.2], [-503.5, -433.2], [-516.5, -436.5]],
+]
 /** Where the motorway goes over a street (OpenStreetMap): on the ground here, but nobody parks or walks across it. */
 const OVERPASSES: readonly (readonly Point[])[] = [
   [[-1009, 225], [-964, 293], [-906, 375], [-886, 362], [-943, 280], [-988, 212]],
@@ -35,6 +41,7 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   // What the fence of the bullring closes, as far as its wall.
   stand([...FORECOURT, [527, -70], [495, -76]], mask)
   for (const ring of OVERPASSES) stand(ring, mask)
+  for (const ring of SITES) stand(ring, mask)
   // San León Magno and its tower (`leonMagno.ts`).
   stand([[-390.8, -654.5], [-372.6, -641.7], [-366.3, -648.8], [-360.9, -656.5], [-362.1, -663.3], [-377.2, -673.9]], mask)
   // The porch of the Palacio de los Deportes and its two stairs, to the north (`sportsPalace.ts`): its other side is off the map.

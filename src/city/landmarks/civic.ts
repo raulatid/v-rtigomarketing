@@ -4,6 +4,7 @@ import { HALL_CLOCK } from './dials'
 import { GLASS, IRON, type Flood, type Mason, paint, type Paint, type Point, sides, tidy } from './mason'
 import { palaceRoof, townHallRoof } from './roofs'
 import { weathered } from './weather'
+import { victoriaRoof } from './victoriaRoof'
 
 export { bullring } from './bullring'
 
@@ -11,7 +12,7 @@ const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
 const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
   ({ colour: [colour[0] * power, colour[1] * power, colour[2] * power], from, reach })
 
-const ROOF = paint(0x8d7b68), TILE = paint(0x8a5638, 'tile'), WHITE_WOOD = paint(0xe9e5da, 'wood'), DARK_WOOD = paint(0x3a2618, 'wood')
+const ROOF = paint(0x8d7b68), WHITE_WOOD = paint(0xe9e5da, 'wood'), DARK_WOOD = paint(0x3a2618, 'wood')
 
 export interface Built { mason: Mason; ring: readonly Point[] }
 const near = (p: Point, q: Point): boolean => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6
@@ -235,8 +236,6 @@ export function victoria(m: Mason, plan: readonly Point[]): void {
   for (const side of sides(plan)) {
     const length = facade(m, side[0], side[1], skin)
     for (const y of [8.6, 12.6, 16.4]) m.panel(0, length, y, y + 0.3, 0.03, paint(0x5f7fa6, 'plaster'))
-    for (let u = 4; u < length - 3; u += 6.7) { m.wall(u - 0.8, u + 0.8, 17.6, 19.6, -1.6, brick, [{ u, y0: 18, y1: 19.2, w: 0.9, joinery: WHITE_WOOD }]); m.pediment(u - 1, u + 1, 19.6, 0.7, -1.6, 0.25, pale, brick) }
-    m.quad([-0.8, 17.7, 0.8], [length + 0.8, 17.7, 0.8], [length, 20.6, -5], [0, 20.6, -5], TILE)
   }
-  m.slab(plan, 20.3, TILE)
+  victoriaRoof(m, plan)
 }

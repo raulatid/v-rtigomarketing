@@ -7,7 +7,7 @@ import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
 import { atalayas } from './atalayas'
-import { barrio } from './barrio'
+import { barrio, outskirts } from './barrio'
 import { bautista } from './bautista'
 import { condomina } from './condomina'
 import { constancia } from './constancia'
@@ -48,6 +48,11 @@ import { oldPrison } from './oldPrison'
 import { sanAndresMarket } from './sanAndresMarket'
 import { santaFlorentina } from './santaFlorentina'
 import { inacua } from './inacua'
+import { barracks } from './barracks'
+import { agua } from './agua'
+import { digs } from './digs'
+import { europa } from './europa'
+import { besideVictoria } from './victoriaRoof'
 import { moralesMeseguer } from './moralesMeseguer'
 import { reinaSofia } from './reinaSofia'
 import { tornel } from './tornel'
@@ -109,6 +114,8 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
       if (name === 'arqueologico') moralesMeseguer(m)
+      if (name === 'sanlorenzo') europa(m)
+      if (name === 'palaciosanesteban') digs(m)
       if (name === 'sanandres') { busStation(m); sanAndresMarket(m) }
       if (name === 'sannicolas') { diazCassou(m); santaFlorentina(m) }
       if (name === 'almacenes') { planters(m); libertad(m); leonMagno(m) }
@@ -120,7 +127,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('amarilla', yellowHouse)
   carve('hispania', hispania)
   // Each with the roofs of tile of the houses round it.
-  carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES) })
+  carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES); besideVictoria(m) })
   carve('constancia', constancia)
   carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m) })
   carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m); reinaSofia(m) })
@@ -128,12 +135,14 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('santaclara', santaClara)
   carve('obras', works)
   carve('barrio', barrio)
+  // Apart from the rest of the churches, for falling out of the opening flight.
+  carve('afueras', outskirts)
   // Out of the opening view, and too far from everything else to share its mesh.
   carve('norte', (m) => { library(m); asturias(m) })
   // With the Malecón it would reach round the camera of the opening view, and be drawn there for nothing.
-  carve('artilleria', inacua)
+  carve('artilleria', (m) => { inacua(m); barracks(m) })
   carve('ribera', riverside)
-  carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []) })
+  carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []); agua(m) })
   carve('fuentes', (m) => fountains(m, index.fountains))
   carve('flores', flowerFountain)
   carve('inmaculada', immaculate)

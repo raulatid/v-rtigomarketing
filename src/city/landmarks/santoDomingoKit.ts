@@ -34,8 +34,9 @@ export class Frame {
     n = [n[0] / l, n[1] / l, n[2] / l]
     if (n[1] > steep) {
       // Told that it is steeper than it is, it keeps less snow and shows its glaze.
-      const flat = Math.hypot(n[0], n[2]) || 1, out = Math.sqrt(1 - steep * steep)
-      n = [(n[0] / flat) * out, steep, (n[2] / flat) * out]
+      const flat = Math.hypot(n[0], n[2]), out = Math.sqrt(1 - steep * steep)
+      // What lies level leans to where the light comes from, as in `slab`.
+      n = flat > 1e-6 ? [(n[0] / flat) * out, steep, (n[2] / flat) * out] : [0.58 * out, steep, 0.81 * out]
     }
     // The other way round it still starts on the eaves: a hip that started on its point would count as thin, and be left out from afar.
     const q: [Local, Local, Local, Local] = up ? [a, b, c, d] : [b, a, d, c]

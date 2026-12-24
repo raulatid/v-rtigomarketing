@@ -1,6 +1,6 @@
 /** What the public buildings of the last seventy years share: plain walls with one window over and over, and flat roofs behind a parapet. */
-import { closer, type Frame } from './santoDomingoKit'
-import { GLASS, type Mason, type Paint, type Point } from './mason'
+import { closer, type Frame, WORLD } from './santoDomingoKit'
+import { GLASS, type Mason, paint, type Paint, type Point } from './mason'
 import type { Row } from './conventKit'
 
 export const UNLIT = { colour: [0, 0, 0], from: [0], reach: 1 } as const
@@ -55,4 +55,20 @@ export function deck(m: Mason, f: Frame, [u0, u1, d0, d1]: readonly [number, num
 export function hut(m: Mason, f: Frame, [u0, u1, d0, d1]: readonly [number, number, number, number], y0: number, y1: number, p: Paint, lid: Paint): void {
   f.block(m, u0, u1, d0, d1, y0, y1, p)
   deck(m, f, [u0, u1, d0, d1], y1, lid)
+}
+
+/** A window laid on the wall: those with a light, from wherever they are seen; the rest, as slim things are. */
+export function light(m: Mason, u: number, w: number, y0: number, y1: number, one: number, blind?: Paint, d = 0): void {
+  const tone = late(m, one), down = m.random()
+  m.slim = tone < 0.62
+  pane(m, u, w, { y0, y1 }, d + 0.05, tone)
+  m.slim = false
+  if (blind && down > 0.3) closer(m, 1, () => m.panel(u - w / 2, u + w / 2, y1 - (y1 - y0) * (0.2 + 0.6 * down), y1, d + 0.09, blind))
+}
+
+const CELLS = paint(0x101a2c, 'glow')
+/** Solar panels in rows, `u` along the rows from their first corner. */
+export function field(m: Mason, [x, z]: Point, [ux, uz]: Point, w: number, h: number, across: number, rows: number, y: number, fill = 0.86): void {
+  const spot = (u: number, v: number): readonly [number, number, number] => [x + ux * u - uz * v, y + 0.4, z + uz * u + ux * v], a = w / across, b = h / rows
+  for (let j = 0; j < rows; j += 1) for (let i = 0; i < across; i += 1) WORLD.slope(m, [spot(i * a, (j + fill) * b), spot((i + 0.94) * a, (j + fill) * b), spot((i + 0.94) * a, j * b), spot(i * a, j * b)], CELLS)
 }

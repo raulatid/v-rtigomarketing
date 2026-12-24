@@ -42,10 +42,11 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [257, 125, 0],
   // Round the Torres Fuertes: the shopping centre at their feet, and the car dealer's two halls across the street (`atalayas.ts`)
   [963.1, -834.2, 0], [904.3, -845.5, 0], [953.9, -787.9, 0], [904.6, -782.1, 0], [924.7, -723.1, 0], [969.4, -725.2, 0], [974.9, -734.2, 0],
-  // Parish churches of the neighbourhoods (`barrio.ts`): the Capuchinos and its porch, Cristo Rey, Santa María Madre with its tower, the four pieces of the Pasos de Santiago, San Francisco Javier and its house, the five of Fátima, the four of San Benito, San Basilio, Santiago el Mayor, the six of San Pío X, the five of La Purísima with its house, and San Antonio Abad
+  // Parish churches of the neighbourhoods (`barrio.ts`): the Capuchinos and its porch, Cristo Rey, Santa María Madre with its tower, the four pieces of the Pasos de Santiago, San Francisco Javier and its house, the five of Fátima, the four of San Benito, San Basilio, Santiago el Mayor, the six of San Pío X, the five of La Purísima with its house, San Antonio Abad, the ten of the Capuchinas, and the two of the Ermita del Pilar
   [-180.9, -1004.3, 0], [-181.5, -981.4, 0], [701.5, -1039.1, 0], [689.5, -1032.1, 0], [49.6, -1237.9, 0], [56.4, -1248.1, 0], [-620.8, -495.5, 0], [-613.8, -488.4, 0], [-622.7, -507, 0], [-625, -486.5, 0],
   [-910.5, -631.3, 0], [-943.1, -622.7, 0], [931.1, -5.9, 0], [936.7, 7.5, 0], [943, 5.1, 0], [926.9, 9.7, 0], [916.8, -16.5, 0], [553.6, 686.9, 0], [564.9, 669.2, 0], [568.5, 675.2, 0], [554, 711.4, 0], [-1258.3, -1049.9, 0], [-1246, -1053.9, 0],
   [561.7, 1302.7, 0], [-586.7, 1345.9, 0], [-565.4, 1351.7, 0], [-569, 1336.4, 0], [-571.7, 1349.6, 0], [-597.9, 1356.7, 0], [-600.5, 1338.4, 0], [-1086.1, 1040.7, 0], [-1098, 1030.1, 0], [-1107, 1056.5, 0], [-1079.2, 1037.1, 0], [-1101.7, 1057.1, 0], [-918, -535, 0],
+  [-1105.6, 424.5, 0], [-1098.8, 429.8, 0], [-1096.9, 425.2, 0], [-1092.3, 418.3, 0], [-1091, 393.9, 0], [-1108.9, 419.9, 0], [-1106.2, 400.4, 0], [-1097.7, 393.3, 0], [-1099.2, 398.3, 0], [-1093.9, 399.2, 0], [-630.3, -36.8, 0], [-639, -46.9, 0],
   // The old Palacio de Justicia (`courts.ts`)
   [493.9, 259.2, 0], [476.1, 253.8, 0], [510.1, 254, 0], [492.9, 252.2, 0], [504, 254, 0], [499.1, 267.9, 0],
   // The Biblioteca Regional (`library.ts`)
@@ -71,6 +72,8 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-59.6, -1172.5, 0], [-70.4, -1155.2, 0], [-85.7, -1165.9, 0], [-114.1, -1157.8, 0], [-142.6, -1149.6, 0], [-47.1, -1197, 0], [-60.1, -1157, 0], [-115, -1142.4, 0],
   [-111.8, -1096.6, 0], [-71.3, -1131.8, 0], [-96.7, -1111.8, 0], [-137.9, -1119.1, 0], [-82.8, -1103.5, 0], [-79.5, -1152.2, 0], [-96.6, -1127.3, 0], [-138.3, -1134.9, 0],
   [-90.4, -1182.5, 0], [-147.3, -1166.1, 0], [-118.2, -1172.1, 0],
+  // The barracks of Artillery (`barracks.ts`)
+  [-597.2, 670.2, 0], [-458.1, 600.1, 0], [-492, 688.2, 0], [-555.8, 688.9, 0], [-582.8, 713.4, 0], [-546.1, 628.6, 0], [-551.2, 622.5, 0], [-527, 615.6, 0], [-549.6, 635.9, 0], [-542, 625.2, 0], [-498.8, 582.3, 0], [-485, 624.5, 0],
 ]
 /**
  * Fronts drawn by hand on buildings whose roofs and yards stay as they were packed:

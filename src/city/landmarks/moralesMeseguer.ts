@@ -9,11 +9,11 @@
  * and the hall at the entrance, that no picture shows: those are left sober.
  */
 import { type Mason, paint, type Paint, type Point } from './mason'
-import { hut, late, pane, UNLIT } from './publicKit'
-import { closer, Frame, WORLD } from './santoDomingoKit'
+import { field, hut, light, UNLIT } from './publicKit'
+import { closer, Frame } from './santoDomingoKit'
 
 const WHITE = paint(0xe8d9ba, 'plaster'), STONE = paint(0xcbb088, 'ashlar'), CLAY = paint(0xc58f60, 'plaster'), RUST = paint(0xa06f49, 'plaster'), GREY = paint(0xa7a49a, 'plaster'), SEAM = paint(0xa09a8c, 'plaster'), DARK = paint(0x35373a, 'metal'), BLIND = paint(0xf0ece0, 'plaster')
-const TILES = paint(0x97573f, 'plaster'), GRAVEL = paint(0x9d9585, 'plaster'), FELT = paint(0x858684, 'plaster'), CELLS = paint(0x101a2c, 'glow')
+const TILES = paint(0x97573f, 'plaster'), GRAVEL = paint(0x9d9585, 'plaster'), FELT = paint(0x858684, 'plaster')
 const FLOOR = 3.15, LEDGE = 0.9
 
 /** How many floors, and then every corner with the floor from which the wall to the next one is seen: as many as the body has, and there is no wall. */
@@ -108,15 +108,6 @@ function stand(m: Mason, bodies: readonly Body[], { wall, roof, yard = roof, hei
   }
 }
 
-/** A window laid on the wall: those with a light, from wherever they are seen; the rest, as slim things are. */
-function light(m: Mason, u: number, w: number, y0: number, y1: number, one: number, blind?: Paint): void {
-  const tone = late(m, one), down = m.random()
-  m.slim = tone < 0.62
-  pane(m, u, w, { y0, y1 }, 0.05, tone)
-  m.slim = false
-  if (blind && down > 0.3) closer(m, 1, () => m.panel(u - w / 2, u + w / 2, y1 - (y1 - y0) * (0.2 + 0.6 * down), y1, 0.09, blind))
-}
-
 /** The fronts whose columns have been counted, by the corner they start from. */
 const COUNTED: readonly (readonly [x: number, z: number, columns: number])[] = [[-146, -1129.7, 5], [-152.3, -1157.8, 7], [-146.5, -1137.3, 1], [-134.1, -1095.3, 1]]
 const columns = (l: number, pitch: number, [x, z]: Point): number => COUNTED.find(([a, b]) => a === x && b === z)?.[2] ?? Math.round((l - 0.8) / pitch)
@@ -158,12 +149,6 @@ function clad(m: Mason, l: number, low: number, high: number, [x, z]: Point): vo
     const u = ((i + 0.5) * l) / n + (wide ? 0 : j % 2 ? 1 : -1) * Math.min(1.3, l / n / 8), w = wide ? 2 : Math.min(3.3, (l / n) * 0.6)
     light(m, u, w, rise(j) + 1.2, rise(j) + (wide ? 2.6 : 2.1), 4)
   }
-}
-
-/** Panels in rows, `u` along the rows from their first corner. */
-function field(m: Mason, [x, z]: Point, [ux, uz]: Point, w: number, h: number, across: number, rows: number, y: number, fill = 0.86): void {
-  const spot = (u: number, v: number): readonly [number, number, number] => [x + ux * u - uz * v, y + 0.4, z + uz * u + ux * v], a = w / across, b = h / rows
-  for (let j = 0; j < rows; j += 1) for (let i = 0; i < across; i += 1) WORLD.slope(m, [spot(i * a, (j + fill) * b), spot((i + 0.94) * a, (j + fill) * b), spot((i + 0.94) * a, j * b), spot(i * a, j * b)], CELLS)
 }
 
 const ALONG: Point = [0.9615, -0.2748], SHIFTED: Point = [0.9576, -0.2881]
