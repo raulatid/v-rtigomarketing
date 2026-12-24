@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import type { Shared } from '../materials'
 import { buildSigns, SIGNS } from './signs'
-import { GATES, type VenueId } from './venue'
+import { GATES, type PlaceId } from './venue'
 
 /** Searchlights to each word. */
 const MANY = 5
@@ -81,7 +81,7 @@ export function buildBeacons(shared: Shared, still: boolean) {
     /** The building whose word is under a point of the picture. */
     under: signs.under,
     /** `on` while the city is seen from the air; `pointed` is the building being pointed at. */
-    update(elapsed: number, on: boolean, pointed: VenueId | null, camera: THREE.PerspectiveCamera): void {
+    update(elapsed: number, on: boolean, pointed: PlaceId | null, camera: THREE.PerspectiveCamera): void {
       const ease = Math.min(1, elapsed * 4)
       show.value += ((on ? 1 : 0) - show.value) * ease
       mesh.visible = show.value > 0.01

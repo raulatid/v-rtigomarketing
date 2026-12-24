@@ -6,9 +6,8 @@
  */
 import * as THREE from 'three'
 import { OUTPUT } from '../glsl'
-import type { ExtraHost } from '../extra'
+import type { Door, Extra, ExtraHost } from '../extra'
 import { AXIS, across, FRONTS, type Front, HUNG, indoors, OPENINGS, outdoors, ROOM } from './belfryBells'
-import type { Gate } from './venue'
 
 /** Its bell stage: a post of air round it, for the press. */
 const STAGE = { low: 57.2, high: 72.4, radius: 5.7 } as const
@@ -74,7 +73,7 @@ ${OUTPUT}
 }
 `
 
-export function buildBelfryDoor({ shared, still }: Pick<ExtraHost, 'shared' | 'still'>) {
+export function buildBelfryDoor({ shared, still }: Pick<ExtraHost, 'shared' | 'still'>): Extra & { door: Door } {
   const position: number[] = [], look: number[] = [], put = (front: Front, u: number, y: number, w: number, sort: number, a: number, b: number): void => { const [x, z] = across(front, u, w); position.push(x, y, z); look.push(sort, a, b, front) }
   const index: number[] = []
   FRONTS.forEach((_, i) => {
@@ -111,10 +110,9 @@ export function buildBelfryDoor({ shared, still }: Pick<ExtraHost, 'shared' | 's
   let hot = false, sway = 0, speed = 0, since = 3
   const eye = new THREE.Vector3(), to = new THREE.Vector3()
 
-  return {
-    object,
-    /** Whether a point of the picture is on it. `tall`: of the picture, in CSS pixels. */
-    under(right: number, up: number, camera: THREE.PerspectiveCamera, tall: number, finger: boolean): boolean {
+  const door: Door = {
+    id: 'belfry',
+    under(right, up, camera, tall, finger) {
       eye.copy(camera.position)
       to.set(right, up, 0.5).unproject(camera).sub(eye).normalize()
       const far = Math.hypot(eye.x - AXIS.x, eye.z - AXIS.z), least = ((finger ? LEAST.finger : LEAST.mouse) * 2 * Math.tan((camera.fov * Math.PI) / 360) * far) / tall
@@ -124,14 +122,16 @@ export function buildBelfryDoor({ shared, still }: Pick<ExtraHost, 'shared' | 's
       const aside = Math.hypot(eye.x + to.x * t - AXIS.x, eye.z + to.z * t - AXIS.z), y = eye.y + to.y * t, middle = (STAGE.low + STAGE.high) / 2
       return aside < Math.max(STAGE.radius, least) && Math.abs(y - middle) < Math.max((STAGE.high - STAGE.low) / 2, least)
     },
-    /** A hand is over it, or not any more. */
-    point(on: boolean): void { if (on && !hot && !still) speed += 0.62; hot = on },
+    point(on) { if (on && !hot && !still) speed += 0.62; hot = on },
     /** By the front one sees it from. */
-    gate({ x, z }: { x: number; z: number }): Gate {
+    gate({ x, z }) {
       const [a, b] = indoors(x, z), { out } = FRONTS[Math.abs(b) >= Math.abs(a) ? (b >= 0 ? 0 : 2) : a >= 0 ? 1 : 3]!, [gx, gz] = outdoors(out[0] * DOORSTEP, out[1] * DOORSTEP), away = [gx - AXIS.x, gz - AXIS.z] as const
       return { at: [gx, EYES, gz], look: [AXIS.x, EYES, AXIS.z], from: [away[0] * 4.6, 13, away[1] * 4.6], spot: { x: AXIS.x, z: AXIS.z, radius: STAGE.radius, height: STAGE.high }, light: [1, 0.6, 0.28], sign: [1, 0.6, 0.28] }
     },
-    update(_seconds: number, elapsed: number): void {
+  }
+  return {
+    object, door,
+    update(_seconds, elapsed) {
       const { uHot, uSway } = own
       object.visible = !object.parent?.userData.climbed
       if (!hot && (since += elapsed) > CALLS) { since = 0; if (!still) speed += 0.5 }
@@ -145,4 +145,3 @@ export function buildBelfryDoor({ shared, still }: Pick<ExtraHost, 'shared' | 's
     },
   }
 }
-export type BelfryDoor = ReturnType<typeof buildBelfryDoor>

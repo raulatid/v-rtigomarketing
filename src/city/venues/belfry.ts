@@ -109,7 +109,8 @@ export const openBelfry: OpenVenue<never> = async (host) => {
   // --- What the city gives up meanwhile ----------------------------------------------------------------------------------
   const tower = scene.getObjectByName('catedral') as THREE.Mesh | undefined, daylight = tower?.material, hollow = tower ? hollowStone(shared, !small) : null
   const falling = scene.children.filter((one): one is THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> => (one as THREE.Points).isPoints && !!((one as THREE.Points).material as THREE.ShaderMaterial).uniforms?.uDrift)
-  const weather = falling.map((one) => ({ one, before: one.material, inside: snowOutside(one.material) }))
+  // What it wears by itself: the wheel changes it too, and one may go from there to here.
+  const weather = falling.map((one) => { const before = (one.userData.plain ??= one.material) as THREE.ShaderMaterial; return { one, before, inside: snowOutside(before) } })
 
   // Every shader and every piece on the card before anybody sees them.
   const trial = new THREE.Group(), sheet = new THREE.PlaneGeometry(1, 1)

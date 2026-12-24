@@ -4,9 +4,9 @@
  * the camera to a building's gate (`visits.ts`); from there on the building
  * owns it, until it is asked to leave and brings it back to the gate.
  *
- * And the belfry of the cathedral, that opens the same way and is none of them:
- * there is nothing to read in it, so it is in no menu and has no sign over it,
- * and its gate is not in `GATES` but on the side one comes from (`belfryDoor.ts`).
+ * And the belfry of the cathedral and the wheel, that open the same way and are none of them:
+ * there is nothing to read in them, so they are in no menu and have no sign over them,
+ * and their gates are not in `GATES` but on the side one comes from (`Door` in `../extra.ts`).
  */
 import type * as THREE from 'three'
 import type { BlogPost, CaseStudy, Service } from '../../content/types'
@@ -15,10 +15,10 @@ import type { Materials, Shared } from '../materials'
 
 export type VenueId = 'cases' | 'services' | 'blog'
 /** Everywhere one can go into. */
-export type PlaceId = VenueId | 'belfry'
+export type PlaceId = VenueId | 'belfry' | 'wheel'
 export type Post = Pick<BlogPost, 'id' | 'title' | 'excerpt' | 'cover' | 'publishedAt'>
 export interface Items { cases: readonly CaseStudy[]; services: readonly Service[]; blog: readonly Post[] }
-/** What there is to see in each: nothing, in the belfry. */
+/** What there is to see in each: nothing, in the belfry and the wheel. */
 export type ItemsOf<K extends PlaceId> = K extends VenueId ? Items[K] : readonly never[]
 
 export interface VenueHost<T> {

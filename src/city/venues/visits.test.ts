@@ -30,7 +30,7 @@ describe('what is made ready before anybody asks for it', () => {
     expect(services!.approach).not.toHaveBeenCalled()
     expect(belfry!.approach).not.toHaveBeenCalled()
     made.hosts = {}
-    visits.climb(GATES.cases)
+    visits.climb('belfry', GATES.cases)
     await settle()
     expect(belfry!.approach).toHaveBeenCalledOnce()
     // The one that was ready, and not another; and the theatre goes on waiting.

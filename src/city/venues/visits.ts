@@ -1,5 +1,6 @@
 /** Going into a building and coming back: the flight to its gate, the building's own show, and who listens to the hand. */
 import * as THREE from 'three'
+import type { Door } from '../extra'
 import { nextPicture } from '../shaders'
 import { type Gate, GATES, type Items, type ItemsOf, type PlaceId, type Venue, type VenueHost, type VenueId } from './venue'
 
@@ -14,9 +15,10 @@ const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[numbe
   services: async () => (await import('./theatre')).openTheatre,
   blog: async () => (await import('./towers')).openTowers,
   belfry: async () => (await import('./belfry')).openBelfry,
+  wheel: async () => (await import('./wheelRide')).openWheel,
 }
 
-/** What there is to see in the belfry, for whoever makes it ready: always the same nothing. */
+/** What there is to see in the belfry and the wheel, for whoever makes them ready: always the same nothing. */
 export const NOTHING: readonly never[] = []
 
 export function createVisits(shared: Shared, handlers: Handlers) {
@@ -95,8 +97,8 @@ export function createVisits(shared: Shared, handlers: Handlers) {
 
   return {
     open<K extends VenueId>(which: K, items: Items[K]): void { open<VenueId>(which, items, GATES[which]) },
-    /** To the belfry, by the gate on the side one sees it from (`belfryDoor.ts`). */
-    climb(at: Gate): void { open('belfry', NOTHING, at) },
+    /** To the belfry or the wheel, by the gate on the side one sees it from. */
+    climb(which: Door['id'], at: Gate): void { open(which, NOTHING, at) },
     leave,
     /** Makes one before anybody asks for it, in the moments when nobody touches the city. */
     async expect<K extends PlaceId>(which: K, items: ItemsOf<K>): Promise<void> {
