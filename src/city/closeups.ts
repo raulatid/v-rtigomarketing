@@ -116,3 +116,5 @@ export function createCloseups(camera: THREE.PerspectiveCamera, walls: Float32Ar
     },
   }
 }
+
+export type Closeups = ReturnType<typeof createCloseups>

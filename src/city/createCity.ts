@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 import { createArrivals, createVanguard } from './arrivals'
-import { createCloseups } from './closeups'
+import type { Closeups } from './closeups'
 import { buildChristmas } from './christmas'
 import type { CityData } from './cityWorker'
 import type { Extra, ExtraHost } from './extra'
@@ -362,30 +362,33 @@ export async function createCity(options: CityOptions) {
     }
     return orbit
   }
-  const sight = new THREE.Vector3(), closeups = createCloseups(camera, data.wallList, options.still)
+  const sight = new THREE.Vector3()
+  /** The windows worth going up to come with those who live in them. */
+  let closeups: Closeups | null = null
+  afterwards.then(({ createCloseups }) => { closeups = createCloseups(camera, data.wallList, options.still) }, () => {})
   /** From a window back to where the city was being looked at from. */
   const back = (): boolean => {
-    if (!closeups.on) return false
+    if (!closeups?.on) return false
     closeups.drop()
     rise()
     options.onNear?.(false)
     return true
   }
   /** The same, for whoever goes on to somewhere else. */
-  const forget = (): void => { if (closeups.on) { closeups.drop(); options.onNear?.(false) } }
+  const forget = (): void => { if (closeups?.on) { closeups.drop(); options.onNear?.(false) } }
   let pointed: PlaceId | null = null
   const air = {
-    turn: (right: number, down: number): void => { if (closeups.on) closeups.lean(right, down); else hold().turn(right, down) },
-    zoom: (times: number): void => { if (!closeups.on) hold().zoom(times); else if (!closeups.zoom(times)) back() },
-    pan: (right: number, down: number): void => { if (!closeups.on) hold().pan(right, down) },
+    turn: (right: number, down: number): void => { if (closeups?.on) closeups.lean(right, down); else hold().turn(right, down) },
+    zoom: (times: number): void => { if (!closeups?.on) hold().zoom(times); else if (!closeups.zoom(times)) back() },
+    pan: (right: number, down: number): void => { if (!closeups?.on) hold().pan(right, down) },
     /** The building that opens, if there is one under that point of the picture (-1 to 1 both ways). Its searchlights answer. */
     over(right: number, up: number): PlaceId | null {
-      if (closeups.on) return (pointed = null)
+      if (closeups?.on) return (pointed = null)
       return (pointed = beacons.under(right, up, canvas.clientHeight, camera.aspect) ?? venueUnder(camera.position, sight.set(right, up, 0.5).unproject(camera).sub(camera.position))
         ?? (belfry?.under(right, up, camera, canvas.clientHeight, small) ? 'belfry' : null))
     },
     /** Whether a press there goes up to a window. */
-    worth: (right: number, up: number): boolean => closeups.under(right, up, canvas.clientHeight, small) !== null,
+    worth: (right: number, up: number): boolean => !!closeups?.under(right, up, canvas.clientHeight, small),
     /** Leaves the window one is at. False if there is none. */
     back,
     away(): void { pointed = null },
@@ -394,9 +397,9 @@ export async function createCity(options: CityOptions) {
     /** Goes to the ground under a point of the picture, and somewhat closer to it. */
     visit(right: number, up: number): void {
       // Up at a window, a press is the way out; on the way there, the second half of a double one.
-      if (closeups.on) { if (!closeups.moving) back(); return }
-      const window = closeups.under(right, up, canvas.clientHeight, small)
-      if (window) { hold(); closeups.go(window); options.onNear?.(true); return }
+      if (closeups?.on) { if (!closeups.moving) back(); return }
+      const window = closeups?.under(right, up, canvas.clientHeight, small)
+      if (window) { hold(); closeups!.go(window); options.onNear?.(true); return }
       sight.set(right, up, 0.5).unproject(camera).sub(camera.position)
       if (sight.y > -0.02 * sight.length()) return
       const share = camera.position.y / -sight.y
@@ -507,7 +510,7 @@ export async function createCity(options: CityOptions) {
       options.onRide?.(ride)
     } else {
       under = pointed
-      if (closeups.on) { closeups.step(elapsed); if (closeups.moving) touched = performance.now() } else if (held) hover(elapsed)
+      if (closeups?.on) { closeups.step(elapsed); if (closeups.moving) touched = performance.now() } else if (held) hover(elapsed)
       else {
         if (!options.still) tour += elapsed
         fly(tour)
@@ -515,7 +518,7 @@ export async function createCity(options: CityOptions) {
       shared.uBeam.value.w = 0
     }
     belfry?.point(under === 'belfry')
-    beacons.update(elapsed, !riding && visits.id === null && !closeups.on, under === 'belfry' ? null : under, camera)
+    beacons.update(elapsed, !riding && visits.id === null && !closeups?.on, under === 'belfry' ? null : under, camera)
     camera.updateMatrixWorld()
     if (visits.indoors) return
     inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()

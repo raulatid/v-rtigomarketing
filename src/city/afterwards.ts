@@ -4,6 +4,7 @@
  */
 export { buildCircular } from './circular'
 export { buildClocks } from './clocks'
+export { createCloseups } from './closeups'
 export { buildCourts } from './courts'
 export { buildHeavens } from './heavens'
 export { buildSantoDomingo } from './landmarks/santoDomingo'
