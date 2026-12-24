@@ -1,5 +1,5 @@
 /**
- * The young man of the lit window, as he is painted: some twenty-five, a short beard and a hooded top, seated side on to
+ * The young man of the lit window, as he is painted: some twenty-five, a thin moustache, a tuft on the chin and a hooded top, seated side on to
  * the street in a chair for playing, with the pad in his hands, earphones round his neck and a cigarette in his mouth.
  * Nobody in particular. Colours are what each thing gives back of the light; the light itself is the shader's (`player.ts`).
  */
@@ -11,7 +11,7 @@ export const WIDE = 1.3, HIGH = 1.4
 /** What is alight by itself, on that plate: the end of the cigarette and the lamp of the pad. */
 export const EMBER: Point = [0.79, 1.187], PAD: Point = [0.905, 0.852]
 
-const SKIN = '#b98062', DARK_SKIN = '#8f5c44', HAIR = '#1d130d', BEARD = 'rgba(52,32,21,.62)', TOP = '#5b6670', TOP_DARK = '#434c55', TROUSERS = '#23272f'
+const SKIN = '#b98062', DARK_SKIN = '#8f5c44', HAIR = '#1d130d', BEARD = 'rgba(34,20,13,.88)', TOP = '#5b6670', TOP_DARK = '#434c55', TROUSERS = '#23272f'
 const CHAIR = '#17181b', TRIM = '#7d2b26'
 
 /** On a plate that starts at x, y of the sheet. The sheet is black: here it is taken away, for the room to show round him. */
@@ -92,15 +92,17 @@ export function paintPlayer(pen: Pen, x: number, y: number, width: number, heigh
   limb(DARK_SKIN, [0.535, 1.11], 0.05, [0.585, 1.21], 0.05)
   dot(SKIN, 0.605, 1.268, 0.089, 0.108, 0.12)
   cut(SKIN, [0.63, 1.34], [0.683, 1.33], [0.697, 1.285], [0.722, 1.255], [0.714, 1.238], [0.695, 1.236], [0.7, 1.21], [0.694, 1.185], [0.675, 1.155], [0.62, 1.155])
-  cut(BEARD, [0.578, 1.248], [0.6, 1.238], [0.622, 1.2], [0.662, 1.216], [0.7, 1.226], [0.7, 1.206], [0.7, 1.186], [0.688, 1.156], [0.655, 1.14], [0.605, 1.15], [0.574, 1.19])
+  // The jaw, clean shaven; a thin moustache, and a little hair on the chin and nowhere else.
+  cut('rgba(70,36,24,.26)', [0.572, 1.2], [0.6, 1.172], [0.64, 1.16], [0.672, 1.158], [0.655, 1.15], [0.61, 1.15], [0.575, 1.175])
+  cut(BEARD, [0.703, 1.223], [0.688, 1.223], [0.67, 1.212], [0.661, 1.2], [0.667, 1.2], [0.682, 1.211], [0.702, 1.214])
+  cut(BEARD, [0.694, 1.18], [0.684, 1.178], [0.672, 1.166], [0.668, 1.155], [0.678, 1.152], [0.69, 1.162], [0.697, 1.174])
   line('#7c4636', 0.009, [0.684, 1.203], [0.7, 1.203])
   cut(HAIR, [0.565, 1.21], [0.585, 1.262], [0.602, 1.31], [0.652, 1.33], [0.7, 1.325], [0.703, 1.365], [0.655, 1.393], [0.575, 1.392], [0.505, 1.345], [0.497, 1.26], [0.53, 1.19])
   dot(SKIN, 0.585, 1.258, 0.018, 0.027)
   dot('#1a1210', 0.68, 1.28, 0.0045, 0.0055)
   line('#2c1c13', 0.007, [0.664, 1.3], [0.692, 1.3])
-  // The shade of the brow and of the cheek.
+  // The shade of the brow.
   cut('rgba(70,36,24,.35)', [0.648, 1.293], [0.697, 1.293], [0.694, 1.27], [0.662, 1.268])
-  cut('rgba(70,36,24,.22)', [0.6, 1.25], [0.64, 1.25], [0.65, 1.215], [0.61, 1.205])
   // The earphones round it.
   line('#0e0f11', 0.03, [0.45, 1.12], [0.5, 1.085], [0.6, 1.085], [0.645, 1.115])
   dot('#0e0f11', 0.615, 1.088, 0.05, 0.044, 0.5)
