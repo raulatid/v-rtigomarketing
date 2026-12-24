@@ -1,0 +1,58 @@
+/** What the public buildings of the last seventy years share: plain walls with one window over and over, and flat roofs behind a parapet. */
+import { closer, type Frame } from './santoDomingoKit'
+import { GLASS, type Mason, type Paint, type Point } from './mason'
+import type { Row } from './conventKit'
+
+export const UNLIT = { colour: [0, 0, 0], from: [0], reach: 1 } as const
+
+/** The tone of a pane: one in `one` has somebody working late behind it. */
+export function late(m: Mason, one = 5): number {
+  const r = m.random()
+  return r < 1 / one ? 0.63 + 0.36 * r * one : ((r - 1 / one) / (1 - 1 / one)) * 0.6
+}
+
+/** A pane laid over the wall, that knows its window. */
+export function pane(m: Mason, u: number, w: number, { y0, y1 }: Row, d: number, tone: number, p: Paint = GLASS): void {
+  m.glaze({ u, y0, y1, w }, () => m.panel(u - w / 2, u + w / 2, y0, y1, d, p, tone))
+}
+
+export interface Grid { from: number; to: number; columns: number; w: number; rows: readonly Row[]; sill: Paint; blind?: Paint; one?: number; skip?: (column: number, row: number) => boolean }
+/** The same window in rows and columns, on a wall that is not cut for it: a pane and, nearer, its sill, its blind half down and its bar. All of it flat: there are hundreds, and nobody flies closer to them than fifty metres. */
+export function grid(m: Mason, { from, to, columns, w, rows, sill, blind, one = 5, skip }: Grid, d = 0): void {
+  const pitch = (to - from) / columns
+  rows.forEach((row, j) => {
+    for (let i = 0; i < columns; i += 1) {
+      if (skip?.(i, j)) continue
+      const u = from + (i + 0.5) * pitch, l = u - w / 2, r = u + w / 2, tone = late(m, one), down = m.random()
+      pane(m, u, w, row, d + 0.05, tone)
+      closer(m, 1, () => {
+        m.panel(l - 0.1, r + 0.1, row.y0 - 0.42, row.y0, d + 0.06, sill)
+        if (blind && down > 0.35) m.panel(l, r, row.y1 - (row.y1 - row.y0) * (0.25 + 0.5 * down), row.y1, d + 0.09, blind)
+      })
+      closer(m, 2, () => m.panel(u - 0.03, u + 0.03, row.y0, row.y1, d + 0.13, sill))
+    }
+  })
+}
+
+/** The wall that ends over a flat roof: its two faces and its coping. */
+export function parapet(m: Mason, l: number, y0: number, y1: number, p: Paint, coping: Paint, out = 0.1): void {
+  m.block(0, l, y0, y1, -0.3, 0, p)
+  m.block(-out, l + out, y1, y1 + 0.38, -0.36, out, coping)
+  m.quad([-out, y1, 0], [l + out, y1, 0], [l + out, y1, out], [-out, y1, out], coping, 0.5, 0.7)
+}
+
+/** The four walls of a yard, seen from inside it. */
+export function yard(m: Mason, f: Frame, [u0, u1, d0, d1]: readonly [number, number, number, number], draw: (l: number, side: number) => void): void {
+  const walls: readonly (readonly [Point, Point])[] = [[[u0, d0], [u1, d0]], [[u1, d1], [u0, d1]], [[u0, d1], [u0, d0]], [[u1, d0], [u1, d1]]]
+  walls.forEach(([a, b], i) => draw(m.at(f.at(...a), f.at(...b)), i))
+}
+
+/** A level polygon in the frame of the building. */
+export function flat(m: Mason, f: Frame, ring: readonly Point[], y: number, p: Paint, up = 1): void { m.slab(ring.map(([u, d]) => f.at(u, d)), y, p, up) }
+/** The same for a rectangle. */
+export function deck(m: Mason, f: Frame, [u0, u1, d0, d1]: readonly [number, number, number, number], y: number, p: Paint, up = 1): void { flat(m, f, [[u0, d1], [u1, d1], [u1, d0], [u0, d0]], y, p, up) }
+/** Something square on a roof, with its lid. */
+export function hut(m: Mason, f: Frame, [u0, u1, d0, d1]: readonly [number, number, number, number], y0: number, y1: number, p: Paint, lid: Paint): void {
+  f.block(m, u0, u1, d0, d1, y0, y1, p)
+  deck(m, f, [u0, u1, d0, d1], y1, lid)
+}

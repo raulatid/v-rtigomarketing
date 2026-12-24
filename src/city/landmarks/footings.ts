@@ -37,6 +37,10 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   for (const ring of OVERPASSES) stand(ring, mask)
   // San León Magno and its tower (`leonMagno.ts`).
   stand([[-390.8, -654.5], [-372.6, -641.7], [-366.3, -648.8], [-360.9, -656.5], [-362.1, -663.3], [-377.2, -673.9]], mask)
+  // The porch of the Palacio de los Deportes and its two stairs, to the north (`sportsPalace.ts`): its other side is off the map.
+  stand([[1377.4, -1152.5], [1314.3, -1120.9], [1311.6, -1126.2], [1374.7, -1157.9]], mask)
+  stand([[1355.3, -1148.1], [1348.9, -1144.9], [1343.4, -1156], [1349.8, -1159.2]], mask)
+  stand([[1337.5, -1139.2], [1331, -1136], [1325.5, -1147], [1331.9, -1150.3]], mask)
   // The chimneys, the fountains and the pedestals.
   for (const [x, z, r] of WORKS_FEET) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
   for (const ring of WORKS_WALLS) stand(ring, mask)

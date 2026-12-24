@@ -41,6 +41,8 @@ const OPEN: readonly (readonly [name: string, from: number, to: number, metres: 
   ['domingo', 16.3, 16.5, 3.5, 'behind the scroll of the façade: only its back sees it'],
   ['atalayas', 10.2, 10.4, 16, 'the terrace runs on inside the blue tower'],
   ['almodovar', 4.4, 4.6, 2, 'the yard, between the backs of its houses'],
+  ['norte', 4.6, 13.4, 126, 'the terraces of the Biblioteca Regional, three of them, on posts before the glass'],
+  ['atalayas', 5, 5.2, 70, 'the porch of the Palacio de los Deportes, on posts'],
 ]
 /** Plans that are not covered from side to side, with the part of them that is. */
 const YARDS: Record<string, readonly [part: number, why: string]> = {

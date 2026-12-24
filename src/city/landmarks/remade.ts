@@ -42,6 +42,12 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [963.1, -834.2, 0], [904.3, -845.5, 0], [953.9, -787.9, 0], [904.6, -782.1, 0], [924.7, -723.1, 0], [969.4, -725.2, 0], [974.9, -734.2, 0],
   // Parish churches of the neighbourhoods (`barrio.ts`): the Capuchinos and its porch, Cristo Rey, Santa María Madre with its tower, and the four pieces of the Pasos de Santiago
   [-180.9, -1004.3, 0], [-181.5, -981.4, 0], [701.5, -1039.1, 0], [689.5, -1032.1, 0], [49.6, -1237.9, 0], [56.4, -1248.1, 0], [-620.8, -495.5, 0], [-613.8, -488.4, 0], [-622.7, -507, 0], [-625, -486.5, 0],
+  // The old Palacio de Justicia (`courts.ts`)
+  [493.9, 259.2, 0], [476.1, 253.8, 0], [510.1, 254, 0], [492.9, 252.2, 0], [504, 254, 0], [499.1, 267.9, 0],
+  // The Biblioteca Regional (`library.ts`)
+  [-823.2, -1539.2, 0],
+  // The Palacio de los Deportes (`sportsPalace.ts`)
+  [1309.7, -1077.4, 0], [1343.7, -1138.8, 0], [1337.5, -1049.4, 0], [1305.9, -1112.8, 0], [1362.4, -1101.4, 0],
 ]
 /**
  * Fronts drawn by hand on buildings whose roofs and yards stay as they were packed:

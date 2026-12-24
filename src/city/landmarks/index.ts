@@ -11,6 +11,7 @@ import { barrio } from './barrio'
 import { bautista } from './bautista'
 import { condomina } from './condomina'
 import { constancia } from './constancia'
+import { courts } from './courts'
 import { dyke } from './dyke'
 import { flomesta } from './flomesta'
 import { glorieta } from './glorieta'
@@ -36,7 +37,9 @@ import { CLAY, ridged, riverTiles, RING_TILES, tiles, TORNEL_TILES, TOWERS_HOUSE
 import { folded } from './folded'
 import { laFama } from './laFama'
 import { leonMagno } from './leonMagno'
+import { sportsPalace } from './sportsPalace'
 import { libertad } from './libertad'
+import { library } from './library'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
@@ -103,12 +106,14 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   // Each with the roofs of tile of the houses round it.
   carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES) })
   carve('constancia', constancia)
-  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY) })
-  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m) })
+  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m) })
+  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m) })
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
   carve('obras', works)
   carve('barrio', barrio)
+  // Out of the opening view, and too far from everything else to share its mesh.
+  carve('norte', library)
   carve('ribera', riverside)
   carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []) })
   carve('fuentes', (m) => fountains(m, index.fountains))
