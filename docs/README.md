@@ -87,7 +87,7 @@ Los documentos sustituidos por completo se mueven a [`archivo/`](archivo/), cons
 - [Rótulos y relojes](decisiones/murcia/rotulos-y-relojes.md): una palabra sobre cada edificio que se abre, del color de sus focos y siempre entera; los relojes de la Catedral y del Ayuntamiento dan la hora de Murcia.
 - [Detalles con nombre propio](decisiones/murcia/detalles-con-nombre-propio.md): la oficina de Vértigo en la avenida de la Libertad, copiada de una foto; qué es real y qué inventado; solo en la ciudad 3D.
 - [El campanario que se toca](decisiones/murcia/campanario-que-se-toca.md): se entra pulsando las campanas de la Catedral; las veinte reales, con su péndulo y sus tonos calculados; por los vanos se ve la ciudad; no es una sección.
-- [Uno se monta en la noria](decisiones/murcia/noria-en-primera-persona.md): se pulsa la noria y una cabina baja a buscarte; vuelta de 45 s mirando alrededor; la noria fina solo existe mientras hay alguien; solo en Navidad y sin sonido.
+- [Uno se monta en la noria](decisiones/murcia/noria-en-primera-persona.md): se pulsa la noria y una cabina baja a buscarte; vuelta de 50 s mirando alrededor; mide 58 m, el doble que la real, a propósito; la noria fina solo existe mientras hay alguien; solo en Navidad y sin sonido.
 - [Pose de reposo](decisiones/murcia/pose-de-reposo.md): todos los hitos en plano al aterrizar.
 - [Modelo de entrada](decisiones/murcia/modelo-de-entrada.md): un puntero mueve giro y avance; el mundo sigue al dedo; ganancia e inercia propias para el dedo.
 - [Sensación de cámara](decisiones/murcia/sensacion-de-camara.md): muelles que aterrizan, zoom críticamente amortiguado, inclinación hacia el cursor.

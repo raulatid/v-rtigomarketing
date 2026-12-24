@@ -6,13 +6,14 @@
 import type * as THREE from 'three'
 import { COMMON, OUTPUT } from '../glsl'
 import { LEFT, OF } from './wheelCabin'
-import { CABIN, PLATFORM, SPOKE, TURN, WHEEL } from './wheelPlan'
+import { CABIN, DECK, DRAWN, LED, LIT, PLATFORM, RIM, SIZE, SPOKE, TURN, WAVE, WHEEL } from './wheelPlan'
 
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${+n.toFixed(6)}`)
 
 const PLACES = /* glsl */ `
 const float RADIUS = ${f(WHEEL.radius)}, HUB = ${f(WHEEL.hub)}, TURN = ${f(TURN)};
-const float HALF = ${f(CABIN.half)}, DEEP = ${f(CABIN.deep)}, CEILING = ${f(CABIN.ceiling)}, LINTEL = ${f(CABIN.lintel)}, SILL = ${f(CABIN.sill)}, FLOOR = ${f(CABIN.floor)};
+// A cabin in the metres it is drawn with, and how much larger it stands.
+const float HALF = ${f(DRAWN.half)}, DEEP = ${f(DRAWN.deep)}, CEILING = ${f(DRAWN.ceiling)}, LINTEL = ${f(DRAWN.lintel)}, SILL = ${f(DRAWN.sill)}, FLOOR = ${f(DRAWN.floor)}, SIZE = ${f(SIZE)};
 uniform float uAngle; // how far round it has gone
 uniform float uLively; // none for whoever asked for less motion
 `
@@ -20,11 +21,11 @@ uniform float uLively; // none for whoever asked for less motion
 const LEDS = /* glsl */ `
 const vec3 COLD = vec3(0.60, 0.78, 1.10), VIOLET = vec3(0.16, 0.05, 1.0), WARM = vec3(1.35, 1.12, 0.80), LEGS = vec3(0.50, 0.64, 0.95);
 vec3 armAt(float r, float spoke) {
-  float k = clamp((r - 1.3) / ${f(WHEEL.radius - 1.5)}, 0.0, 1.0) * 7.0;
-  return mix(COLD, VIOLET, smoothstep(0.359, 0.641, 0.5 + 0.5 * sin(uTime * 1.6 * uLively - k * 0.62 + spoke * TURN * 3.0)));
+  float k = clamp((r - ${f(LIT.from)}) / ${f(LIT.to - LIT.from)}, 0.0, 1.0);
+  return mix(COLD, VIOLET, smoothstep(0.359, 0.641, 0.5 + 0.5 * sin(uTime * 1.6 * uLively - k * ${f(WAVE)} + spoke * TURN * 3.0)));
 }
 `
-const LIT = /* glsl */ `
+const SHINE = /* glsl */ `
 /** What the leds of the wheel give a face there: the two rims whole, and the spoke it is nearest to on either side. */
 vec3 ledsAt(vec3 p, vec3 n, float soft) {
   float r = length(p.xy);
@@ -33,11 +34,11 @@ vec3 ledsAt(vec3 p, vec3 n, float soft) {
   float a = (atan(u.y, u.x) - uAngle) / TURN - 0.5, i = floor(a + 0.5), off = (a - i) * TURN * r, between = 1.0 - smoothstep(0.25, 0.5, abs(a - i)), along = clamp((r - ${f(SPOKE.from)}) / ${f(WHEEL.radius - SPOKE.from)}, 0.0, 1.0);
   vec3 arm = armAt(r, i);
   for (float s = -1.0; s < 1.5; s += 2.0) {
-    vec3 to = vec3(u * (RADIUS - r), 1.1 * s - p.z);
+    vec3 to = vec3(u * (RADIUS - r), ${f(RIM.aside + 0.1)} * s - p.z);
     float d = length(to) + 0.03;
     sum += COLD * max(dot(n, to) / d + soft, 0.0) / ((1.0 + soft) * (d + 0.22));
     if (r < RADIUS + 0.4) {
-      to = vec3(-v * off, s * mix(${f(SPOKE.wide)}, 1.0, along) - p.z);
+      to = vec3(-v * off, s * mix(${f(SPOKE.wide)}, ${f(RIM.aside)}, along) - p.z);
       d = length(to) + 0.03;
       sum += arm * (0.45 + 0.55 * between) * max(dot(n, to) / d + soft, 0.0) / ((1.0 + soft) * (d + 0.22)) * smoothstep(RADIUS + 0.4, RADIUS - 0.4, r);
     }
@@ -50,16 +51,16 @@ vec3 night(vec3 d) { return mix(vec3(0.115, 0.086, 0.076), vec3(0.046, 0.067, 0.
 vec3 ledsAlong(vec3 p, vec3 d) {
   vec3 sum = vec3(0.0);
   for (float s = -1.0; s < 1.5; s += 2.0) {
-    float t = (1.08 * s - p.z) / (abs(d.z) < 0.001 ? 0.001 : d.z);
-    if (t < 0.02 || t > 30.0) continue;
+    float t = (${f(RIM.aside + 0.08)} * s - p.z) / (abs(d.z) < 0.001 ? 0.001 : d.z);
+    if (t < 0.02 || t > 45.0) continue;
     vec2 q = p.xy + d.xy * t;
-    float r = length(q), wide = 0.026 + 0.006 * t, ring = (r - RADIUS) / wide;
+    float r = length(q), wide = 0.036 + 0.005 * t, ring = (r - RADIUS) / wide;
     // Most rays meet none of them, and that is known before any angle is worked out.
-    if (ring > 2.5 || r < 1.3) continue;
-    float dim = 0.026 / wide * smoothstep(30.0, 8.0, t), apart = smoothstep(0.10, 0.04, wide), turned = atan(q.y, q.x) - uAngle;
-    if (ring > -2.5) { float bead = fract(turned * RADIUS / 0.13) - 0.5; sum += COLD * exp(-ring * ring) * dim * mix(0.45, exp(-bead * bead * 0.0169 / (wide * wide)), apart); }
+    if (ring > 2.5 || r < ${f(LIT.from)}) continue;
+    float dim = 0.036 / wide * smoothstep(45.0, 12.0, t), apart = smoothstep(0.13, 0.055, wide), turned = atan(q.y, q.x) - uAngle;
+    if (ring > -2.5) { float bead = fract(turned * RADIUS / ${f(LED)}) - 0.5; sum += COLD * exp(-ring * ring) * dim * mix(0.45, exp(-bead * bead * ${f(LED * LED)} / (wide * wide)), apart); }
     float a = turned / TURN - 0.5, i = floor(a + 0.5), off = (a - i) * TURN * r / wide;
-    if (r < RADIUS && abs(off) < 2.5) { float bead = fract((r - 1.3) / 0.13) - 0.5; sum += armAt(r, i) * exp(-off * off) * dim * mix(0.45, exp(-bead * bead * 0.0169 / (wide * wide)), apart); }
+    if (r < RADIUS && abs(off) < 2.5) { float bead = fract((r - ${f(LIT.from)}) / ${f(LED)}) - 0.5; sum += armAt(r, i) * exp(-off * off) * dim * mix(0.45, exp(-bead * bead * ${f(LED * LED)} / (wide * wide)), apart); }
   }
   return sum;
 }
@@ -88,7 +89,7 @@ attribute vec2 aAt;
 attribute vec4 aTint;
 attribute vec4 aKind; // what it is of comes second, and what it moves with third
 varying vec3 vP; // from the hub
-varying vec3 vL; // from its pin
+varying vec3 vL; // from its pin, in the metres it is drawn with
 varying vec3 vN;
 varying vec2 vAt;
 varying vec4 vTint;
@@ -110,6 +111,7 @@ void main() {
   vSlot = aSlot;
   bool mine = abs(aSlot.x) < 0.5;
   if (mine && aKind.z > 0.5) { p.x += (aKind.z < ${LEFT}.5 ? -0.395 : 0.395) * uHang.z; vL = p; }
+  p *= SIZE;
   vec2 hang = mine ? uHang.xy : uLively * 0.011 * vec2(sin(uTime * 1.9 + aSlot.z * 40.0) * sin(uTime * 0.23 + aSlot.z * 9.0), sin(uTime * 2.1 + aSlot.z * 70.0));
   float c = cos(hang.x), s = sin(hang.x), e = cos(hang.y), g = sin(hang.y);
   p = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
@@ -135,7 +137,7 @@ const HEAD = /* glsl */ `
 ${COMMON}
 ${PLACES}
 ${LEDS}
-${LIT}
+${SHINE}
 uniform mat4 uCity; // from the wheel's metres to the city's
 uniform vec3 uEye; // and the eye in the wheel's
 varying vec3 vP;
@@ -203,7 +205,7 @@ void main() {
     float low = floor((-1.5707963 - uAngle) / TURN + 0.5), gap = smoothstep(0.006 + px, 0.0, min(0.76 - seam.x, 0.60 - seam.y));
     for (float k = -1.0; k < 1.5; k += 1.0) {
       float turn = uAngle + (low + k) * TURN, over = HUB + sin(turn) * RADIUS + ${f(CABIN.foot)} - ${f(PLATFORM)};
-      vec2 d = abs(vP.xz - vec2(cos(turn) * RADIUS, 0.0)) - vec2(HALF, DEEP) + 0.12;
+      vec2 d = abs(vP.xz - vec2(cos(turn) * RADIUS, 0.0)) - vec2(HALF, DEEP) * SIZE + 0.12;
       under *= 1.0 - 0.80 / (1.0 + 0.9 * over) * (1.0 - smoothstep(-0.05, 0.25 + 0.9 * over, length(max(d, 0.0))));
     }
 #endif
@@ -220,8 +222,8 @@ void main() {
     N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.6 * wet));
 #ifndef HUNG
     albedo *= 1.0 - 0.6 * gap;
-    float walked = smoothstep(0.55, 1.5, vP.z) * smoothstep(8.6, 5.5, abs(vP.x)) * (0.75 + 0.5 * noise(vP.xz * 0.9)), step_ = noise(vP.xz * vec2(5.2, 3.6) + 1.7);
-    vec4 lies = lain(vP.xz + 31.0, 0.22 + 0.42 * walked + 0.22 * walked * step_ + 0.25 * smoothstep(1.25, 0.8, abs(vP.z)), px);
+    float walked = smoothstep(0.75, 1.9, vP.z) * smoothstep(${f(DECK.wide - 1)}, 6.0, abs(vP.x)) * (0.75 + 0.5 * noise(vP.xz * 0.9)), step_ = noise(vP.xz * vec2(5.2, 3.6) + 1.7);
+    vec4 lies = lain(vP.xz + 31.0, 0.22 + 0.42 * walked + 0.22 * walked * step_ + 0.25 * smoothstep(1.55, 1.0, abs(vP.z)), px);
     float cover = lies.x * uSnow;
     albedo = mix(albedo, vec3(0.62, 0.67, 0.76) * lies.z * mix(1.0, 0.72 + 0.4 * step_, walked), cover);
     gloss *= 1.0 - cover;
@@ -310,7 +312,7 @@ void main() {
     if (hatch) { float down = (-1.66 - vL.y) / min(R.y, -0.001); back = down < s ? vec3(0.030, 0.021, 0.013) + LAMP * vSlot.y * 0.05 : vec3(0.016); }
     else {
       float pane = smoothstep(SILL, SILL + 0.02, hit) * smoothstep(LINTEL, LINTEL - 0.02, hit), wall = 0.012 + 0.10 * vSlot.y * exp(-abs(hit + 0.451) * 3.0);
-      back = mix(vec3(wall) * LAMP, night(R) + (pane > 0.0 ? ledsAlong(vP + R * s, R) * 0.9 : vec3(0.0)), pane) + LAMP * (0.08 + 0.95 * vSlot.y) * smoothstep(0.013, 0.003, abs(hit + 0.451));
+      back = mix(vec3(wall) * LAMP, night(R) + (pane > 0.0 ? ledsAlong(vP + R * s * SIZE, R) * 0.9 : vec3(0.0)), pane) + LAMP * (0.08 + 0.95 * vSlot.y) * smoothstep(0.013, 0.003, abs(hit + 0.451));
     }
   // The others have two panes for one to look through, one behind the other.
   } else back = (night(R) + ledsAlong(vP + N * 0.02, R) * 0.8) * 0.45;
@@ -393,12 +395,12 @@ void main() {
   // Its glare is before the tube it sits on, and is not cut by it.
   vec4 before = projectionMatrix * vec4(mv.xy, min(mv.z + 0.075, -0.05), 1.0);
   gl_Position.z = before.z / before.w * gl_Position.w;
-  float k = 0.5 * projectionMatrix[1][1] * uHeight / max(-mv.z, 0.05), wanted = 0.135 * aLed.w * k, shown = clamp(wanted, 2.4, 150.0);
+  float k = 0.5 * projectionMatrix[1][1] * uHeight / max(-mv.z, 0.05), wanted = 0.175 * aLed.w * k, shown = clamp(wanted, 2.4, 150.0);
   gl_PointSize = shown;
   vec3 tone = aLed.y > -0.5 ? armAt(r, aLed.y) : aLed.y > -1.5 ? COLD : aLed.y > -2.5 ? WARM : LEGS;
-  // Smaller than a dot can be, it is dimmer instead: many together make the line that is seen from afar.
+  // Smaller than a dot can be, it is dimmer instead; and from where one no longer tells them apart, they are the lines the city draws.
   float share = min(1.0, wanted / shown);
-  vColor = tone * aLed.z * mix(share, 1.0, smoothstep(2.0, 8.0, wanted)) * (1.0 + uHot);
+  vColor = tone * aLed.z * mix(share, 1.0, smoothstep(2.0, 8.0, wanted)) * (1.0 + uHot) * (1.0 - 0.6 * smoothstep(14.0, 42.0, -mv.z));
   // How big its dome is in the dot: at arm's length one tells it from its glare.
   vDome = mix(0.42, 0.165, smoothstep(6.0, 34.0, wanted));
 }
@@ -424,8 +426,8 @@ export function snowRound(snow: THREE.ShaderMaterial, uCabin: THREE.IUniform<THR
   round.vertexShader = snow.vertexShader.replace('void main() {', `${PLACES.split('uniform')[0]!}uniform vec4 uCabin; // the hub in the city, and the turn of the rider's cabin\nvoid main() {`).replace(LIT_SNOW, `vec3 q = p - uCabin.xyz;
   q.xz = vec2(q.x * ${f(Math.cos(WHEEL.along))} - q.z * ${f(Math.sin(WHEEL.along))}, q.x * ${f(Math.sin(WHEEL.along))} + q.z * ${f(Math.cos(WHEEL.along))});
   vec3 c = vec3(q.xy - RADIUS * vec2(cos(uCabin.w), sin(uCabin.w)), q.z);
-  if (abs(c.x) < HALF + 0.05 && abs(c.z) < DEEP + 0.05 && c.y < 0.0 && c.y > FLOOR) vAlpha = 0.0;
-  vec3 rims = vec3(0.60, 0.78, 1.10) * 0.55 / (1.0 + 3.0 * dot(vec2(length(q.xy) - RADIUS, abs(q.z) - 1.1), vec2(length(q.xy) - RADIUS, abs(q.z) - 1.1)));
+  if (abs(c.x) < HALF * SIZE + 0.05 && abs(c.z) < DEEP * SIZE + 0.05 && c.y < 0.0 && c.y > FLOOR * SIZE) vAlpha = 0.0;
+  vec3 rims = vec3(0.60, 0.78, 1.10) * 0.55 / (1.0 + 3.0 * dot(vec2(length(q.xy) - RADIUS, abs(q.z) - ${f(RIM.aside + 0.1)}), vec2(length(q.xy) - RADIUS, abs(q.z) - ${f(RIM.aside + 0.1)})));
   ${LIT_SNOW}`).replace(/(vLit = [^;]+);/, '$1 + rims;')
   return round
 }

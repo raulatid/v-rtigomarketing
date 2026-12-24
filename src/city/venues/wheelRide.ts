@@ -13,7 +13,7 @@ import { Clay } from './belfryClay'
 import type { OpenVenue, Venue } from './venue'
 import { layCabin, layGlass } from './wheelCabin'
 import { layIron, strew } from './wheelIron'
-import { along, CABIN, EYES, type Exit, gazeAt, GOES, Hanging, leaving, LOW, PACE, pinAt, rideAt, seated, smooth, TURN, type Vec3, wayIn, wayOut, WHEEL } from './wheelPlan'
+import { along, CABIN, EYES, type Exit, gazeAt, GOES, Hanging, leanAt, leaving, LOW, PACE, pinAt, rideAt, seated, smooth, TURN, type Vec3, wayIn, wayOut, WHEEL } from './wheelPlan'
 import { GLASS_FRAGMENT, LED_FRAGMENT, LED_VERTEX, snowRound, WHEEL_FRAGMENT, WHEEL_VERTEX } from './wheelShader'
 
 const { PI, sin, cos, abs, min, max, atan2, exp, hypot } = Math
@@ -24,11 +24,11 @@ const LINGERS = 2.6
 /** How tall the view is, in degrees: more than over the city, as one sees from a small room. */
 const VIEW = { wide: 60, tall: 74 } as const
 /** The nearest thing drawn, in metres: the bench is closer than anything in the city ever is. */
-const NEAR = 0.16
+const NEAR = 0.2
 /** Cabins to each side of the rider's that are the fine ones. */
 const ASIDE = 3
 /** For whoever wants less motion the wheel does not turn: one is in a few places of the turn, a while in each. In cabins from the platform. */
-const STOPS = [15, 22, 6, 10], STAY = 13
+const STOPS = [21, 31, 8, 14], STAY = 13
 
 const wrap = (a: number): number => atan2(sin(a), cos(a))
 /** Puts away at once the one that somebody has just left, if it is still there. */
@@ -116,7 +116,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
   const dress = (on: boolean): void => {
     group.visible = on
     mine = turning.coming
-    hand.yieldTo(on ? { at: mine, aside: ASIDE } : null)
+    hand.yieldTo(on ? { at: mine, aside: ASIDE, eye: camera } : null)
     for (const { one, plain, round } of weather) one.material = on ? round : plain
   }
   hand.moved = null
@@ -128,7 +128,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
 
   const walk = (elapsed: number): void => {
     clock = phase === 'back' ? max(0, clock - elapsed * 1.5) : min(COMES, clock + elapsed)
-    const t = clock / COMES, gaze = gazeAt(LOW, true), points = wayIn(side, upright, gaze.yaw), [u, y, w] = along(points, 1 - (1 - t) ** 1.35), pin = pinAt(LOW)
+    const t = clock / COMES, gaze = gazeAt(LOW, upright, true), points = wayIn(side, upright, gaze.yaw), [u, y, w] = along(points, 1 - (1 - t) ** 1.35), pin = pinAt(LOW)
     me.at = [u - pin[0], y - pin[1], w - pin[2]]
     me.yaw = yaw0 + wrap(PI - yaw0) * smooth(t / 0.5) + wrap(gaze.yaw - PI) * smooth((t - 0.48) / 0.52)
     me.pitch = -0.02 - 0.13 * sin(PI * smooth(t / 0.9)) + (gaze.pitch + 0.02) * smooth((t - 0.5) / 0.5)
@@ -141,12 +141,12 @@ export const openWheel: OpenVenue<never> = async (host) => {
     seat = 1
     Object.assign(want, { yaw: me.yaw, pitch: me.pitch })
     if (!still) turning.go(rideAt)
-    say('Dentro de una cabina de la noria, junto al río. Sube despacio hasta los veintiocho metros y vuelve a bajar, sin parar. Las flechas miran alrededor y Escape sale a la ciudad.')
+    say('Dentro de una cabina de la noria, junto al río. Sube despacio hasta los cincuenta y seis metros y vuelve a bajar, sin parar. Las flechas miran alrededor y Escape sale a la ciudad.')
   }
   const look = (elapsed: number): void => {
     open = max(0, open - elapsed * 1.25)
     if (still) visit(elapsed)
-    const here = turn(), gaze = gazeAt(here, lap < 1)
+    const here = turn(), gaze = gazeAt(here, upright, lap < 1)
     if (!still && lap < 1 && sin(here) > 0) lap = 1
     if (!taken) { want.yaw += wrap(gaze.yaw - want.yaw) * (1 - exp(-elapsed * 1.6)); want.pitch += (gaze.pitch - want.pitch) * (1 - exp(-elapsed * 1.6)) }
     else if (!dragged) {
@@ -161,7 +161,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
     me.yaw += wrap(want.yaw - me.yaw) * near
     me.pitch += (want.pitch - me.pitch) * near
     // The head goes round the seat after the eyes, later than they do.
-    const at = seated(me.yaw, upright), slow = still ? 1 : 1 - exp(-elapsed * 5)
+    const at = seated(me.yaw, upright, leanAt(here)), slow = still ? 1 : 1 - exp(-elapsed * 5)
     me.at = me.at.map((c, i) => c + (at[i]! - c) * slow) as unknown as Vec3
     if (!told && !still && sin(turn()) > 0.985) { told = true; say('Arriba del todo. Delante, la torre de la catedral; abajo, los tejados nevados, el Malecón y el río.') }
   }
@@ -179,17 +179,17 @@ export const openWheel: OpenVenue<never> = async (host) => {
     hand.turn()
     taken = false
     told = true
-    const { yaw, pitch } = gazeAt(turn())
+    const { yaw, pitch } = gazeAt(turn(), upright)
     Object.assign(want, { yaw, pitch })
-    Object.assign(me, { yaw, pitch, at: seated(yaw, upright) })
+    Object.assign(me, { yaw, pitch, at: seated(yaw, upright, leanAt(turn())) })
     say(['Arriba del todo: la torre de la catedral y los tejados nevados.', 'Bajando, con el Malecón y su paseo iluminado.', 'Subiendo otra vez, sobre los árboles del plano.', 'Más arriba, con la catedral delante y el río a un lado.'][stop]!)
   }
   /** Through a window, and away from the wheel, turning to see it as one goes. */
   const goOut = (elapsed: number): void => {
     clock += elapsed
-    if (still) { dark = min(1, clock * 5); if (clock > 0.3) { me.at = leaving(from, exit!, 1); turnedAway(1); finish() } return }
+    if (still) { dark = min(1, clock * 5); if (clock > 0.3) { me.at = leaving(from, exit!, 1, pinAt(turn()), upright); turnedAway(1); finish() } return }
     const t = min(1, clock / GOES)
-    me.at = leaving(from, exit!, t)
+    me.at = leaving(from, exit!, t, pinAt(turn()), upright)
     seat = 1 - smooth(t / 0.4)
     // It opens for one to go out, and it is there again behind one.
     own.uPanes.value = 1 - smooth(t / 0.09) + smooth((t - 0.5) / 0.2)
@@ -245,6 +245,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
 
   const venue: Venue = {
     indoors: null,
+    get boarding() { return phase !== 'here' },
     // The cabin is on its way down already (`../wheel.ts`): this is only the finer one in its place.
     approach() { dress(true); hand.moved = follow; hand.turn() },
     step(elapsed) {
@@ -261,7 +262,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
         yaw0 = atan2(side * 0.2 - p.x, -p.z)
         me.yaw = yaw0
         me.pitch = -0.02
-        if (!still && !turning.halted) { turning.call(1.6); mine = turning.coming; hand.yieldTo({ at: mine, aside: ASIDE }) }
+        if (!still && !turning.halted) { turning.call(1.6); mine = turning.coming; hand.yieldTo({ at: mine, aside: ASIDE, eye: camera }) }
         hand.turn()
         if (still) { phase = 'here'; seat = 1; stand(0) }
       }
@@ -311,7 +312,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
       from = [...me.at]
       yawOut = me.yaw
       pitchOut = me.pitch
-      exit = wayOut(turn(), me.yaw, from)
+      exit = wayOut(turn(), me.yaw, from, upright)
       phase = 'out'
       clock = 0
     },

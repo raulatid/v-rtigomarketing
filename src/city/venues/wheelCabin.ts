@@ -1,18 +1,18 @@
 /**
  * A cabin of the wheel as whoever sits in it sees it: posts and seals, two benches of slats, a floor of chequered plate, a rail to
  * hold on to, a door of two leaves, a skylight and the snow that has settled outside. The seven nearest are this one, and are seen
- * from outside. From the pin it hangs by: `x` along the avenue, `z` along the axle, the door towards the river (`wheelPlan.ts`).
+ * from outside. Everything to the measures it is drawn with (`DRAWN`): the card makes it larger. From the pin it hangs by: `x` along the avenue, `z` along the axle, the door towards the river (`wheelPlan.ts`).
  */
 import { seeded } from '../shape'
 import type { Turns } from '../turns'
 import { Clay, type Vec3 } from './belfryClay'
-import { CABIN } from './wheelPlan'
+import { DRAWN } from './wheelPlan'
 
 /** What a face is of: `wheelShader.ts` knows each by its number. It goes in what the belfry's clay keeps for its bells. */
 export const OF = { skin: 0, lining: 1, rubber: 2, wood: 3, deck: 4, steel: 5, lamp: 6, snow: 7, dark: 8, grille: 9, iron: 10, bolt: 11, channel: 12 } as const
 /** What it moves with: the cabin, or a leaf of its door. */
 export const BODY = 0, LEFT = 1, RIGHT = 2
-const { half, deep, ceiling, lintel, sill, floor, foot, door } = CABIN
+const { half, deep, ceiling, lintel, sill, floor, foot, door } = DRAWN
 /** Its corners, and how thick its frame is. */
 const ROUND = 0.08, FRAME = 0.055, ARC = 5
 /** The door hangs outside, and its leaves slide over the panes at its sides. */
@@ -102,8 +102,10 @@ export function* layCabin(clay: Clay): Turns<void> {
   band(clay, OF.skin, false, [[0.014, -1.62], [0.012, sill - 0.006], [0.006, sill], [-FRAME, sill]])
   band(clay, OF.lining, false, [[-FRAME, sill], [-FRAME, floor + 0.05]])
   band(clay, OF.rubber, false, [[-FRAME - 0.006, floor + 0.05], [-FRAME - 0.012, floor]])
-  clay.who = OF.dark
+  // Its belly, that whoever goes up behind it has over their head: sheet, and the ribs that hold the floor.
+  clay.who = OF.channel
   clay.quad([-0.72, foot + 0.002, -0.68], [0.72, foot + 0.002, -0.68], [0.72, foot + 0.002, 0.68], [-0.72, foot + 0.002, 0.68])
+  for (const x of [-0.46, 0, 0.46]) clay.box(x - 0.022, x + 0.022, foot - 0.016, foot + 0.002, -0.62, 0.62, 'Y')
   clay.who = OF.deck
   clay.quad([-half + FRAME, floor, deep - FRAME], [half - FRAME, floor, deep - FRAME], [half - FRAME, floor, -deep + FRAME], [-half + FRAME, floor, -deep + FRAME], [0, 0])
   yield

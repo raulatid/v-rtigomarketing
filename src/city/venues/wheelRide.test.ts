@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { along, bringing, CABIN, clearance, clearFlight, GOES, gateFrom, gazeAt, Hanging, leaving, LOW, PACE, pinAt, PLATFORM, RIDE, rideAt, RIM, seated, STANDING, toCity, toWheel, TURN, Turning, type Vec3, wayIn, wayOut, WHEEL } from './wheelPlan'
+import { along, bringing, CABIN, clearance, clearFlight, DECK, DRAWN, FIGS, GATE, GOES, gateFrom, gazeAt, Hanging, leanAt, leaving, LEGS, LOW, PACE, pinAt, PLATFORM, RIDE, rideAt, RIM, seated, SIZE, STANDING, toCity, toWheel, TURN, Turning, type Vec3, wayIn, wayOut, WHEEL } from './wheelPlan'
 
 const { PI, abs, min, max, hypot, sin, cos } = Math
 const TURNS = Array.from({ length: 180 }, (_, i) => (i / 180) * PI * 2)
@@ -10,6 +10,26 @@ describe('the wheel in its place', () => {
     for (const p of [[0, 0, 0], [-376, 12, 159.5], [120, 40, -300]] as const) toCity(toWheel(p)).forEach((c, i) => expect(c).toBeCloseTo(p[i]!, 9))
     // The cathedral, in the middle of the city, is on the side by which one goes up.
     expect(toWheel([0, 0, 0])[0]).toBeGreaterThan(300)
+  })
+
+  it('is one of the great ones, with cabins that are still for six', () => {
+    expect(WHEEL.hub + RIM.outer + RIM.thick).toBeGreaterThan(57)
+    expect(WHEEL.hub + RIM.outer + RIM.thick).toBeLessThan(59)
+    expect(WHEEL.cabins).toBe(42)
+    // Two metres of floor and two of ceiling, more or less.
+    expect(CABIN.half * 2).toBeLessThan(2.2)
+    expect(CABIN.ceiling - CABIN.floor).toBeLessThan(2.2)
+    expect(CABIN.foot).toBeCloseTo(DRAWN.foot * SIZE, 9)
+  })
+
+  it('stands clear of the figs, and the inner rim passes under the windows of whoever is at the top', () => {
+    for (const { from, to, thick } of LEGS) for (let i = 0; i <= 40; i += 1) for (const [u, w, wide, tall] of FIGS) {
+      const t = i / 40, [a, y, c] = from.map((p, k) => p + (to[k]! - p) * t) as [number, number, number]
+      if (y < tall + 1) expect(hypot(a - u, c - w) - wide - thick).toBeGreaterThan(0.5)
+    }
+    // Under the crowns of the figs it is narrower than what there is between them; over them, nothing holds it.
+    for (const turn of TURNS) for (const [u, w, wide, tall] of FIGS) { const [a, y] = pinAt(turn); if (y + CABIN.foot < tall) expect(max(hypot(a - u, w) - wide, abs(w) - wide - CABIN.deep)).toBeGreaterThan(0.3) }
+    expect(RIM.outer - RIM.inner).toBeGreaterThan(-CABIN.sill)
   })
 
   it('has cabins that fit between its rims, over its platform and beside each other', () => {
@@ -26,15 +46,15 @@ describe('the wheel in its place', () => {
 describe('how it turns', () => {
   const run = (wheel: Turning, seconds: number, each?: (angle: number, pace: number) => void): void => { for (let i = 0; i < seconds * 60; i += 1) { wheel.step(1 / 60); each?.(wheel.angle, wheel.pace) } }
 
-  it('takes two minutes by itself, and three quarters of one with somebody on it', () => {
+  it('takes two minutes by itself, and less than one with somebody on it', () => {
     const wheel = new Turning()
     let far = 0, before = wheel.angle
     run(wheel, 60, (angle) => { far += (angle - before + PI * 2) % (PI * 2); before = angle })
     expect(far / (PI * 2)).toBeCloseTo((60 * PACE) / (PI * 2), 2)
     let seconds = 0
     for (let turn = 0; turn < PI * 2; seconds += 1 / 60) turn += rideAt(turn) / 60
-    expect(seconds).toBeGreaterThan(42)
-    expect(seconds).toBeLessThan(48)
+    expect(seconds).toBeGreaterThan(45)
+    expect(seconds).toBeLessThan(55)
     expect(rideAt(PI / 2)).toBeLessThan(RIDE)
   })
 
@@ -51,8 +71,8 @@ describe('how it turns', () => {
       const [u, y] = pinAt(wheel.angle + which * TURN)
       expect(u).toBeCloseTo(0, 6)
       expect(y).toBeCloseTo(WHEEL.hub - WHEEL.radius, 6)
-      // Two metres and a half a second at the rim, at most, however little time it has.
-      expect(fastest * WHEEL.radius).toBeLessThan(5)
+      // As a bicycle at the rim, at most, however little time it has.
+      expect(fastest * WHEEL.radius).toBeLessThan(6.5)
     }
   })
 
@@ -62,12 +82,12 @@ describe('how it turns', () => {
     run(wheel, 2.5)
     wheel.go((angle) => rideAt(angle))
     let before = wheel.pace, most = 0
-    run(wheel, 12, (_, pace) => { most = max(most, abs(pace - before) * 60); before = pace })
+    run(wheel, 16, (_, pace) => { most = max(most, abs(pace - before) * 60); before = pace })
     expect(abs(wheel.pace - rideAt(wheel.angle))).toBeLessThan(0.02)
-    // Under a metre a second, each second, at the rim.
-    expect(most * WHEEL.radius).toBeLessThan(1.2)
+    // A metre a second, each second, at the rim: a tenth of what one weighs.
+    expect(most * WHEEL.radius).toBeLessThan(1.3)
     wheel.go(() => PACE)
-    run(wheel, 12)
+    run(wheel, 16)
     expect(wheel.pace).toBeCloseTo(PACE, 3)
   })
 
@@ -88,7 +108,9 @@ describe('how it turns', () => {
 
 describe('the eyes of whoever rides', () => {
   it('stay inside the cabin whichever way they look, a hand and a half from everything', () => {
+    let least = Infinity
     for (const upright of [false, true]) for (const yaw of YAWS) {
+      for (const turn of TURNS) { const [u, y, w] = seated(yaw, upright, leanAt(turn)); least = min(least, CABIN.half - abs(u), CABIN.deep - abs(w), CABIN.lintel - y + 0.1, y - CABIN.sill) }
       const [u, y, w] = seated(yaw, upright)
       expect(CABIN.half - abs(u)).toBeGreaterThan(0.45)
       expect(CABIN.deep - abs(w)).toBeGreaterThan(0.45)
@@ -98,22 +120,36 @@ describe('the eyes of whoever rides', () => {
       if (upright) expect(sin(yaw) * u + cos(yaw) * w).toBeGreaterThan(0)
       else expect(sin(yaw) * u + cos(yaw) * w).toBeLessThan(-0.3)
     }
+    // And whichever way they lean to see the tower.
+    expect(least).toBeGreaterThan(0.45)
   })
 
   it('never touch the ground nor the iron, all the way round', () => {
     for (const turn of TURNS) for (const yaw of YAWS) {
-      const [u, y] = pinAt(turn), [a, b, c] = seated(yaw, yaw > PI)
+      const [u, y] = pinAt(turn), [a, b, c] = seated(yaw, yaw > PI, leanAt(turn))
       expect(clearance([u + a, y + b, c], turn, 0), `${turn} ${yaw}`).toBeGreaterThan(0.5)
     }
-    expect(pinAt(PI / 2)[1] + seated(0, false)[1]).toBeGreaterThan(27)
+    expect(pinAt(PI / 2)[1] + seated(0, false)[1]).toBeGreaterThan(56)
+  })
+
+  it('have nothing of the wheel before the tower, neither on the way up nor at the top', () => {
+    const [x, , z] = toWheel([0, 0, 0])
+    for (const upright of [false, true]) for (const turn of [0, 0.3, 0.6, PI / 2 - 0.12, PI / 2, PI / 2 + 0.12]) {
+      const eye = seated(gazeAt(turn, upright).yaw, upright, leanAt(turn)), pin = pinAt(turn), far = hypot(x - pin[0], z), to = [(x - pin[0]) / far, z / far] as const
+      // The corner post, and the panes to its sides.
+      const post = hypot(CABIN.half - eye[0], -CABIN.deep - eye[2]), off = (CABIN.half - eye[0]) * to[1] - (-CABIN.deep - eye[2]) * to[0]
+      expect((Math.asin(abs(off) / post) * 180) / PI, `${upright} ${turn} post`).toBeGreaterThan(5)
+      // And, out of it, the rims, the spokes and the other cabins, up to where the tower is alone.
+      for (let k = 14; k < 60; k += 1) { const t = k / 6; expect(clearance([pin[0] + eye[0] + to[0] * t, pin[1] + eye[1], eye[2] + to[1] * t], turn, 0), `${upright} ${turn} ${t}`).toBeGreaterThan(0.12) }
+    }
   })
 
   it('look at the cathedral on the way up and from the top, go all the way round, and turn the head slowly', () => {
     const [x, , z] = toWheel([0, 0, 0]), way = Math.atan2(x, z)
-    for (const turn of [0, PI / 4, PI / 2]) expect(abs(gazeAt(turn).yaw - way)).toBeLessThan(0.26)
-    // At the top, in the middle of the picture; and nothing moves between sitting down and the first of it.
-    expect(abs(gazeAt(PI / 2).yaw - way)).toBeLessThan(0.05)
-    expect(gazeAt(LOW, true).yaw).toBeCloseTo(gazeAt(-0.1).yaw, 2)
+    // In the picture all the way up, on an upright screen too, that shows some nineteen degrees to each side of the middle.
+    for (const turn of [0, PI / 4, PI / 2]) { expect(abs(gazeAt(turn).yaw - way)).toBeLessThan(0.3); expect(abs(gazeAt(turn, true).yaw - way)).toBeLessThan(0.26) }
+    // Nothing moves between sitting down and the first of it.
+    expect(gazeAt(LOW, false, true).yaw).toBeCloseTo(gazeAt(-0.1).yaw, 2)
     expect(gazeAt(LOW + 1e-6).yaw + PI * 2).toBeCloseTo(gazeAt(LOW - 1e-6).yaw, 3)
     let round = 0
     for (const turn of TURNS) {
@@ -135,8 +171,8 @@ describe('the way in and the way out', () => {
         const p = along(points, i / 200), [u, y, w] = p
         expect(clearance(p, LOW, 0), String(i)).toBeGreaterThan(0.4)
         // The rail of the platform, and the door.
-        if (abs(w - 4.5) < 0.3) expect(y).toBeGreaterThan(1.95 + 0.35)
-        if (w > 0.62 && w < 1) { expect(abs(u)).toBeLessThan(CABIN.door - 0.22); expect(floor + CABIN.lintel - y).toBeGreaterThan(0.35) }
+        if (abs(w - DECK.long + 0.2) < 0.3) { expect(y).toBeGreaterThan(PLATFORM + 1.35); expect(abs(u)).toBeLessThan(DECK.way - 0.2) }
+        if (w > CABIN.deep - 0.1 && w < CABIN.deep + 0.15) { expect(abs(u)).toBeLessThan(CABIN.door - 0.22); expect(floor + CABIN.lintel - y).toBeGreaterThan(0.35) }
       }
       along(points, 1).forEach((c, i) => expect(c).toBeCloseTo(points.at(-1)![i]!, 9))
     }
@@ -148,26 +184,28 @@ describe('the way in and the way out', () => {
       const last = toWheel([gate.from[0] + o[0], gate.from[1], gate.from[2] + o[2]])
       expect(clearFlight(toWheel(from), at, last), `${a} ${far}`).toBe(true)
       expect(at[1]).toBeCloseTo(STANDING, 9)
-      expect(abs(at[0])).toBeCloseTo(1.9, 9)
+      expect(abs(at[0])).toBeCloseTo(GATE[0], 9)
     }
   })
 
   it('leaves by a window with room outside it, wherever the cabin is and wherever one looks', () => {
     let closest = Infinity
     for (let i = 0; i < 72; i += 1) for (const yaw of YAWS.filter((_, k) => k % 6 === 0)) for (const upright of [false, true]) {
-      const turn = (i / 72) * PI * 2, from: Vec3 = seated(yaw, upright), exit = wayOut(turn, yaw, from)
+      const turn = (i / 72) * PI * 2, from: Vec3 = seated(yaw, upright), exit = wayOut(turn, yaw, from, upright)
       let room = Infinity
-      for (const pace of [PACE, rideAt(turn)]) for (let k = 0; k <= 90; k += 1) {
-        const t = k / 90, now = turn + pace * GOES * t, [pu, py] = pinAt(now), [a, b, c] = leaving(from, exit, t)
-        room = min(room, clearance([pu + a, py + b, c], now, 0))
+      for (const pace of [PACE, rideAt(turn)]) for (let k = 0; k <= 300; k += 1) {
+        const t = k / 300, now = turn + pace * GOES * t, pin = pinAt(now), [a, b, c] = leaving(from, exit, t, pin, upright)
+        room = min(room, clearance([pin[0] + a, pin[1] + b, c], now, 0))
       }
       closest = min(closest, room)
       expect(room, `${i} ${yaw}`).toBeGreaterThan(0.2)
-      const end = leaving(from, exit, 1)
-      expect(hypot(end[0], end[2])).toBeGreaterThan(9)
+      // And ends where the whole of it is in the picture, over the roofs and the trees.
+      const pin = pinAt(turn + PACE * GOES), end = leaving(from, exit, 1, pin, upright)
+      expect(hypot(pin[0] + end[0], end[2])).toBeGreaterThan(upright ? 105 : 78)
+      expect(pin[1] + end[1]).toBeGreaterThan(30)
     }
     expect(closest).toBeLessThan(2)
-  })
+  }, 20_000)
 
   it('has its cabin at the platform before anybody is at the gate', () => {
     for (const away of [0, 60, 400, 2000]) expect(bringing(away)).toBeLessThan(min(4.2, 1.9 + away / 520))

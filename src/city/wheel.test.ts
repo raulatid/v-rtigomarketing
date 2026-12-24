@@ -22,7 +22,7 @@ const looking = (from: readonly [number, number, number], at: readonly [number, 
   camera.updateMatrixWorld()
   return camera
 }
-const hub = [WHEEL.x, WHEEL.hub, WHEEL.z] as const, river = [WHEEL.x + 60, 90, WHEEL.z + 260] as const
+const hub = [WHEEL.x, WHEEL.hub, WHEEL.z] as const, river = [WHEEL.x + 60, 100, WHEEL.z + 260] as const
 
 describe('the wheel seen from the city', () => {
   it('is there only at Christmas, and only then is there something to press', () => {
@@ -79,7 +79,7 @@ describe('room for the wheel', () => {
 
   it('takes away the young trees that would be in its cabins, and neither the great fig nor those further on', () => {
     const c = cos(SITE[2]), s = sin(SITE[2]), at = (u: number, w: number): number[] => [SITE[0] + u * c + w * s, SITE[1] - u * s + w * c, 0, 0]
-    const trees = new Float32Array([...at(5, 3), ...at(13.2, 8.9), ...at(5, 14), ...at(-24, 0)]), before = trees.slice(), crowns = new Float32Array([3, 7.5, 3, 3])
+    const trees = new Float32Array([...at(5, 3), ...at(8.2, 14.5), ...at(-12.6, 18.3), ...at(-24, 0)]), before = trees.slice(), crowns = new Float32Array([3, 7.5, 3, 3])
     clearWheel({ trees, crowns } as unknown as Parameters<typeof clearWheel>[0])
     expect(trees[0]).not.toBe(before[0])
     expect([...trees.slice(4)]).toEqual([...before.slice(4)])
