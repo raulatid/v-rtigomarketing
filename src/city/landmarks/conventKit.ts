@@ -5,6 +5,7 @@ import { weathered } from './weather'
 
 export const LATTICE = paint(0x2e2018, 'wood'), SLAT = paint(0x6a4a34, 'wood'), EMBER = paint(0x2a1506, 'glow'), LAMPLIT = paint(0x8a5522, 'glow')
 export const HEDGE = [0x2c3f1c, 0x35491f, 0x3f5524].map((hex) => paint(hex, 'leaf'))
+const OUT: Local = [0, 0, 1]
 const WATER = paint(0x3f8c8e, 'plaster'), CLAY = paint(0x9c5f45, 'plaster')
 
 export interface Column { u: number; w: number }
@@ -85,7 +86,8 @@ export function spandrels(m: Mason, u: number, w: number, y1: number, rise: numb
   closer(m, 1, () => {
     for (let i = 0; i < steps; i += 1) {
       const [ua, ya] = at(i), [ub, yb] = at(i + 1)
-      m.quad([ua, ya, d], [ub, yb, d], [ub, y1, d], [ua, y1, d], p)
+      // Told its normal: beside the crown one of its edges has no length to work it out from.
+      m.quad([ua, ya, d], [ub, yb, d], [ub, y1, d], [ua, y1, d], p, 0.5, 1, [OUT, OUT, OUT, OUT])
       m.quad([ua, ya, d - depth], [ub, yb, d - depth], [ub, yb, d], [ua, ya, d], p, 0.5, 0.75)
     }
   })

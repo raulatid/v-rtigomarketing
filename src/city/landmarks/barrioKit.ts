@@ -5,6 +5,20 @@ import type { Local } from './santoDomingoKit'
 /** Daylight by day, and by night no more than what is left on inside. */
 export const MILK = paint(0x57492f, 'glow')
 
+const WET = paint(0x1c1d20, 'plaster')
+
+/**
+ * What sets a wall on the ground: a band where the splashes have darkened it, and
+ * under it the wet line that the drip of the eaves keeps clear of snow. Without
+ * them a pale plain wall seems to float when seen from the air.
+ */
+export function foot(m: Mason, u0: number, u1: number, p: Paint, h = 0.9, d = 0, wide = 0.55): void {
+  m.quad([u0, 0, d + 0.03], [u1, 0, d + 0.03], [u1, h, d + 0.03], [u0, h, d + 0.03], p, 0.5, [0.35, 0.35, 0.9, 0.9])
+  // Its normal lies down, or the shader would put snow on it.
+  const n: Local = [0.2, 0.32, 0.92]
+  m.quad([u0 - wide, 0.05, d + wide], [u1 + wide, 0.05, d + wide], [u1, 0.05, d], [u0, 0.05, d], WET, 0.5, [0.9, 0.9, 0.4, 0.4], [n, n, n, n])
+}
+
 /** The same corners, in the order that leaves every wall looking out. */
 export function outwards(ring: readonly Point[]): readonly Point[] {
   const area = ring.reduce((sum, [x, z], i) => { const [q, w] = ring[(i + 1) % ring.length]!; return sum + x * w - q * z }, 0)

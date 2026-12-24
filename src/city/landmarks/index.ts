@@ -42,7 +42,13 @@ import { sportsPalace } from './sportsPalace'
 import { libertad } from './libertad'
 import { library } from './library'
 import { asturias } from './asturias'
+import { busStation } from './busStation'
+import { diazCassou } from './diazCassou'
+import { oldPrison } from './oldPrison'
+import { sanAndresMarket } from './sanAndresMarket'
+import { santaFlorentina } from './santaFlorentina'
 import { inacua } from './inacua'
+import { moralesMeseguer } from './moralesMeseguer'
 import { reinaSofia } from './reinaSofia'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
@@ -102,6 +108,9 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? [])
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
+      if (name === 'arqueologico') moralesMeseguer(m)
+      if (name === 'sanandres') { busStation(m); sanAndresMarket(m) }
+      if (name === 'sannicolas') { diazCassou(m); santaFlorentina(m) }
       if (name === 'almacenes') { planters(m); libertad(m); leonMagno(m) }
       for (const beside of Object.keys(JOINED)) if (JOINED[beside] === name && index.plans[beside]) BUILDERS[beside]!(m, index.plans[beside][0]!, index.courts[beside] ?? [])
     })
@@ -115,7 +124,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('constancia', constancia)
   carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m) })
   carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m); reinaSofia(m) })
-  carve('zaraiche', zaraiche)
+  carve('zaraiche', (m) => { zaraiche(m); oldPrison(m) })
   carve('santaclara', santaClara)
   carve('obras', works)
   carve('barrio', barrio)

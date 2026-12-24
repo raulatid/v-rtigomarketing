@@ -3,12 +3,13 @@
  * between courses of brick, one wide roof of old tile, and a bell in its gable.
  * Plan, the cadastre's; the front, measured on photographs by its width.
  */
+import { foot } from './barrioKit'
 import { LATTICE } from './conventKit'
 import { type Mason, paint } from './mason'
 import { closer, Frame } from './santoDomingoKit'
 import { limb } from './sculpt'
 
-const RUBBLE = paint(0x867a68, 'plaster'), COURSE = paint(0x9c826a, 'brick'), TILE = paint(0x7a5d48, 'tile'), WOOD = paint(0x3a2519, 'wood'), RELIEF = paint(0x8a7258, 'plaster'), GREY = paint(0x7b7f84, 'plaster'), BRONZE = paint(0x3f3a2c, 'metal'), IRON = paint(0x24211f, 'iron')
+const RUBBLE = paint(0x867a68, 'plaster'), COURSE = paint(0x9c826a, 'brick'), FOOT = paint(0x5f5142, 'plaster'), TILE = paint(0x7a5d48, 'tile'), WOOD = paint(0x3a2519, 'wood'), RELIEF = paint(0x8a7258, 'plaster'), GREY = paint(0x7b7f84, 'plaster'), BRONZE = paint(0x3f3a2c, 'metal'), IRON = paint(0x24211f, 'iron')
 const FRONT = new Frame([-626.3, -481.8], [-611, -484.4]), W = FRONT.length, DEEP = 26.9
 const EAVES = 5.9, RIDGE = 9.7
 
@@ -21,7 +22,7 @@ export function pasosSantiago(m: Mason): void {
     if (gable) { m.quad([0, EAVES, 0], [l / 2, EAVES, 0], [l / 2, RIDGE, 0], [l / 2, RIDGE, 0], RUBBLE); m.quad([l / 2, EAVES, 0], [l, EAVES, 0], [l / 2, RIDGE, 0], [l / 2, RIDGE, 0], RUBBLE) }
     // Brick at the corners, and a course of it every metre.
     for (const u of [0, l - 0.7]) m.panel(u, u + 0.7, 0, EAVES, 0.015, COURSE)
-    m.panel(0, l, 0, 0.9, 0.012, COURSE)
+    if (side === 'front') { foot(m, 0, l / 2 - 1.05, FOOT, 1); foot(m, l / 2 + 1.05, l, FOOT, 1) } else foot(m, 0, l, FOOT, 1)
     closer(m, 1, () => {
       for (let y = 1.75; y < (gable ? RIDGE - 0.6 : EAVES); y += 0.98) {
         const cut = y > EAVES ? ((y + 0.16 - EAVES) / (RIDGE - EAVES)) * (l / 2) : 0

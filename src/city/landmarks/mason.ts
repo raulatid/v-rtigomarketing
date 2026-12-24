@@ -83,6 +83,8 @@ export class Mason {
   least: 0 | 1 | 2 = 0
   /** Set, what follows is told from across the city however thin it is: the cables of a bridge are nothing but thin. */
   across = false
+  /** Set, what follows is told from no further than what is slim: the dark windows of a big building, that are many. */
+  slim = false
   /** Anything narrower is not worth drawing beyond 270 metres. */
   private slight = 0.1
   /** What the lamps leave at the foot of a wall that starts on a ledge: more, the thinner it is. */
@@ -185,7 +187,7 @@ export class Mason {
       const n = normals?.[o], t = typeof tone === 'number' ? tone : tone[o], s = typeof shade === 'number' ? shade : shade[o]
       return n ? this.vertex(q[0], q[1], q[2], n[0], n[1], n[2], p, t, s) : this.vertex(q[0], q[1], q[2], nx, ny, nz, p, t, s)
     }
-    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || this.across || (thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1]
+    const i = corner(a, 0), j = corner(b, 1), k = corner(c, 2), l = corner(d, 3), into = this.index[level || this.across || (!this.slim && thin >= SLIM && size >= 2 * SLIM) ? (level + (level && 1)) as 0 | 2 | 3 : 1]
     // Two corners in one spot make a triangle, and half of it would be nothing.
     const foot = wide > 1e-4, head = up > 1e-4 && Math.abs(c[0] - d[0]) + Math.abs(c[1] - d[1]) + Math.abs(c[2] - d[2]) > 1e-4, at = into.add(foot && head ? 6 : 3), { array } = into
     if (foot) {
