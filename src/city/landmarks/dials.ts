@@ -17,6 +17,8 @@ export const ZARAICHE = {
 const YARD = { from: 9, pitch: 3.2, bays: 23, reach: 4.2 } as const
 /** The rows of the car park by the A-30 (-800, 750), off the aerial photograph: from, to, and how far each car turns from square to its row. */
 const LOT = [[-845, 727.5, -782, 719.5, 0], [-844, 739.5, -777, 730.5, 0], [-852, 746.2, -777, 735.8, 0], [-852, 757.6, -784, 750.6, 0.35], [-812, 766.5, -763, 769.5, 0.5], [-808, 779, -760, 776, 0.6]] as const
+/** Those left on the packed earth of a plot in San Andrés (-291, 586), off the same photograph. */
+const PLOT = [[-292.9, 570.1, 0.85], [-295.6, 573.9, 0.94], [-283.6, 584.3, 2.22], [-286.5, 587.9, 2.24], [-291.5, 588.8, 0.85], [-282.3, 594.7, 0.81], [-284.4, 597.1, 0.81], [-277.5, 589.9, 0.85], [-286.9, 599.6, 0.85]] as const
 /** The cars left in some of them, and those of the car park: where, and which way they point. */
 export function yardCars(): [number, number, number][] {
   const { back, home } = ZARAICHE, l = Math.hypot(home[0] - back[0], home[1] - back[1]), ux = (home[0] - back[0]) / l, uz = (home[1] - back[1]) / l, x = (home[0] + back[0]) / 2, z = (home[1] + back[1]) / 2
@@ -28,7 +30,7 @@ export function yardCars(): [number, number, number][] {
   return lot.concat(([[-1, 2], [-1, 5], [-1, 7], [-1, 12], [-1, 13], [-1, 19], [1, 1], [1, 6], [1, 8], [1, 9], [1, 15]] as const).map(([side, bay]) => {
     const u = side * YARD.reach * 0.54, d = YARD.from + YARD.pitch * (bay + 0.5) + YARD.reach * 0.486
     return [x + ux * u - uz * d, z + uz * u + ux * d, Math.atan2(ux * side - uz * 0.9, uz * side + ux * 0.9)]
-  }))
+  }), PLOT.map(([x, z, yaw]): [number, number, number] => [x, z, yaw]))
 }
 export function stationDial(): Dial {
   const { west, east, centre, y, radius } = ZARAICHE, l = Math.hypot(east[0] - west[0], east[1] - west[1]), at = (u: number): Point => [west[0] + ((east[0] - west[0]) * u) / l, west[1] + ((east[1] - west[1]) * u) / l]

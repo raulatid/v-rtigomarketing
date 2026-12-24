@@ -116,18 +116,19 @@ for (bid, f), gs in groups.items():
     for q in polys(u):
         q = q.simplify(0.12)
         if q.area > 4 and q.is_valid: B.append((shapely.geometry.polygon.orient(q, 1.0), f, bid))
-# Roofs the cadastre has where there is none, seen on the satellite in December 2026, and how much of each goes: the fan of the open-air theatre of
-# Murcia Parque; what the slab of the Reina Sofía covers of the pavement; two plots, one of scrub and one where people park; and a strip on the
-# edge of the dig of San Esteban.
-ROOFLESS = [(Point(-632, 344), Polygon([(-645, 334), (-627, 322), (-611, 323), (-607, 343), (-618, 369), (-646, 355)])),
-            (Point(692, 201), Polygon([(590, 233), (609, 231), (623, 228), (643, 223), (664, 218), (682, 215), (704, 215), (718, 212), (760, 205), (760, 290), (590, 290)])),
+# Roofs the cadastre has where there is none, checked on the aerial photograph of the IGN (orto/o.png), and how much of each goes: the open-air theatre
+# of Murcia Parque, from the front of its stage (off that photograph) to the line where the cadastre itself starts its curved stand, that does have a
+# roof; two plots, one of scrub and one where people park; and a strip on the edge of the dig of San Esteban. The basement of the Reina Sofía, that
+# comes out as a floor over the pavement, goes whole in `phantoms.py`.
+ROOFLESS = [(Point(-632, 344), Polygon([(-645.5, 327), (-630, 321.5), (-618.1, 317.5), (-618.1, 319), (-616, 323.9), (-614.5, 328.6), (-613.8, 332.5), (-613.3, 336.3), (-613.2, 340.2), (-613.5, 344.2),
+                                       (-614.1, 348), (-615, 351.8), (-616.2, 355.5), (-617.8, 359.1), (-619.7, 362.6), (-622.8, 367), (-626.5, 371.2), (-627, 374), (-647.4, 359)])),
             (Point(972, -369), None), (Point(-275, 580), None), (Point(-397, -443), None)]
 def uncover(body):
     g, f, bid = body
     for spot, cut in ROOFLESS:
         if g.contains(spot): return [(shapely.geometry.polygon.orient(q, 1.0), f, bid) for q in polys(g.difference(cut).buffer(-.6).buffer(.6, join_style='mitre')) if q.area > 40] if cut else []
     return [body]
-scrub = [g for g, _, _ in B if g.contains(ROOFLESS[2][0])]; before = len(B)
+scrub = [g for g, _, _ in B if g.contains(ROOFLESS[1][0])]; before = len(B)
 B = [b for body in B for b in uncover(body)]
 say('cuerpos', len(B), 'antes de destapar', before)
 geoms = np.array([b[0] for b in B]); floors = np.array([b[1] for b in B])
