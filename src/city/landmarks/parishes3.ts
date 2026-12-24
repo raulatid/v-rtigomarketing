@@ -413,6 +413,8 @@ export function museoSalzillo(m: Mason, plan: readonly Point[]): void {
     const a = g.local(p), z = g.local(q), l = m.at(p, q)
     if (a[1] < 0.5 && z[1] < 0.5) continue
     if (a[1] < 0.5 || a[0] > 35) continue
+    // San Andrés stands against it, and its wall is the yard's too: only what is higher than its aisle.
+    if (a[0] < 1 && z[0] < 1) { m.panel(l - 25.4, l, 7.6, 8.4, 0, white); continue }
     const outer = a[0] > 30, top = outer ? 9.2 : a[1] > 40 && z[0] < 1 ? 3.4 : 8.4
     m.panel(0, l, 0, top, 0, outer ? modern : white)
     if (outer) { m.panel(0, l, 6.7, 8.2, 0.03, paint(0x24323a, 'glass'), 0.3); m.box(0, l, top - 0.35, top, 0, 0.12, modern) }

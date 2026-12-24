@@ -36,6 +36,8 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-240, 222, 0],
   // Santa Clara la Real, whole (`santaClara.ts`)
   [-185.3, -415, 0], [-140, -434, 0], [-154, -383.5, 0], [-154.5, -446, 0], [-170, -439, 0],
+  // San Juan Bautista, that the cadastre counts as one low hall (`bautista.ts`)
+  [257, 125, 0],
   // Round the Torres Fuertes: the shopping centre at their feet, and the car dealer's two halls across the street (`atalayas.ts`)
   [963.1, -834.2, 0], [904.3, -845.5, 0], [953.9, -787.9, 0], [904.6, -782.1, 0], [924.7, -723.1, 0], [969.4, -725.2, 0], [974.9, -734.2, 0],
 ]

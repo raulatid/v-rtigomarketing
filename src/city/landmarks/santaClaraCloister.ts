@@ -8,7 +8,7 @@ import { GLASS, type Mason, paint, type Point, RAIL } from './mason'
 import { EAVE, OCHRE, STONE, TILE, VOID } from './santaClaraFront'
 import { closer, curtain, Frame, strip } from './santoDomingoKit'
 
-const CREAM = paint(0xd9c2a4, 'plaster'), YELLOW = paint(0xe0bf86, 'plaster'), WHITE = paint(0xe9e5da, 'plaster'), RUBBLE = paint(0xa8957a), CLAY = paint(0xb0705a), PATH = paint(0xb58a70), FOOT = paint(0x7e725f, 'plaster'), OLD = paint(0x86624a, 'tile'), BRONZE = paint(0x3a2c1c, 'metal'), GRILLE = paint(0x3c3c40, 'metal')
+const CREAM = paint(0xd9c2a4, 'plaster'), PALE = paint(0xe4d6bb, 'plaster'), SHUTTERS = paint(0x7d5134, 'wood'), YELLOW = paint(0xdfcaa2, 'plaster'), WHITE = paint(0xe9e5da, 'plaster'), RUBBLE = paint(0xa8957a), CLAY = paint(0xb0705a), PATH = paint(0xb58a70), FOOT = paint(0x7e725f, 'plaster'), OLD = paint(0x86624a, 'tile'), BRONZE = paint(0x3a2c1c, 'metal'), GRILLE = paint(0x3c3c40, 'metal')
 
 /** From its south-west corner along the street of Santa Clara. `d` grows towards the street. */
 const c = new Frame([-202, -382.0], [-149, -383.4])
@@ -46,8 +46,16 @@ function south(m: Mason): void {
   c.slope(m, [[u0, 5.95, d0 - 4.75], [u1, 5.95, d0 - 4.75], [u1, 7.25, d0], [u0, 7.25, d0]], TILE)
   c.gabled(m, u0 - 0.2, u1 + 0.2, d0, d1, eaves, 12.2, TILE, 0.55)
   closer(m, 1, () => c.comb(m, [u0, 12.2, (d0 + d1) / 2], [u1, 12.2, (d0 + d1) / 2], TILE))
-  // The chimneys of the kitchens, wide and low, that the photograph shows in a row.
-  for (const [u, d] of [[18.6, -8.4], [21.6, -3.2], [26, -3.2], [30.2, -3.2], [34.2, -3.2], [38.4, -3.2], [28, -8.4]] as const) closer(m, 1, () => c.chimney(m, u, d, 9.8, 12.75, CREAM, CLAY, 0.55))
+  // Three wide dormers on the eaves, and the chimneys behind them.
+  for (const u of [23.4, 31.2, 39.4]) {
+    for (const [side, a, b] of [['right', 10.6, 11.35], ['left', 11.35, 10.6]] as const) { const w = c.stand(m, side, u - 2.2, u + 2.2, -3.8, -0.5), foot = side === 'right' ? [9.8, 11.35] : [11.35, 9.8]; m.quad([0, foot[0]!, 0], [w, foot[1]!, 0], [w, b, 0], [0, a, 0], CREAM) }
+    c.stand(m, 'front', u - 2.2, u + 2.2, -3.8, -0.5)
+    m.panel(0, 4.4, 9.7, 10.6, 0, CREAM)
+    m.weather = null
+    closer(m, 1, () => { for (const k of [1.1, 2.2, 3.3]) m.panel(k - 0.32, k + 0.32, 9.98, 10.45, 0.02, VOID, 0.3, 0.8) })
+    c.slope(m, [[u - 2.45, 10.58, -0.2], [u + 2.45, 10.58, -0.2], [u + 2.45, 11.42, -3.9], [u - 2.45, 11.42, -3.9]], TILE)
+  }
+  for (const [u, d, y] of [[22.5, -6, 13.2], [30, -6, 13.2], [37.2, -6, 13.2], [23.5, -9.4, 12.2], [31.8, -9.2, 12.4]] as const) closer(m, 1, () => c.chimney(m, u, d, 10.2, y, CREAM, CLAY, 0.5))
 }
 
 function lane(m: Mason): void {
@@ -93,6 +101,35 @@ function north(m: Mason): void {
   for (const u of [11, 24, 38]) closer(m, 1, () => c.chimney(m, u, -59.4, 10.4, 13.2, CREAM, CLAY, 0.5))
 }
 
+/** The house on the corner: a lean-to of tile that comes down to the street, and across its back a taller body. Its side to the yard is the cadastre's photograph; that to the street, plain. */
+function corner(m: Mason): void {
+  const [u0, u1, d0, d1] = [42.8, 53.2, -8.6, 5.6], mid = -3.2, low = 7.1, high = 9.9, top = 10.6
+  let l = c.stand(m, 'right', u0, u1, d0, d1)
+  lit(m, l, [0], [low], 4.4, 4.8, 1.1)
+  m.panel(0, d1 - mid, 0, low, 0, PALE)
+  m.panel(d1 - mid, l, 0, top, 0, PALE)
+  m.quad([0, low, 0], [d1 - mid, low, 0], [d1 - mid, high, 0], [d1 - mid, high, 0], PALE)
+  // Shutters of brown wood, a balcony door among them, two holes under the eaves and an old arch at the foot.
+  for (const [u, w, y0, y1, back] of [[3.7, 1.3, 3.8, 5.5, SHUTTERS], [5.7, 0.85, 4.4, 5.4, SHUTTERS], [7.3, 1.25, 3.6, 5.5, SHUTTERS], [8.8, 0.75, 7.9, 8.7, VOID], [12.5, 1, 8.9, 10, VOID]] as const) shutter(m, u, w, y0, y1, back, PALE)
+  closer(m, 1, () => { m.disc(6.9, 1.5, 0.95, 0.04, VOID, 0.4, 12); m.panel(5.95, 7.85, 0, 1.5, 0.04, VOID, 0.4) })
+  l = c.stand(m, 'front', u0, u1, d0, d1)
+  lit(m, l, [0], [low], 4.4, 4.8, 1.1)
+  m.panel(0, l, 0, low, 0, PALE)
+  for (let i = 0; i < 3; i += 1) for (const [y0, y1] of [[1.4, 3], [4.5, 5.9]] as const) shutter(m, 1.8 + i * 3.4, 1.05, y0, y1, SHUTTERS, PALE)
+  l = c.stand(m, 'left', u0, u1, d0, d1)
+  lit(m, l, [0], [low], 4.4, 4.8, 1.1)
+  m.panel(0, l, 0, low, 0, PALE)
+  m.quad([mid - d0, low, 0], [l, low, 0], [mid - d0, high, 0], [mid - d0, high, 0], PALE)
+  m.panel(0, mid - d0, low, top, 0, PALE)
+  c.stand(m, 'back', u0, u1, d0, d1)
+  m.panel(0, u1 - u0, 5, top, 0, PALE)
+  c.stand(m, 'front', u0, u1, d0, mid)
+  m.panel(0, u1 - u0, high - 0.3, top, 0, PALE)
+  m.weather = null
+  c.slope(m, [[u0 - 0.3, low - 0.08, d1 + 0.55], [u1 + 0.3, low - 0.08, d1 + 0.55], [u1 + 0.3, high + 0.06, mid], [u0 - 0.3, high + 0.06, mid]], TILE)
+  c.hipped(m, u0, u1, d0, mid, top, 11.7, TILE, 0.45)
+}
+
 /** Between the garden and the church: arches, balconies over them, and a terrace of red clay; at its south end the yellow house and its bell. */
 function east(m: Mason): void {
   const [u0, u1, d0, d1] = [43, 51.4, -49, -13.2], top = 7.9
@@ -110,7 +147,7 @@ function east(m: Mason): void {
   }
   m.weather = null
   m.slab([c.at(u0, d0), c.at(u1, d0), c.at(u1, d1), c.at(u0, d1)], top - 0.02, CLAY, 0.72)
-  house(m, c, [42.8, 53.2, -8.6, 5.6], 10, 12.3, YELLOW, TILE, EAVE, { right: { rows: [{ y0: 1.2, y1: 2.6 }, { y0: 4.2, y1: 5.6 }, { y0: 8, y1: 9 }], every: 4.4, w: 0.95 }, front: { rows: [{ y0: 1.4, y1: 3.4 }, { y0: 4.6, y1: 6.2 }, { y0: 8, y1: 9 }], every: 3.4, w: 1.05 }, left: { rows: [{ y0: 5, y1: 6.2 }], every: 4, w: 0.95 } }, VOID, FOOT)
+  corner(m)
   c.block(m, 45.6, 51.4, -13.6, -8.6, 0, 10.9, YELLOW)
   c.slope(m, [[45.3, 10.95, -13.9], [51.4, 10.95, -13.9], [51.4, 11.3, -8.6], [45.3, 11.3, -8.6]], TILE)
   // The bell gable, that is seen from the avenue by the shoulder of the front.
@@ -132,8 +169,7 @@ function garden(m: Mason): void {
   for (const [a, b] of [[u0 + 2.6, 24.6], [37.4, u1 - 0.8]] as const) for (const [e, g] of [[d0 + 1.6, -31.8], [-30.4, d1 - 2]] as const) {
     ground(a, b, e, g, 0.06, HEDGE[1]!)
     const inner = a < 20 ? b : a
-    hedge(m, c, inner - 0.55, inner + 0.55, e, g, 1)
-    hedge(m, c, a + 0.6, b - 0.6, a < 20 ? g - 0.9 : g - 0.9, g, 0.8)
+    closer(m, 1, () => { hedge(m, c, inner - 0.55, inner + 0.55, e, g, 1); hedge(m, c, a + 0.6, b - 0.6, g - 0.9, g, 0.8) })
   }
   pond(m, c, 26.6, 35.4, -45.4, -19, 0.12, 0.5)
   for (const [u, d, h, r] of [[39.6, -18.4, 13, 1.05], [16.6, -44, 9.5, 0.9]] as const) cypress(m, c, u, d, h, r)

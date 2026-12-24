@@ -7,6 +7,7 @@ import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
 import { atalayas } from './atalayas'
+import { bautista } from './bautista'
 import { condomina } from './condomina'
 import { constancia } from './constancia'
 import { dyke } from './dyke'
@@ -109,6 +110,6 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('flores', flowerFountain)
   carve('inmaculada', immaculate)
   carve('santodomingo', (m) => { houses(m); plaza(m) })
-  carve('flomesta', (m) => { flomesta(m); riverTiles(m) })
+  carve('flomesta', (m) => { flomesta(m); riverTiles(m); bautista(m) })
   return all
 }
