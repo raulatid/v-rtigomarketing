@@ -944,6 +944,10 @@ void main() {
   // Fourteen metres of thirty winters, begun somewhere else on every house.
   vec2 years = LIVED && px < GONE ? (textureLod(uSurface, vec3((vec2(u, -y) + seed * vec2(3.7, 5.3)) / 14.0, 16.0), max(log2(px * 36.6) - 0.5, 0.0)).ba * 2.0 - 1.0) * fade_ : vec2(0.0);
   years.x *= !street ? 1.5 : mat < 1 ? 1.15 : mat < 2 ? 0.75 : mat < 3 ? 0.85 : mat < 4 ? 1.2 : 0.3;
+  #ifdef LITE
+  // Only up at a window, as closeups.ts goes: from the air a brick is never there to be told.
+  if (px < 0.03 && mat < 4 && gl_FrontFacing && !(street && y < GF)) albedo = skin(mat, albedo, vec2(u, y), px);
+  #endif
   #ifndef DISTANT
   if (px < 0.065 && mat < 4 && gl_FrontFacing && !(street && y < GF)) albedo = skin(mat, albedo, vec2(u, y), px);
   #endif
