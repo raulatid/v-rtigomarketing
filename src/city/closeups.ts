@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three'
 import { heightOf, PARAPET, WALL_FIELDS } from './format'
+import { spot, rim, TENTH } from './landmarks/hispaniaPlan'
 import { CORNERS, TOP, WIDE } from './landmarks/officePlan'
 import { ALONG, HALF, LINTEL, MIDDLE, SILL } from './playerWindow'
 
@@ -12,8 +13,10 @@ type V3 = readonly [x: number, y: number, z: number]
 export interface Sight { name: string; at: V3; out: readonly [x: number, z: number]; wide: number; high: number }
 
 const [[AX, AZ], [BX, BZ]] = [CORNERS[1], CORNERS[2]], LONG = Math.hypot(BX - AX, BZ - AZ)
+const [HX, HZ] = spot([4.36, 20.9]), [OX, OZ] = spot([4.36, 21.9])
 export const SIGHTS: readonly Sight[] = [
   { name: 'player', at: MIDDLE, out: [-ALONG[1], ALONG[0]], wide: HALF * 2, high: LINTEL - SILL },
+  { name: 'hispania', at: [HX, rim(TENTH) + 0.5, HZ], out: [OX - HX, OZ - HZ], wide: 2.3, high: 1.5 },
   { name: 'office', at: [(AX + BX) / 2, TOP / 2, (AZ + BZ) / 2], out: [(AZ - BZ) / LONG, (BX - AX) / LONG], wide: WIDE, high: TOP },
 ]
 

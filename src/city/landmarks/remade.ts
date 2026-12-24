@@ -34,6 +34,8 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-111.5, 286.5, 0], [-92.6, 262.8, 0], [-110, 269.2, 0], [-132.1, 289, 0], [-103.7, 271.1, 0], [-124.8, 279.4, 0], [-122.6, 273.1, 0], [-130.9, 260.5, 0], [-127.6, 266.7, 0], [-76.9, 275.4, 1], [-62.1, 282.7, 0], [-84.3, 293.4, 0],
   // The yellow house where it lands (`yellowHouse.ts`)
   [-240, 222, 0],
+  // The Hispania, that the cadastre cuts in five by their floors (`hispania.ts`)
+  [-328.5, -552.7, 0], [-342.3, -561.8, 0], [-338.3, -568, 0], [-347.9, -553.1, 0], [-331.9, -563.6, 0],
   // Santa Clara la Real, whole (`santaClara.ts`)
   [-185.3, -415, 0], [-140, -434, 0], [-154, -383.5, 0], [-154.5, -446, 0], [-170, -439, 0],
   // San Juan Bautista, that the cadastre counts as one low hall (`bautista.ts`)

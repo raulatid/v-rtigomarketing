@@ -221,7 +221,7 @@ export async function createCity(options: CityOptions) {
     () => ({ object: beacons.group }),
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
     async () => (belfry = (await afterwards).buildBelfryDoor(host)),
-    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer'] as const).map((build) => async () => (await afterwards)[build](host)),
+    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer', 'buildHispania'] as const).map((build) => async () => (await afterwards)[build](host)),
     async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials)) } })() },
     async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
     async () => (await afterwards).buildCourts(host),

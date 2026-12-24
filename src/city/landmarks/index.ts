@@ -15,6 +15,7 @@ import { courts } from './courts'
 import { dyke } from './dyke'
 import { flomesta } from './flomesta'
 import { glorieta } from './glorieta'
+import { hispania } from './hispania'
 import { oldBridge } from './oldBridge'
 import { plano } from './plano'
 import { planters } from './planters'
@@ -106,6 +107,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('puente', oldBridge)
   // Apart from the bridge: each by itself falls out of the opening view, and the two together do not.
   carve('amarilla', yellowHouse)
+  carve('hispania', hispania)
   // Each with the roofs of tile of the houses round it.
   carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES) })
   carve('constancia', constancia)

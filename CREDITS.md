@@ -154,6 +154,27 @@ Provenance not recorded when these were added. **Outstanding:** confirm the sour
 of the Earth maps and record them here. They are almost certainly NASA Visible Earth / Blue
 Marble, which is public domain, but "almost certainly" is not a licence record.
 
+## `public/city/people/*.{webp,mp4}` — the lady and the woman of the Hispania
+
+**No attribution required, and none is shown.** Pictures and short films rendered by us on 2026-12-24
+and shown by `src/city/hispaniaPortrait.ts` (`src/city/filmed.ts` loads them).
+**The two people are invented**: adults, built from sliders, from nobody's photograph and meant to
+resemble nobody.
+
+- **MakeHuman system assets**, `makehuman_system_assets_cc0.zip` (`packs/makehuman_system_assets.json`
+  of 2024-04-14): the skins, eyes, teeth, tongue and eyelashes. **CC0**: the material files say that the
+  asset "was explicitly released as CC0 in september 2020", and name Data Collection AB, Joel Palmius and
+  Jonas Hauquier as the copyright holders at that point.
+- **MPFB 2.0.18**, the MakeHuman add-on for Blender (http://static.makehumancommunity.org/mpfb.html): the
+  base body and its sliders. The add-on is GPL-3.0-or-later; it was used as a tool and none of it is
+  distributed here.
+- **Blender 4.5.18 LTS** rendered and encoded them. Also a tool only.
+
+Everything else in them is ours: the clothes, hair, glasses, jewellery and flutes.
+
+The scenes and the scripts that rebuild these files are outside the repo, in
+`webvertigo-datos/taller/personas/`.
+
 ## `public/audio/<world>-<sha8>.m4a` — the background music
 
 Working files are kept outside the repo in `04_Assets/musica/`. The lossless masters are the

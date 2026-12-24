@@ -19,8 +19,9 @@ const wall = (x0: number, z0: number, x1: number, z1: number, floors: number): F
 describe('the windows one can go up to', () => {
   it('face out of their walls, by a metre', () => {
     for (const { out } of SIGHTS) expect(Math.hypot(...out)).toBeCloseTo(1, 3)
-    // The one who plays looks at the stadium, and the office at its avenue.
+    // The one who plays looks at the stadium, the tenth at the square and the office at its avenue.
     expect(sight('player').out[1]).toBeLessThan(-0.9)
+    expect(sight('hispania').out[1]).toBeGreaterThan(0.9)
     expect(sight('office').out[0]).toBeGreaterThan(0.5)
   })
 
