@@ -63,11 +63,11 @@ export const PEDESTRIAN_CLASS = 20
 export const packed = (base: string, what: 'json' | 'bin'): string => `${base}murcia.${what}.gz?v=${BIN_BYTES}`
 
 /** What the ground, the walls and the roofs are dressed with, and the bytes of each: that is the stamp it is asked for with, so that browsers may keep it for good. */
-export const PICTURES = { surfaces: 716_504, 'surfaces-small': 202_616, 'aerial-3072': 1_164_808, 'aerial-1536': 356_426 } as const
+export const PICTURES = { surfaces: 716_504, 'surfaces-small': 202_616, 'aerial-1536': 356_426 } as const
 const picture = (base: string, name: keyof typeof PICTURES): string => `${base}${name}.webp?v=${PICTURES[name]}`
-/** The two of them a screen needs: the sheet of surfaces and the photograph from the air. A telephone has a third of the pixels to spend on them. */
+/** The two of them a screen needs: the sheet of surfaces, of which a telephone has a third of the pixels, and the photograph from the air: at twice its size nobody could tell it on a roof, with or without snow. */
 export const picturesFor = (base: string, small: boolean): [surfaces: string, aerial: string] => [
-  picture(base, small ? 'surfaces-small' : 'surfaces'), picture(base, small ? 'aerial-1536' : 'aerial-3072'),
+  picture(base, small ? 'surfaces-small' : 'surfaces'), picture(base, 'aerial-1536'),
 ]
 /** Under this many CSS pixels on its shorter side, a screen is a telephone's. */
 export const TELEPHONE = 700

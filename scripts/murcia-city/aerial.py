@@ -85,4 +85,4 @@ for t in city['tiles']:
 beds = beds.filter(ImageFilter.GaussianBlur(2.4)).resize((SIDE, SIDE), Image.BOX).point(lambda v: 255 - v // 2)
 done = Image.fromarray(np.clip(even * np.clip(shade, .30, 1)[..., None] * roofs + np.array([118, 108, 98]) * (1 - roofs), 0, 255).astype('uint8'))
 done.putalpha(beds)
-for size, quality in ((3072, 70), (1536, 66)): done.resize((size, size), Image.LANCZOS).save(f'{OUT}/aerial-{size}.webp', quality=quality, alpha_quality=70, method=6)
+for size, quality in ((1536, 66),): done.resize((size, size), Image.LANCZOS).save(f'{OUT}/aerial-{size}.webp', quality=quality, alpha_quality=70, method=6)
