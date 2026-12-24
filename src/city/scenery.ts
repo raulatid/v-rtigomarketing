@@ -1,8 +1,8 @@
 /** The city's fixed pieces: tiles, cathedral, river with its bridges, sky and snowfall. */
 import * as THREE from 'three'
-import { Mason } from './landmarks/mason'
 import { stand } from './landmarks/raise'
-import { CROSSINGS, crossed, pond, shores, UPPER_WATER, WEIR } from './landmarks/riverside'
+import type { River } from './landmarks/river'
+import { UPPER_WATER, walled, WEIR } from './landmarks/riverPlan'
 import type { CityData, Mesh } from './cityWorker'
 import { type CityIndex, WATER_LEVEL } from './format'
 import { buildJets } from './jets'
@@ -97,14 +97,6 @@ function still<T extends THREE.Object3D>(object: T, order = 0): T {
 }
 
 type Line = readonly (readonly [number, number])[]
-export const within = (polygons: readonly Line[], x: number, z: number): boolean => polygons.some((polygon) => {
-  let hit = false
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
-    const a = polygon[i]!, b = polygon[j]!
-    if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit
-  }
-  return hit
-})
 
 /** The layer of what the river's reflection shows. */
 export const MIRROR = 1
@@ -112,9 +104,11 @@ export const MIRROR = 1
 /** Draws the banks upside down for the water to use. Before the picture, never in the middle of it. */
 export type Reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, able: boolean) => void
 
-/** Water between its banks: the river on two levels with the weir between them, the race of the mills, and the ponds of the parks. */
-/** `banks`: reeds and fountains, that may come later. */
-export function buildRiver(index: CityIndex, materials: Materials): { group: THREE.Group; banks: () => THREE.Group; reflect: Reflect } {
+/**
+ * Water between its banks, which come carved: the river on two levels with the weir between them, the race of the mills, and the
+ * ponds of the parks. `banks`: reeds and fountains, that may come later.
+ */
+export function buildRiver(index: CityIndex, { stones, reeds: grown }: River, materials: Materials): { group: THREE.Group; banks: () => THREE.Group; reflect: Reflect } {
   const group = new THREE.Group()
   /** `[x, y, z, across, down, foam]` for every corner of a triangle. */
   const water = (corners: readonly (readonly number[])[], mirrors: boolean): THREE.Mesh => {
@@ -129,12 +123,7 @@ export function buildRiver(index: CityIndex, materials: Materials): { group: THR
     const contour = ring.map(([x, z]) => new THREE.Vector2(x, z))
     return water(THREE.ShapeUtils.triangulateShape(contour, []).flat().map((i) => [contour[i]!.x, y, contour[i]!.y, 0, 0, 0]), mirrors)
   }
-  const stone = (draw: (m: Mason) => void): void => {
-    const mason = new Mason()
-    draw(mason)
-    group.add(stand(mason.carve(), materials))
-  }
-  const isDeck = (x: number, z: number): boolean => crossed(x, z) || within(index.decks, x, z)
+  for (const { stone, cut } of stones) group.add(stand(stone, materials, cut))
   // What grows on the islet of the mast; the banks add theirs.
   const river = index.river[0]!, reeds: (readonly [number, number, number])[] = Array.from({ length: 22 }, (_, i) => { const a = i * 2.4, r = Math.sqrt((i + 1) / 22), x = Math.cos(a) * r * 13, z = Math.sin(a) * r * 6; return [-425 + x * 0.87 - z * 0.49, UPPER_WATER + 0.25 + (1 - r) * 0.8, 243.8 - x * 0.49 - z * 0.87] })
 
@@ -148,22 +137,9 @@ export function buildRiver(index: CityIndex, materials: Materials): { group: THR
   water(spout(), false)
   const reflect = mirror(mirrored, materials, river)
 
-  for (const shape of index.river) {
-    const open = shape.slice(0, -1)
-    if (shape === river || open.some(([x, z]) => river.some((q) => Math.hypot(q[0] - x, q[1] - z) < 25))) {
-      if (shape !== river) sheet(open, WATER_LEVEL, false)
-      for (const shore of shores(open, isDeck)) {
-        stone((m) => shore.draw(m))
-        reeds.push(...shore.reeds)
-      }
-      continue
-    }
-    // A pond in a park: a kerb, and water within reach of the hand.
-    sheet(open, -0.42, false)
-    stone((m) => pond(m, open, index.decks.filter((deck) => deck.some(([x, z]) => within([open], x, z)))))
-  }
-  for (const draw of CROSSINGS) stone(draw)
-  return { group, banks: () => new THREE.Group().add(buildJets(index.fountains, materials), thicket(reeds, materials)), reflect }
+  // A pond has its water within reach of the hand.
+  for (const shape of index.river) if (shape !== river) sheet(shape.slice(0, -1), walled(shape, river) ? WATER_LEVEL : -0.42, false)
+  return { group, banks: () => new THREE.Group().add(buildJets(index.fountains, materials), thicket([...reeds, ...grown], materials)), reflect }
 }
 
 /** The apron of the weir: a smooth lip, white water on the slope, and foam that dies away below. */

@@ -4,7 +4,7 @@
  * below. Going through them is riding a lift round the towers; pressing one opens its windows until all is light.
  */
 import * as THREE from 'three'
-import { fronts } from '../landmarks/twinTowers'
+import { fronts } from '../landmarks/towersPlan'
 import { writeShaders } from '../shaders'
 import { Board, picture, siteType } from './board'
 import { aside } from './stroke'

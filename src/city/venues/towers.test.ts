@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BULB_VERTEX, MONUMENT_FRAGMENT } from '../glsl'
-import { fronts, GLASS_TOP } from '../landmarks/twinTowers'
+import { fronts, GLASS_TOP } from '../landmarks/towersPlan'
 import { BODY_CHANGES, GLARE_CHANGES } from './towersBody'
 import { Strip } from './towersGlass'
 import { panesOf, ROW, shorten, weave } from './towersPage'

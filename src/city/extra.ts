@@ -1,11 +1,14 @@
 /** Something the city has besides its streets, that may move: the sky's visitors, the great tree, the wheel, the river's lights. */
 import type * as THREE from 'three'
 import type { CityData } from './cityWorker'
+import type { River } from './landmarks/river'
 import type { Materials, Shared } from './materials'
 import type { Gate, PlaceId, VenueId } from './venues/venue'
 
 export interface ExtraHost {
   data: CityData
+  /** Where the walls of the river are lit (`landmarks/river.ts`). */
+  lamps: River['lamps']
   materials: Materials
   shared: Shared
   /** Christmas: what is only for it is not built outside it (`season.ts`). */

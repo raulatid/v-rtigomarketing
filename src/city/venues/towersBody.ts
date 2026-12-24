@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import { BULB_FRAGMENT, BULB_VERTEX, MONUMENT_FRAGMENT, MONUMENT_VERTEX } from '../glsl'
 import { Mason } from '../landmarks/mason'
 import { raise } from '../landmarks/raise'
-import { fronts, neon, twinTowers } from '../landmarks/twinTowers'
+import { fronts, neon } from '../landmarks/towersPlan'
+import { twinTowers } from '../landmarks/twinTowers'
 import type { VenueHost } from './venue'
 
 /** Where along its run each piece of neon comes on: from the tip of the spire down, along the roof's edge and down the glass. */

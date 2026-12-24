@@ -1,6 +1,6 @@
 /** Where everything is while riding the towers: the articles on the glass, and the eye before them. */
 import * as THREE from 'three'
-import { fronts } from '../landmarks/twinTowers'
+import { fronts } from '../landmarks/towersPlan'
 import { ROW } from './towersPage'
 import type { Strip } from './towersGlass'
 

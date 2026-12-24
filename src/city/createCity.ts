@@ -12,7 +12,7 @@ import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
 import { acrossOf } from './spill'
 import type { Landmark } from './landmarks'
 import { refine, stand, trimTo } from './landmarks/raise'
-import type { Order } from './landmarksWorker'
+import type { Order, Seen } from './landmarksWorker'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
 import { createQuality, type Quality } from './quality'
@@ -135,9 +135,9 @@ export async function createCity(options: CityOptions) {
   /** The landmarks in detail, as each is finished, and `null` after the last: those that one goes into come during the load. */
   const finished: (Landmark | null)[] = []
   let put = (one: Landmark | null): void => { finished.push(one) }
-  const carving = new Promise<Landmark[]>((resolve, reject) => {
+  const carving = new Promise<Seen>((resolve, reject) => {
     masons.onerror = (event) => reject(new Error(event.message))
-    masons.onmessage = ({ data }: MessageEvent<Landmark[] | Landmark | null>) => { if (Array.isArray(data)) resolve(data); else put(data) }
+    masons.onmessage = ({ data }: MessageEvent<Seen | Landmark | null>) => { if (data && 'river' in data) resolve(data); else put(data) }
   })
   order({ base: folder })
   const [sheet, above] = picturesFor(base, phone), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
@@ -170,7 +170,7 @@ export async function createCity(options: CityOptions) {
   const planted = plant(small)
   await breathe()
 
-  let data: CityData, carved: Landmark[], surfaces: THREE.DataArrayTexture, aerial: HTMLImageElement
+  let data: CityData, carved: Seen, surfaces: THREE.DataArrayTexture, aerial: HTMLImageElement
   try {
     ;[data, carved, [surfaces, aerial]] = await everything
   } catch (error) {
@@ -203,7 +203,7 @@ export async function createCity(options: CityOptions) {
   shared.uFacade.value = facadeTexture(data.facades)
 
   const landmarks = new THREE.Group()
-  for (const { name, stone, cut } of carved) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
+  for (const { name, stone, cut } of carved.landmarks) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
   // Each in the place of the plain one it opened with.
   const place = (one: Landmark | null): void => { if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
   put = place
@@ -214,7 +214,7 @@ export async function createCity(options: CityOptions) {
   await breathe()
   const street = buildStreet(data, materials, shared, small, planted)
   await breathe()
-  const river = buildRiver(data.index, materials)
+  const river = buildRiver(data.index, carved.river, materials)
   await breathe()
   const christmas = buildChristmas(data, paths, terrain, materials, options.festive)
   await breathe()
@@ -222,7 +222,7 @@ export async function createCity(options: CityOptions) {
   scene.add(tiles.group, landmarks, river.group, street.group, christmas)
 
   // --- What joins it later -------------------------------------------------------------------
-  const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
+  const host: ExtraHost = { data, lamps: carved.river.lamps, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
   let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
   /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. Nor while somebody is going in somewhere: the card is all theirs. */

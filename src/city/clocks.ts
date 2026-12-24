@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import type { Extra, ExtraHost } from './extra'
 import { COMMON, OUTPUT } from './glsl'
 import { type Dial, dialOn, HALL_CLOCK, stationDial, towerDials } from './landmarks/dials'
-import { sides, tidy } from './landmarks/mason'
+import { sides, tidy } from './landmarks/ring'
 
 const VERTEX = /* glsl */ `
 attribute vec3 aDial; // where on it, in radii, and how many metres one is

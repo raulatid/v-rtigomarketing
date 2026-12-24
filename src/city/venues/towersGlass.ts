@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import { COMMON } from '../glsl'
-import { fronts, GLASS_TOP } from '../landmarks/twinTowers'
+import { fronts, GLASS_TOP } from '../landmarks/towersPlan'
 import { panesOf, ROW } from './towersPage'
 import type { Shared } from '../materials'
 

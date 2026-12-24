@@ -1,7 +1,7 @@
 /** Everything that burns: the street lamps' glare, and the tree of the Glorieta. The great one is in `circular.ts`; what hangs over the streets, in `festival.ts`. */
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
-import { neon } from './landmarks/twinTowers'
+import { neon } from './landmarks/towersPlan'
 import type { Materials } from './materials'
 import { buildFestival } from './festival'
 import { DYKE } from './grounds'

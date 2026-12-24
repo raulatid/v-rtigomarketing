@@ -4,6 +4,7 @@
  * Bridges have few walls, so most of this is said in the city's own metres.
  */
 import { WATER_LEVEL } from '../format'
+import { MAST, UPPER_WATER } from './riverPlan'
 import { type Flood, type Mason, type Paint, paint, type Point } from './mason'
 
 type Spot = readonly [number, number, number]
@@ -120,9 +121,6 @@ const MALECON: readonly Point[] = [
   [-399.4, 247.4], [-398.7, 244.3], [-398.2, 241.2], [-397.9, 236.8], [-398, 232.4], [-398.6, 228.1], [-399.5, 223.8], [-400.9, 219.6],
   [-402.7, 215.6], [-404.8, 211.8], [-407.4, 208.2], [-410.2, 204.9], [-413.4, 201.8], [-417, 199],
 ]
-/** Crest of the weir, north end first. Above it the river stands higher. */
-export const WEIR: readonly Point[] = [[-399.1, 186], [-402, 191], [-402.8, 198], [-401.5, 205], [-398.8, 212], [-394.5, 219], [-390.4, 224.4], [-387.5, 228.4]]
-export const UPPER_WATER = WATER_LEVEL + 1.35
 
 type Place = (u: number, y: number, d: number) => Spot
 /** Metres along the axis from its north end, up, and off to the west. */
@@ -401,8 +399,6 @@ function west(m: Mason): void {
   soffit(m, BARRIOMAR, 0.8)
 }
 
-/** Where the mast of the Malecón's footbridge stands. */
-export const MAST: Spot = [-414, UPPER_WATER + 0.7, 235.3]
 /** Manterola's footbridge: a curved deck hung from one mast that stands on its own islet. */
 function malecon(m: Mason): void {
   const foot = MAST, n = 30
