@@ -313,9 +313,6 @@ def cut(g):
     for i in range(int((x0 + OX) // TILE), int((x1 + OX) // TILE) + 1):
         for j in range(int((OY - z1) // TILE), int((OY - z0) // TILE) + 1):
             yield (i, j), box(i * TILE - OX, OY - (j + 1) * TILE, (i + 1) * TILE - OX, OY - j * TILE)
-def fan(p):
-    rs = [np.array(r.coords)[:-1] for r in [p.exterior, *p.interiors]]; v = np.concatenate(rs)
-    return v, plane.triangulate(v, np.cumsum([len(r) for r in rs]))
 def add(store, v, t, extra):
     # Counter-clockwise from above, whatever the triangulation answers.
     o = len(store[0])
@@ -324,30 +321,16 @@ def add(store, v, t, extra):
         n = (v[b][0] - v[a][0]) * (v[c][1] - v[a][1]) - (v[b][1] - v[a][1]) * (v[c][0] - v[a][0])
         store[1].extend((o + a, o + c, o + b) if n > 0 else (o + a, o + b, o + c))
 say('puntos')
-PITCH, EAVE, STEP = 0.42, 0.4, 1.6
 def tiled(g, f, colour, year):
     """Old and low, and the colour of clay from the air: a roof of tile. The new ones that are that colour are terraces."""
     r, _, b = map(float, colour)
     return year < 1950 and f <= 6 and g.area > 30 and r - b > 26
-def slopes(g, f, around):
-    """The outline pushed in step by step, each step higher than the last, until nothing is left: (corners, triangles, heights)."""
-    eave = g.buffer(EAVE, join_style='mitre', mitre_limit=2)
-    if around: eave = eave.difference(unary_union(around)).union(g)
-    levels = [(-EAVE * PITCH, eave), (0.0, g)]
-    while (inner := g.buffer(-STEP * (len(levels) - 1), join_style='mitre', mitre_limit=2)).area > 0.4 and len(levels) < 9:
-        levels.append(((len(levels) - 1) * STEP * PITCH, inner))
-    for (low, outer), (high, inner) in zip(levels, levels[1:] + [(None, None)]):
-        if inner is None: yield from ((*fan(q), None, low) for q in polys(outer)); continue
-        shapely.prepare(edge := inner.boundary)
-        for q in polys(outer.difference(inner)):
-            if q.area < 0.02: continue
-            v, t = fan(q); yield v, t, np.where(shapely.dwithin(edge, shapely.points(v), 0.02), high, low), low
 pitched = 0
 for k, (g, f, bid) in enumerate(B):
     c = g.centroid; store = tile(c.x, c.y)['roof']
-    if not tiled(g, f, table[k][4:7], bodies[k][2]): v, t = fan(g); add(store, v, t, (k, f, 0)); continue
+    if not tiled(g, f, table[k][4:7], bodies[k][2]): v, t = plane.fan(g); add(store, v, t, (k, f, 0)); continue
     pitched += 1; wall = 1.0 if f > 1 else 0.35
-    for v, t, heights, level in slopes(g, f, [geoms[i] for i in tree.query(g.buffer(EAVE)) if i != k and floors[i] >= f]):
+    for v, t, heights, level in plane.slopes(g, [geoms[i] for i in tree.query(g.buffer(plane.EAVE)) if i != k and floors[i] >= f]):
         o = len(store[0]); add(store, v, t, (k, f, 0))
         for i in range(len(v)): store[0][o + i] = (*store[0][o + i][:4], max(1, int(round((wall + (level if heights is None else heights[i])) * 10))))
 say('tejados de teja', pitched)
@@ -357,7 +340,7 @@ for c, g in layers:
         parts = [q for i in st.query(bx) for q in polys(gt[i].intersection(bx))]
         for q in parts:
             if q.area < 0.05: continue
-            v, t = fan(q); add(tiles.setdefault(key_, dict(wall=[], roof=([], []), ground=([], []), kerb=[]))['ground'], v, t, (c, 0))
+            v, t = plane.fan(q); add(tiles.setdefault(key_, dict(wall=[], roof=([], []), ground=([], []), kerb=[]))['ground'], v, t, (c, 0))
 for ln in lines(road.simplify(0.08).boundary):
     c = np.array(ln.coords)
     for a, b in zip(c, c[1:]):

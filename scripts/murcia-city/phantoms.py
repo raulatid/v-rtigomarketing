@@ -11,7 +11,7 @@ from PIL import Image
 from shapely import STRtree
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
-import canopy, plane
+import canopy, facades, plane
 from retouch import ASPHALT, City, GRASS, OX, OY, ll, lines, polys, q10
 
 Image.MAX_IMAGE_PIXELS = None
@@ -31,14 +31,21 @@ PHANTOMS = (
     *(((x, z), GRASS) for x, z in ((-133.8, 1262.0), (-140.4, 1268.7), (-125.4, 1302.4), (-134.1, 1296.1), (-138.0, 1284.1), (-130.5, 1292.3), (-130.8, 1304.2))),
 )
 SPORTS = dict(soccer=0, futsal=0, tennis=1, padel=2, basketball=3, multi=3, skateboard=5)
-#: Its outline (and its yards), its floors, a spot under the roof of the one it looks like, whose front and paint it takes.
+#: White plates with small square windows, over shops behind a row of pillars.
+PLATES = dict(mat='metal', color='#e0e0de', planta='V', hueco='normal', marco='#4a4640', bajo='soportal', color_bajo='#3a3a3a', cornisa=0)
+#: Its outline (and its yards), its floors, and its front: a record as those of `fachadas.jsonl`, or a spot under the roof of the one it looks like.
 MISSING = (
     # The flats that stood inside the seven floors of that ring: the one in the middle, whole, and the one of the south-west.
     (([(567.9, 407.9), (571.2, 417), (571.7, 416.8), (573, 420.5), (579.2, 418.2), (582.1, 426.3), (577.9, 427.7), (577.4, 426.4), (573.3, 427.9), (579.3, 444.2), (576.8, 445.2), (578.1, 448.9), (577.2, 449.2), (581, 460), (573.6, 462.6), (572, 458.2),
        (567.6, 459.7), (569.2, 464.2), (562.3, 466.7), (557.3, 454.2), (550.9, 456.3), (548, 448.6), (552.2, 447.1), (552.7, 448.3), (556.5, 446.9), (550.8, 430.4), (553.7, 429.4), (548.9, 414.7), (556.4, 412), (558, 416.4), (562.3, 414.9), (560.6, 410.5)],
       [(562.7, 428.6), (559.7, 429.8), (565.6, 446.6), (562.2, 447.8), (564.3, 453.8), (569.3, 452), (567.3, 446), (570.4, 444.9), (564.3, 428), (567.8, 426.6), (565.8, 420.8), (560.4, 422.7)]), 8, (608, 430)),
     (([(512.4, 464.9), (511.3, 461.4), (519.2, 458.7), (520.7, 463.2), (523, 462.4), (525, 468.1), (531.3, 465.8), (531, 464.8), (535.8, 464.3), (539.7, 474.7), (532.8, 477.2), (531.1, 473), (526.5, 474.6), (528.2, 478.9), (521.2, 481.5), (517.4, 470.9), (514.8, 471.8)],), 7, (608, 430)),
+    # The block of the avenue of Alfonso X with Lepanto, whose plot the cadastre keeps for its basement alone, and what stands on its roof.
+    ([(-223.4, -720.8), (-213.5, -723.2), (-197, -726.2), (-196.6, -728), (-183.9, -730.1), (-180.9, -715.5), (-181.3, -713.6), (-182.6, -712.3), (-185, -711.6), (-221, -705.9), (-221.9, -710.9), (-223, -717.8)], 9, PLATES),
+    *((ring, 10, (-190, -717)) for ring in ([(-221.5, -720.6), (-214.8, -722), (-213, -710.5), (-219.7, -709.3)], [(-211, -717.5), (-202, -719.2), (-200.3, -710), (-209.3, -708.3)], [(-197.5, -728), (-191.2, -729.2), (-190, -722), (-196.3, -720.9)])),
 )
+#: Trees of the map and of the photograph that would grow out of a statue: Alfonso X's and the Sardinero's.
+FELLED = ((-176.7, -783.4), (-199, 301.5))
 DRY = 1.2  # metres from a wall or a court to the nearest trunk
 
 def body_at(city, x, z):
@@ -62,13 +69,25 @@ def away(city, body):
         t['roof'] = [t['roof'][k] for k in keep]
         t['tops'] = [struct.pack('<H', at[j]) for j in f if v[j] != body]
 
-def stand(city, rings, floors, like):
-    """One more building, with the front of another: its roof, and walls wherever what is beside it does not reach as high."""
-    g = shapely.geometry.polygon.orient(Polygon(rings[0], rings[1:]).buffer(0), 1.0); body = len(city.sections['buildings']); near = list(city.roofs(g.buffer(4)).values())
-    city.sections['buildings'].append(city.sections['buildings'][body_at(city, *like)]); t = city.tiles[city.at(*g.representative_point().coords[0])]
+def stand(city, orto, rings, floors, front, tile=False):
+    """One more building: its roof, of the colour of the photograph, and walls wherever what is beside it does not reach as high."""
+    outline = Polygon(rings[0], rings[1:]) if isinstance(rings[0], list) else Polygon(rings); near = list(city.roofs(outline.buffer(4)).values()); S = city.sections; body = len(S['buildings'])
+    # What is there already and as tall keeps its place.
+    g = outline.buffer(0).difference(unary_union([p.buffer(0.02, join_style=2) for f, p in near if f >= floors])); g = max(polys(g.buffer(-0.15, join_style=2).buffer(0.15, join_style=2)), key=lambda q: q.area); g = shapely.geometry.polygon.orient(g, 1.0)
+    photo, _ = photograph(orto, box(*g.centroid.buffer(min(6, math.sqrt(g.area) / 4)).bounds), 0); sun = photo.reshape(-1, 3); sun = sun[sun.sum(axis=1) >= np.median(sun.sum(axis=1))]
+    if isinstance(front, dict):
+        record = facades.pack(front, facades.spacing_of(front, 0)); style, seed, card = 2, 0, S['facades'].index(record) if record in S['facades'] else len(S['facades'])
+        if card == len(S['facades']): S['facades'].append(record)
+    else: like = S['buildings'][body_at(city, *front)]; style, seed, card = like[0], like[1], like[2] | like[7] << 8
+    S['buildings'].append(struct.pack('<8B', style, (seed + body * 37) % 256, card & 255, min(255, floors), *(int(v) for v in np.median(sun, axis=0)), card >> 8)); t = city.tiles[city.at(*g.representative_point().coords[0])]
     def tallest(x, z): return max((f for f, p in near if p.contains(Point(x, z))), default=0)
-    v = [p for r in (g.exterior, *g.interiors) for p in r.coords[:-1]]; ends = np.cumsum([len(r.coords) - 1 for r in (g.exterior, *g.interiors)]); o = len(t['roof'])
-    t['roof'] += [struct.pack('<2hH2B', q10(x), q10(z), body, floors, 0) for x, z in v]; t['tops'] += [struct.pack('<H', o + int(k)) for tri in plane.triangulate(np.array(v), ends) for k in tri]
+    def lay(v, tri, heights):
+        o = len(t['roof']); t['roof'] += [struct.pack('<2hH2B', q10(x), q10(z), body, floors, h) for (x, z), h in zip(v, heights)]
+        for a, b, c in tri: t['tops'] += [struct.pack('<H', o + int(k)) for k in ((a, c, b) if (v[b][0] - v[a][0]) * (v[c][1] - v[a][1]) > (v[b][1] - v[a][1]) * (v[c][0] - v[a][0]) else (a, b, c))]
+    if tile:
+        # As in `build_city.py`.
+        for v, tri, heights, level in plane.slopes(g, [p for f, p in near if f >= floors]): lay(v, tri, [max(1, round(((1.0 if floors > 1 else 0.35) + h) * 10)) for h in (heights if heights is not None else [level] * len(v))])
+    else: v, tri = plane.fan(g); lay(v, tri, [0] * len(v))
     n = 0
     for r in (g.exterior, *g.interiors):
         runs = []
@@ -89,7 +108,8 @@ def stand(city, rings, floors, like):
                 if low < floors: city.tiles[city.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)]['wall'].append(struct.pack('<4h2HH3B', *map(q10, (*a, *b)), min(65535, round(u * 100)), min(65535, round(long * 100)), body, low, floors, int(blind))); n += 1
                 u += math.dist(a, b)
             k = j
-    print('levantado', body, 'plantas', floors, 'm2', round(g.area), 'paredes', n)
+    print('levantado', body, 'plantas', floors, 'm2', round(g.area), 'paredes', n, 'tejado', S['buildings'][-1][4:7].hex())
+    return g
 
 def relay(city, region, kind):
     """That ground is of another kind now, with a kerb round it if cars go on it."""
@@ -154,6 +174,7 @@ if __name__ == '__main__':
     for region, ground in found:
         # What another building covers keeps what it had.
         if ground is not None: relay(city, region.buffer(0.05, join_style=2), ground)
-    for rings, floors, like in MISSING: stand(city, rings, floors, like)
+    risen = unary_union([*(stand(city, orto, *row) for row in MISSING), *(Point(p).buffer(0.2) for p in FELLED)]); T = city.sections['trees']; felled = [i for i, r in enumerate(T) if risen.dwithin(Point(*(v / 10 for v in struct.unpack_from('<2h', r))), 0.4)]
+    city.sections['trees'] = [r for i, r in enumerate(T) if i not in set(felled)]; city.index['mapped'] -= sum(i < city.index['mapped'] for i in felled); print('árboles que estaban en un tejado o en una estatua', len(felled))
     for region, ground in found: print('árboles', trees(city, orto, region, courts(city, osm, orto, region), rng))
     city.save()

@@ -34,6 +34,7 @@ import { santaClara } from './santaClara'
 import { CLAY, ridged, riverTiles, RING_TILES, tiles, TORNEL_TILES, TOWERS_HOUSES, TOWERS_TILES } from './tiles'
 import { folded } from './folded'
 import { laFama } from './laFama'
+import { leonMagno } from './leonMagno'
 import { libertad } from './libertad'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
@@ -91,7 +92,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? [])
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
-      if (name === 'almacenes') { planters(m); libertad(m) }
+      if (name === 'almacenes') { planters(m); libertad(m); leonMagno(m) }
       for (const beside of Object.keys(JOINED)) if (JOINED[beside] === name && index.plans[beside]) BUILDERS[beside]!(m, index.plans[beside][0]!, index.courts[beside] ?? [])
     })
   }
