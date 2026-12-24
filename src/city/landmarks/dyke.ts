@@ -52,7 +52,7 @@ function stretch(m: Mason, a: Point, b: Point, l: number, before: number): void 
         const top = DYKE + 0.52
         side(m, from, to, DYKE, top - 0.12, edge, out, south ? OCHRE : RUBBLE)
         side(m, from, to, DYKE, top - 0.12, edge - out * 0.18, -out, OCHRE)
-        m.box(from, to, top - 0.12, top, edge - 0.24, edge + 0.24, COPING)
+        m.block(from, to, top - 0.12, top, edge - 0.24, edge + 0.24, COPING)
         railing(m, from + 0.4, to - 0.4, top, 0.62, edge)
         for (const u of [from, to]) if (u > 0.1 && u < l - 0.1) pier(m, u, edge)
       }
@@ -149,7 +149,9 @@ function entrance(m: Mason): void {
     for (let i = 0; i < n; i += 1) { const off = -half + (2 * i + 1) * w, at: Point = [gate[0] + axis[1] * off, gate[1] - axis[0] * off]; m.at(at, [at[0] + axis[1], at[1] - axis[0]]); block(w, first + (k + 1) * rise, u, off, true) }
   }
   m.at(gate, mid)
-  const floor = (u0: number, u1: number, d0: number, d1: number, y: number, p: Paint, shade = 1): void => m.quad([u0, y, d1], [u1, y, d1], [u1, y, d0], [u0, y, d0], p, 0.5, shade, [swept(d1), swept(d1), swept(d0), swept(d0)])
+  // Past the middle it is round, as far as the last step.
+  const hem = (u: number, d: number): number => { const r = u < l ? half : Math.sqrt(Math.max(0, (half - tread) ** 2 - (u - l) ** 2)); return Math.max(-r, Math.min(r, d)) }
+  const floor = (u0: number, u1: number, d0: number, d1: number, y: number, p: Paint, shade = 1): void => m.quad([u0, y, hem(u0, d1)], [u1, y, hem(u1, d1)], [u1, y, hem(u1, d0)], [u0, y, hem(u0, d0)], p, 0.5, shade, [swept(d1), swept(d1), swept(d0), swept(d0)])
   // Slabs of grey limestone, framed and crossed by ribbons of white marble.
   const paved = (u0: number, u1: number, y: number): void => {
     const nu = Math.max(1, Math.round((u1 - u0) / 0.86)), nd = 16, su = (u1 - u0) / nu, sd = (2 * half) / nd
@@ -158,8 +160,9 @@ function entrance(m: Mason): void {
     for (let j = 1; j < nd; j += 1) floor(u0, u1, -half + j * sd - 0.008, -half + j * sd + 0.008, y + 0.006, JOINT)
   }
   const back = 4.6 - 3 * tread
-  paved(4.6, l + half - 2.2, first)
-  paved(-0.4, back - tread, first + 4 * rise)
+  paved(4.6, l - 0.01, first)
+  paved(l, l + half - tread, first)
+  paved(-0.4, back - tread, first + 4 * rise + 0.02)
   for (const u of [5.2, l - 2.6, l + 1.4]) floor(u, u + 0.34, -half, half, first + 0.012, MARBLE)
   for (const d of [-half + 1.1, -0.17, half - 1.44]) floor(4.6, l + half - 4, d, d + 0.34, first + 0.014, MARBLE)
   for (const s of [-1, 1]) {

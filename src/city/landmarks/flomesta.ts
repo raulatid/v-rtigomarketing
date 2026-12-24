@@ -225,7 +225,7 @@ function convalecencia(m: Mason): void {
       const l = m.at(F.at(a[0], a[1]), F.at(b[0], b[1]))
       m.panel(0, l, 0, C.eaves + 0.1, 0, BUFF)
       closer(m, 1, () => { for (const y of [6.6, 11.2]) for (const k of [0.3, 0.7]) m.box(l * k - 0.45, l * k + 0.45, y, y + 1.8, 0, 0.04, VOID) })
-      m.box(0, l, C.eaves + 0.1, C.eaves + 0.75, -0.25, 0, LIME)
+      m.block(0, l, C.eaves + 0.1, C.eaves + 0.75, -0.25, 0, LIME)
     }
     m.slab([F.at(u0, d1), F.at(u1, d1), F.at(u1, d0), F.at(u0, d0)], 0.1, VOID)
   }

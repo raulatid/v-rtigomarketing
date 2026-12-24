@@ -54,7 +54,7 @@ function deck(m: Mason, ring: readonly Point[], y: number, p: Paint): void {
 }
 function parapet(m: Mason, a: Point, b: Point, y: number, p: Paint, h = 0.9): void {
   const l = m.at(a, b)
-  m.box(0, l, y + h - 0.16, y + h, -0.25, 0.08, p)
+  m.block(0, l, y + h - 0.16, y + h, -0.25, 0.08, p)
   m.quad([l, y, -0.22], [0, y, -0.22], [0, y + h - 0.16, -0.22], [l, y + h - 0.16, -0.22], p)
 }
 
@@ -80,7 +80,7 @@ function entrance(m: Mason): void {
   closer(m, 1, () => {
     for (const [a, b] of [[[880, -760.5], [889.5, -757.6]], [[906.5, -761], [921, -764.6]]] as const) {
       const w = m.at(a, b)
-      m.box(0, w, 0, 0.95, -2.2, 0, CREAM)
+      m.block(0, w, 0, 0.95, -2.2, 0, CREAM)
     }
   })
   for (const [x, z, h] of [[884.2, -760.4, 11.5], [886.6, -761, 6.4], [881.8, -761.2, 5.2], [910.2, -763.4, 11], [915.4, -764.8, 9.6]] as const) palm(m, x, z, h)

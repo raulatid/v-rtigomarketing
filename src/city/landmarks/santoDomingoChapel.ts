@@ -137,7 +137,7 @@ function arch(m: Mason): void {
     f.stand(m, west ? 'back' : 'front', 0, l, -deep, 0)
     m.weather = { cell: 1.25, at: weathered({ lamps: [0.4, l - 0.4], levels: [0, 5.6], ledges: [5.4, 8.5, 11.2], dirt: 1 }) }
     const wall = west ? SALMON : RED, half = 1.42, spring = 3.2
-    way(m, l, half, spring, 5.5, deep, west ? GREY : COURSES)
+    way(m, l, half, spring, 5.5, deep / 2, west ? GREY : COURSES)
     m.arch(l / 2, spring, half, half, 0.34, 0, 0.12, STONE)
     for (const s of [-1, 1]) m.box(l / 2 + s * (half + 0.17) - 0.17, l / 2 + s * (half + 0.17) + 0.17, 0, spring, 0, 0.12, STONE)
     belt(m, 0, l, 5.4)

@@ -111,7 +111,7 @@ function corner(m: Mason): void {
   m.quad([0, low, 0], [d1 - mid, low, 0], [d1 - mid, high, 0], [d1 - mid, high, 0], PALE)
   // Shutters of brown wood, a balcony door among them, two holes under the eaves and an old arch at the foot.
   for (const [u, w, y0, y1, back] of [[3.7, 1.3, 3.8, 5.5, SHUTTERS], [5.7, 0.85, 4.4, 5.4, SHUTTERS], [7.3, 1.25, 3.6, 5.5, SHUTTERS], [8.8, 0.75, 7.9, 8.7, VOID], [12.5, 1, 8.9, 10, VOID]] as const) shutter(m, u, w, y0, y1, back, PALE)
-  closer(m, 1, () => { m.disc(6.9, 1.5, 0.95, 0.04, VOID, 0.4, 12); m.panel(5.95, 7.85, 0, 1.5, 0.04, VOID, 0.4) })
+  closer(m, 1, () => { m.disc(6.9, 1.5, 0.95, 0.07, VOID, 0.4, 12); m.panel(5.95, 7.85, 0, 1.5, 0.04, VOID, 0.4) })
   l = c.stand(m, 'front', u0, u1, d0, d1)
   lit(m, l, [0], [low], 4.4, 4.8, 1.1)
   m.panel(0, l, 0, low, 0, PALE)

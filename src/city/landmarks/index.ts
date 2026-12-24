@@ -38,6 +38,7 @@ import { libertad } from './libertad'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
+import { works } from './works'
 import { zaraiche } from './zaraiche'
 
 const BUILDERS: Record<string, (m: Mason, plan: readonly Point[], courts: readonly (readonly Point[])[]) => void> = {
@@ -104,6 +105,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m) })
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
+  carve('obras', works)
   carve('ribera', riverside)
   carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []) })
   carve('fuentes', (m) => fountains(m, index.fountains))

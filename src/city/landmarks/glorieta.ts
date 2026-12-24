@@ -309,18 +309,19 @@ function terrace(m: Mason): void {
   home(m)
   const u0 = -89, u1 = -59, d0 = 1.4, d1 = 7.2, red = paint(0x8e2f2c, 'plaster'), slab = paint(0xb5b6b4, 'plaster')
   m.flood = { colour: [0.3, 0.22, 0.13], from: [0], reach: 4 }
-  m.box(u0, u1, 0, 0.36, d0, d1, KERB)
+  m.block(u0, u1, 0, 0.36, d0, d1, KERB)
   for (let i = 0; i < 15; i += 1) for (let k = 0; k < 3; k += 1) { const u = u0 + i * 2, d = d0 + k * 1.93; m.quad([u, 0.375, d + 1.93], [u + 2, 0.375, d + 1.93], [u + 2, 0.375, d], [u, 0.375, d], (i + k) % 2 ? ROSE : PALE, 0.5, 1, TRODDEN) }
   for (const d of [d0, d1]) for (let u = u0; u <= u1 + 0.1; u += 7.5) {
-    m.box(u - 0.42, u + 0.42, 0, 0.5, d - 0.42, d + 0.42, KERB)
-    m.box(u - 0.32, u + 0.32, 0.5, 1.5, d - 0.32, d + 0.32, KERB)
-    m.box(u - 0.42, u + 0.42, 1.5, 1.66, d - 0.42, d + 0.42, KERB)
+    m.block(u - 0.42, u + 0.42, 0, 0.5, d - 0.42, d + 0.42, KERB)
+    m.block(u - 0.32, u + 0.32, 0.5, 1.5, d - 0.32, d + 0.32, KERB)
+    m.block(u - 0.42, u + 0.42, 1.5, 1.66, d - 0.42, d + 0.42, KERB)
     m.turned(u, d, 1.66, [[0.12, 0], [0.09, 0.08], [0.26, 0.28], [0.26, 0.42], [0.1, 0.58], [0, 0.6]], PINK, 9)
-    if (u + 7.5 <= u1 + 0.1) { m.box(u + 0.42, u + 7.08, 0.36, 0.7, d - 0.16, d + 0.16, KERB); bars(m, u + 0.42, u + 7.08, 0.7, 0.62, d) }
+    if (u + 7.5 <= u1 + 0.1) { m.block(u + 0.42, u + 7.08, 0.36, 0.7, d - 0.16, d + 0.16, KERB); bars(m, u + 0.42, u + 7.08, 0.7, 0.62, d) }
   }
   m.at([-254, 107.2], [-242, 108.2])
   m.flood = { colour: [0.7, 0.55, 0.36], from: [0], reach: 5 }
   m.box(-0.3, 12.3, 3.1, 3.4, -1.5, 1.5, slab)
+  m.back(-0.3, 12.3, 3.1, 3.4, -1.5, slab)
   for (const u of [1.5, 4.5, 7.5, 10.5]) m.turned(u, 0, 0, [[0.16, 0], [0.16, 3.1]], red, 9)
   home(m)
 }

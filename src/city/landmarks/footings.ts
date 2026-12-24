@@ -6,10 +6,19 @@ import { ZARAICHE } from './dials'
 import type { Point } from './mason'
 import { SQUARE_SOLIDS } from './santoDomingoPlan'
 import { triangles } from './triangles'
+import { WORKS_FEET, WORKS_WALLS } from './worksPlan'
 
 /** The fence of the bullring: its end by the avenue, its corner and its end by the lane (`bullring.ts`). */
 export const FORECOURT: readonly [Point, Point, Point] = [[485.2, -73], [502.3, -42], [536.8, -52.4]]
 
+/** Where the motorway goes over a street (OpenStreetMap): on the ground here, but nobody parks or walks across it. */
+const OVERPASSES: readonly (readonly Point[])[] = [
+  [[-1009, 225], [-964, 293], [-906, 375], [-886, 362], [-943, 280], [-988, 212]],
+  [[-880, 367], [-871, 364], [-877, 345], [-876, 306], [-869, 280], [-878, 277], [-888, 315], [-888, 337]],
+  [[-790, 552], [-749, 641], [-725, 632], [-768, 541]],
+  [[-702, 1228], [-675, 1147], [-658, 1039], [-657, 904], [-684, 905], [-685, 1040], [-701, 1142], [-726, 1218]],
+  [[-1524, -642], [-1471, -679], [-1479, -690], [-1531, -653]],
+]
 /** The feet of all of them, on the map of what cannot be ridden or walked through. */
 export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   // The Banco de España's plan counts the vault under the pavement: there one walks.
@@ -25,6 +34,10 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   stand([ZARAICHE.west, ZARAICHE.east, ZARAICHE.back, ZARAICHE.home], mask)
   // What the fence of the bullring closes, as far as its wall.
   stand([...FORECOURT, [527, -70], [495, -76]], mask)
+  for (const ring of OVERPASSES) stand(ring, mask)
+  // The chimneys, the fountains and the pedestals.
+  for (const [x, z, r] of WORKS_FEET) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
+  for (const ring of WORKS_WALLS) stand(ring, mask)
   // The planters, the stands and the fence of Santo Domingo.
   for (const ring of SQUARE_SOLIDS) stand(ring, mask)
   // The Malecón is a wall as wide as a street.

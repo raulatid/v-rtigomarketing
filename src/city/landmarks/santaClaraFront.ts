@@ -77,9 +77,8 @@ function flanks(m: Mason, f: Frame): void {
     ledge(m, 0, l, CROWN, LOFT - CROWN)
     // The parapet of the terrace behind the towers, seen from both sides.
     const [a, b] = back ? [0, l] : side === 'right' ? [TOWER, l] : [0, l - TOWER]
-    m.box(a, b, LOFT, LOFT + 0.95, -0.22, 0, PLASTER)
-    m.quad([b, LOFT, -0.22], [a, LOFT, -0.22], [a, LOFT + 0.95, -0.22], [b, LOFT + 0.95, -0.22], PLASTER)
-    m.box(a, b, LOFT + 0.95, LOFT + 1.07, -0.28, 0.06, OCHRE)
+    m.block(a, b, LOFT, LOFT + 0.95, -0.22, 0, PLASTER)
+    m.block(a, b, LOFT + 0.95, LOFT + 1.07, -0.28, 0.06, OCHRE)
   }
 }
 

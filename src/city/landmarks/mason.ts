@@ -235,14 +235,29 @@ export class Mason {
   }
 
   /** A block standing out from the wall; its back is never seen. */
+  /** The side that looks away from the street, from the ground of `d`. */
+  back(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, shade = 1): void {
+    this.quad([u1, y0, d], [u0, y0, d], [u0, y1, d], [u1, y1, d], p, 0.5, shade)
+  }
+  /** Against a wall: what it is fixed to is not drawn. */
   box(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade = 1): void {
     this.slight = SLIGHT
+    this.hull(u0, u1, y0, y1, d0, d1, p, shade)
+    this.quad([u0, y0, d0], [u1, y0, d0], [u1, y0, d1], [u0, y0, d1], p, 0.5, shade * 0.8)
+    this.slight = 0.1
+  }
+  /** Standing on something and seen from all round: a back, and no underside, which would fight with what it stands on. */
+  block(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade = 1): void {
+    this.slight = SLIGHT
+    this.hull(u0, u1, y0, y1, d0, d1, p, shade)
+    this.back(u0, u1, y0, y1, d0, p, shade)
+    this.slight = 0.1
+  }
+  private hull(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade: number): void {
     this.panel(u0, u1, y0, y1, d1, p, 0.5, shade)
     this.quad([u0, y0, d0], [u0, y0, d1], [u0, y1, d1], [u0, y1, d0], p, 0.5, shade)
     this.quad([u1, y0, d1], [u1, y0, d0], [u1, y1, d0], [u1, y1, d1], p, 0.5, shade)
     this.quad([u0, y1, d1], [u1, y1, d1], [u1, y1, d0], [u0, y1, d0], p, 0.5, shade)
-    this.quad([u0, y0, d0], [u1, y0, d0], [u1, y0, d1], [u0, y0, d1], p, 0.5, shade * 0.8)
-    this.slight = 0.1
   }
 
   /** A moulding: a profile of (out, up) steps, bottom to top, run along the wall and closed at both ends. From afar, only its steps from `bold` on. */
@@ -408,7 +423,9 @@ export class Mason {
   pediment(u0: number, u1: number, y: number, h: number, d: number, out: number, p: Paint, field: Paint): void {
     const m = (u0 + u1) / 2, t = Math.min(0.55, h * 0.24), { least } = this
     if (!least && h < 0.7) this.least = 1
-    this.quad([u0, y, d], [u1, y, d], [m, y + h, d], [m, y + h, d], field)
+    // Clear of the wall it leans on, which is often in that very plane.
+    const f = d + Math.min(0.12, out * 0.3)
+    this.quad([u0, y, f], [u1, y, f], [m, y + h, f], [m, y + h, f], field)
     for (const [ua, ub] of [[u0, m], [m, u1]] as const) {
       const ya = ua === u0 ? y : y + h, yb = ub === u1 ? y : y + h
       this.quad([ua, ya, d + out], [ub, yb, d + out], [ub, yb + t, d + out], [ua, ya + t, d + out], p)
@@ -433,11 +450,11 @@ export class Mason {
     const turned: Paint = { rgb: p.rgb, kind: KINDS.baluster }
     for (let i = 0; i <= n; i += 1) {
       const u = u0 + i * step
-      this.box(u - 0.3, u + 0.3, y, y + h * 1.08, d - 0.5, d, p)
+      this.block(u - 0.3, u + 0.3, y, y + h * 1.08, d - 0.5, d, p)
       if (finial) this.turned(u, d - 0.25, y + h * 1.08, [[0.24, 0], [0.1, finial * 0.12], [0.24, finial * 0.35], [0.2, finial * 0.6], [0.06, finial * 0.75], [0.1, finial * 0.88], [0, finial]], p, 7)
       if (i === n) break
-      this.box(u + 0.3, u + step - 0.3, y, y + h * 0.16, d - 0.42, d - 0.06, p)
-      this.box(u + 0.3, u + step - 0.3, y + h * 0.84, y + h, d - 0.42, d - 0.06, p)
+      this.block(u + 0.3, u + step - 0.3, y, y + h * 0.16, d - 0.42, d - 0.06, p)
+      this.block(u + 0.3, u + step - 0.3, y + h * 0.84, y + h, d - 0.42, d - 0.06, p)
       this.panel(u + 0.3, u + step - 0.3, y + h * 0.16, y + h * 0.84, d - 0.24, turned)
     }
   }

@@ -62,7 +62,7 @@ function pale(m: Mason, a: Point, b: Point, modules: number): void {
   const n = modules * 2, deep = 1.5
   m.wall(0, l, five, TOP, -deep, SHADE, Array.from({ length: n }, (_, i): Opening => ({ u: ((i + 0.5) * l) / n, y0: five + 0.1, y1: TOP - 0.4, w: (l / n) * 0.72, joinery: BROWN })))
   m.box(0, l, five - 0.1, five + 1.05, -0.12, 0.4, RUST)
-  m.quad([0, five + 1.05, -deep], [l, five + 1.05, -deep], [l, five + 1.05, 0], [0, five + 1.05, 0], SHADE, 0.5, 0.5, [DOWN, DOWN, DOWN, DOWN])
+  m.quad([0, five + 1.05, -deep], [l, five + 1.05, -deep], [l, five + 1.05, -0.12], [0, five + 1.05, -0.12], SHADE, 0.5, 0.5, [DOWN, DOWN, DOWN, DOWN])
   for (let i = 0; i <= n; i += 1) { const u = Math.min(l - 0.22, (i * l) / n); m.box(u, u + 0.22, five + 1.05, TOP, -0.05, 0.17, BROWN) }
   m.quad([0, EAVES - 0.1, -deep], [l, EAVES - 0.1, -deep], [l, EAVES - 0.1, 0], [0, EAVES - 0.1, 0], BROWN, 0.5, 0.75)
 }

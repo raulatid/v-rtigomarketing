@@ -25,11 +25,11 @@ function body(m: Mason, ring: readonly Point[], top: number, wall: Paint, roof: 
   for (const [a, b] of sides(ring)) {
     if (fronts.some(([p, q]) => same(a, p) && same(b, q))) continue
     const l = m.at(a, b)
-    m.panel(0, l, from, top, 0, wall)
+    m.panel(0, l, from, top, -0.04, wall) // two houses lean on one line
     // Behind, the windows of the yards: with nothing round them, that is how they are.
     if (l > 4.5) for (let y = from + 0.75; y < top - 2.6; y += STOREY) for (let k = 0, n = Math.floor(l / 3.4); k < n; k += 1) {
       const u = ((k + 0.5) * l) / n + (m.random() - 0.5) * 0.6, w = 0.45 + 0.25 * m.random(), o = { u, y0: y, y1: y + 1.35, w: w * 2 }
-      closer(m, 1, () => { m.glaze(o, () => m.panel(u - w, u + w, o.y0, o.y1, 0.02, GLASS, m.random())); m.box(u - w - 0.06, u + w + 0.06, y - 0.1, y, 0, 0.1, PALE) })
+      closer(m, 1, () => { m.glaze(o, () => m.panel(u - w, u + w, o.y0, o.y1, -0.01, GLASS, m.random())); m.box(u - w - 0.06, u + w + 0.06, y - 0.1, y, -0.04, 0.08, PALE) })
     }
   }
   m.slab(ring, top - 0.45, roof, 0.8)
@@ -60,7 +60,7 @@ function byTheNave(m: Mason): void {
   // The tiles of its eaves, and the attic behind them.
   for (const [a, b] of fronts) { const l = m.at(a, b); m.quad([-0.4, top + 0.62, 0.85], [l + 0.4, top + 0.62, 0.85], [l, top + 1.1, -0.9], [0, top + 1.1, -0.9], TILE) }
   const attic: Point[] = [[-116.6, -292.2], [-118.9, -300.8], [-123.5, -299.7], [-131.4, -298.3], [-129.3, -290.8]]
-  for (const [a, b] of sides(attic)) { const l = m.at(a, b), n = Math.floor(l / 3); m.wall(0, l, top, 17.2, 0, RENDER, Array.from({ length: n }, (_, i): Opening => ({ u: ((i + 0.5) * l) / n, y0: 15, y1: 16.4, w: 1, joinery: SASH }))); m.cornice(0, l, 17, 0.35, 0.3, CREAM) }
+  for (const [a, b] of sides(attic)) { const l = m.at(a, b), n = Math.floor(l / 3); m.wall(0, l, top, 17.2, 0, RENDER, Array.from({ length: n }, (_, i): Opening => ({ u: ((i + 0.5) * l) / n, y0: 15, y1: 16.4, w: 1, joinery: SASH }))); m.cornice(0, l, 17, 0.35, 0.3, CREAM); m.back(0, l, 17.1, 17.35, 0, CREAM) }
   m.slab(attic, 17.1, TERRACE, 0.75)
 }
 
@@ -153,7 +153,7 @@ function school(m: Mason): void {
   roof([-111.8, -368], [-113.2, -374.5], 11.9, low, 2.1)
   // The classrooms at the back, one floor.
   const back: Point[] = [[-117.8, -346.9], [-116, -340.2], [-131.2, -336.2], [-133.9, -346.8], [-118.9, -350.9]]
-  for (const [a, b] of sides(back)) { const w = m.at(a, b), n = Math.floor(w / 3.6); m.wall(0, w, 0, 4.5, 0, brick, Array.from({ length: n }, (_, i): Opening => ({ u: ((i + 0.5) * w) / n, y0: 1.3, y1: 3.3, w: 1.9, joinery: SASH }))); m.cornice(0, w, 4.35, 0.3, 0.3, CREAM) }
+  for (const [a, b] of sides(back)) { const w = m.at(a, b), n = Math.floor(w / 3.6); m.wall(0, w, 0, 4.5, 0, brick, Array.from({ length: n }, (_, i): Opening => ({ u: ((i + 0.5) * w) / n, y0: 1.3, y1: 3.3, w: 1.9, joinery: SASH }))); m.cornice(0, w, 4.35, 0.3, 0.3, CREAM); m.back(0, w, 4.5, 4.65, 0, CREAM) }
   m.slab(back, 4.5, PALE)
 }
 

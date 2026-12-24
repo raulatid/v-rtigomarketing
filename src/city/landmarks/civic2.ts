@@ -634,7 +634,7 @@ function modernWing(m: Mason, u0: number, u1: number, top: number, brick: Paint,
 function campuzanoRoofs(m: Mason, brick: Paint, party: Paint): void {
   const y = C.tile, sheet = paint(0x5b5966, 'plaster'), pale = paint(0xc9c5bb, 'plaster')
   m.flood = UNLIT
-  m.slab([[-189.9, -257.2], [-211.2, -261.5], [-211.2, -253], [-207.6, -253.1], [-206.6, -242.8], [-188.6, -242.8]], C.strip, pale)
+  m.slab([[-189.9, -257.2], [-211.2, -261.5], [-211.2, -253], [-207.6, -253.1], [-206.6, -242.8], [-188.6, -242.8]], C.strip - 0.05, pale)
   // Tiles on the wing over the square and, narrower, on the one along Calle Alfaro.
   roof(m, [[-188.9, -257.9], [-188.3, -249.6], [-211.2, -254], [-211.05, -262.3]], y + 0.02, 1.7, TILE, 0.12, party)
   roof(m, [[-194.9, -252.4], [-188.5, -251.6], [-187.6, -242.6], [-193.8, -243.1]], y + 0.01, 1.2, TILE, 0, party)

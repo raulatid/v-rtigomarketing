@@ -35,8 +35,8 @@ export function fountains(m: Mason, basins: readonly (readonly Point[])[]): void
     m.flood = { colour: [0.85, 0.75, 0.62], from: [0], reach: 4 }
     for (const [a, b] of sides(ring)) {
       const l = m.at(a, b)
-      m.box(-0.04, l + 0.04, 0, 0.5, -0.34, 0, STONE)
-      m.box(-0.08, l + 0.08, 0.5, 0.6, -0.42, 0.08, STONE)
+      m.block(-0.04, l + 0.04, 0, 0.5, -0.34, 0, STONE)
+      m.block(-0.08, l + 0.08, 0.5, 0.6, -0.42, 0.08, STONE)
     }
     m.slab(ring, 0.42, WATER)
     const { cx, cz, far, near, angle } = basinOf(ring)
@@ -119,9 +119,9 @@ function petunias(m: Mason): void {
   }
 }
 
-type Spot = readonly [number, number, number]
+export type Spot = readonly [number, number, number]
 /** A round member between two points, thick `r0` at one and `r1` at the other. */
-function limb(m: Mason, a: Spot, b: Spot, r0: number, r1: number, p: Paint, n = 7): void {
+export function limb(m: Mason, a: Spot, b: Spot, r0: number, r1: number, p: Paint, n = 7): void {
   const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, l = Math.hypot(...e), w = [e[0] / l, e[1] / l, e[2] / l] as const
   const side = Math.hypot(w[1], w[2]) || 1, u = [0, w[2] / side, -w[1] / side] as const
   const v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]] as const

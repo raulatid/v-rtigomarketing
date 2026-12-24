@@ -759,12 +759,13 @@ function arches(m: Mason, u: number, n: number, y: number, plain = false): void 
 /** Cornice and balustrade of the long fronts. */
 function skyline(m: Mason, u0: number, u1: number): void {
   m.mould(u0, u1, CROWN, [[0, 0], [0.12, 0.08], [0.12, 0.2], [0.55, 0.34], [0.62, 0.5], [0, 0.54]], SCROLL)
+  m.back(u0, u1, CROWN, CROWN + 0.54, 0, SCROLL)
   const n = Math.max(1, Math.round((u1 - u0) / 5.4)), step = (u1 - u0) / n, y = CROWN + 0.5
   for (let i = 0; i < n; i += 1) {
     const l = u0 + i * step
-    m.box(l, l + 1.5, y, y + 0.95, -0.1, 0.12, SCROLL)
-    m.box(l + 1.5, l + step, y, y + 0.16, -0.1, 0.08, SCROLL)
-    m.box(l + 1.5, l + step, y + 0.78, y + 0.95, -0.1, 0.1, SCROLL)
+    m.block(l, l + 1.5, y, y + 0.95, -0.1, 0.12, SCROLL)
+    m.block(l + 1.5, l + step, y, y + 0.16, -0.1, 0.08, SCROLL)
+    m.block(l + 1.5, l + step, y + 0.78, y + 0.95, -0.1, 0.1, SCROLL)
     m.panel(l + 1.5, l + step, y + 0.16, y + 0.78, 0, { rgb: SCROLL.rgb, kind: 6 })
   }
 }
@@ -879,7 +880,7 @@ function belvedere(m: Mason, corner: Point, plan: readonly Point[]): void {
       m.panel(0, L, CROWN, base, 0, IVORY)
       arches(m, L / 2, 2, 15, true)
       m.mould(-0.6, L + 0.6, base, [[0, 0], [0.12, 0.26], [0.62, 0.46], [0.7, 0.7], [0, 0.75]], SCROLL)
-      m.box(0, L, base + 0.75, base + 1.6, -0.1, 0.1, SCROLL)
+      m.block(0, L, base + 0.75, base + 1.6, -0.1, 0.1, SCROLL)
     }
   }
   m.flood = UNLIT
@@ -890,8 +891,8 @@ function belvedere(m: Mason, corner: Point, plan: readonly Point[]): void {
     tier(m, 0, L, base + 0.7, 21.6, 0, SCROLL, [hole(L / 2, 19.3, 20.9, 1.7, 0.85, OAK, 0.25)])
     m.arch(L / 2, 20.05, 0.85, 0.85, 0.22, 0, 0.1, IVORY, 8)
     m.mould(-0.45, L + 0.45, 21.6, [[0, 0], [0.12, 0.2], [0.42, 0.34], [0.48, 0.52], [0, 0.56]], SCROLL)
-    m.box(0, L, 22.15, 22.3, -0.12, 0.08, SCROLL)
-    m.box(0, L, 22.75, 22.9, -0.12, 0.1, SCROLL)
+    m.block(0, L, 22.15, 22.3, -0.12, 0.08, SCROLL)
+    m.block(0, L, 22.75, 22.9, -0.12, 0.1, SCROLL)
     m.panel(0, L, 22.3, 22.75, 0, { rgb: SCROLL.rgb, kind: 6 })
   }
   m.slab(body, 22.1, FLAT)

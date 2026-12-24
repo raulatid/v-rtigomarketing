@@ -38,9 +38,8 @@ function lining(m: Mason, ring: readonly Point[], draw: (length: number) => void
 }
 function chimney(m: Mason, x: number, z: number, y: number, p: Paint, cap: Paint): void {
   world(m)
-  m.box(x - 0.55, x + 0.55, y - 1.5, y + 1.5, z - 0.4, z + 0.4, p)
-  m.quad([x + 0.55, y - 1.5, z - 0.4], [x - 0.55, y - 1.5, z - 0.4], [x - 0.55, y + 1.5, z - 0.4], [x + 0.55, y + 1.5, z - 0.4], p)
-  m.box(x - 0.7, x + 0.7, y + 1.5, y + 1.72, z - 0.55, z + 0.55, cap)
+  m.block(x - 0.55, x + 0.55, y - 1.5, y + 1.5, z - 0.4, z + 0.4, p)
+  m.block(x - 0.7, x + 0.7, y + 1.5, y + 1.72, z - 0.55, z + 0.55, cap)
 }
 /** A block that stands on a roof, seen from every side. */
 function block(m: Mason, [a, b, c, d]: readonly [Point, Point, Point, Point], y0: number, y1: number, wall: Paint, top: Paint): void {
@@ -96,7 +95,7 @@ function machine(m: Mason, x: number, z: number, y: number, w: number, d: number
   const shell = paint(0xb4b7b6, 'plaster'), slats = paint(0x4c5052, 'plaster')
   block(m, [[x, z], [x + w, z], [x + w, z + d], [x, z + d]], y + 0.2, y + h, shell, shell)
   world(m)
-  m.box(x + 0.1, x + w - 0.1, y, y + 0.2, z + 0.15, z + d - 0.15, IRON)
+  m.block(x + 0.1, x + w - 0.1, y, y + 0.2, z + 0.15, z + d - 0.15, IRON)
   m.panel(x + 0.15, x + w - 0.15, y + 0.4, y + h - 0.2, z + d + 0.01, slats)
   for (let f = 0; f < Math.max(1, Math.round(w / 1.5)); f += 1) { const u = x + (w * (f + 0.5)) / Math.max(1, Math.round(w / 1.5)); m.turned(u, z + d / 2, y + h, [[0.5, 0], [0.5, 0.16], [0.42, 0.16], [0.4, 0.06], [0, 0.07]], slats, 10) }
 }
@@ -108,8 +107,7 @@ function parapet(m: Mason, line: readonly Point[], y: number, h: number, p: Pain
     const l = m.at(a, b)
     m.panel(0, l, y, y + h, 0.13, p)
     m.quad([l, y, -0.13], [0, y, -0.13], [0, y + h, -0.13], [l, y + h, -0.13], p)
-    m.box(-0.13, l + 0.13, y + h, y + h + 0.1, -0.2, 0.2, cap)
-    m.quad([l + 0.13, y + h, -0.2], [-0.13, y + h, -0.2], [-0.13, y + h + 0.1, -0.2], [l + 0.13, y + h + 0.1, -0.2], cap)
+    m.block(-0.13, l + 0.13, y + h, y + h + 0.1, -0.2, 0.2, cap)
   })
 }
 
@@ -170,10 +168,10 @@ export function townHallRoof(m: Mason, y: number): void {
   block(m, [[-131.6, 103], [-127, 103], [-127, 107], [-131.6, 107]], y, y + 2.7, salmon, terrace)
   world(m)
   m.panel(-130.2, -129.1, y, y + 2.1, 107.02, paint(0x4a5a52, 'wood'))
-  m.box(-131.8, -126.8, y + 2.7, y + 2.86, 102.8, 107.2, STONE)
+  m.block(-131.8, -126.8, y + 2.7, y + 2.86, 102.8, 107.2, STONE)
   for (const [x, z, w, d, h] of [[-139.4, 103, 3, 1.4, 1.5], [-139.4, 105.4, 3, 1.4, 1.5], [-144.6, 109.8, 1.6, 1.2, 1.3], [-142.2, 109.9, 1.6, 1.2, 1.3], [-124.6, 108.2, 1.5, 1.2, 1.3], [-124.9, 85.2, 1.6, 1.3, 1.3], [-129.6, 87.8, 1.5, 1.2, 1.2], [-122.8, 90.4, 1.4, 1.1, 1.2]] as const) machine(m, x, z, y, w, d, h)
   // A duct from the machines to the yard, and two masts.
   world(m)
-  m.box(-146.2, -139.4, y + 0.5, y + 0.95, 103.4, 103.9, paint(0xa4a8a8, 'plaster'))
+  m.block(-146.2, -139.4, y + 0.5, y + 0.95, 103.4, 103.9, paint(0xa4a8a8, 'plaster'))
   for (const [x, z, h] of [[-134.4, 104.4, 5.2], [-157.5, 111, 3.6]] as const) { m.turned(x, z, y, [[0.05, 0], [0.035, h]], IRON, 5); for (let k = 0; k < 4; k += 1) m.box(x - 0.6 + k * 0.08, x + 0.6 - k * 0.08, y + h - 0.2 - k * 0.32, y + h - 0.16 - k * 0.32, z - 0.02, z + 0.02, IRON) }
 }

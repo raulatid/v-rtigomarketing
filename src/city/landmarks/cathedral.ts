@@ -463,6 +463,7 @@ function body(m: Mason, plan: readonly Point[]): void {
     m.wall(0, l, 0, low, 0, STONE, l > 4 ? Array.from({ length: bays }, (_, i) => ({ u: ((i + 0.5) * l) / bays, y0: 6.4, y1: 8.9, w: 1.1, arch: 0.55, depth: 0.5 })) : [])
     m.box(0, l, 0, 1.6, 0, 0.22, STONE)
     m.cornice(-0.3, l + 0.3, low - 0.6, 0.9, 0.7, STONE, 0, l > 6)
+    m.back(0, l, low, low + 0.3, -0.03, STONE)
     if (l > 5) {
       for (let i = 0; i <= bays; i += 1) {
         const u = Math.min(l - 0.45, Math.max(0.45, (i * l) / bays))
@@ -480,6 +481,7 @@ function body(m: Mason, plan: readonly Point[]): void {
       m.wall(0, l, low - 0.5, top, 0, STONE, Array.from({ length: count }, (_, k) => ({ u: ((k + 0.5) * l) / count, y0: top - 6, y1: top - 2, w: 1.5, arch: 0.8, depth: 0.5 })))
       for (let k = 0; k <= count; k += 1) { const u = (k * l) / count; m.box(u - 0.5, u + 0.5, low, top - 0.5, 0, 0.8, STONE); m.turned(u, 0.2, top + 0.3, [[0.45, 0], [0.45, 1.1], [0.6, 1.2], [0, 3.3]], STONE, 8, 0.12) }
       m.cornice(-0.3, l + 0.3, top - 0.6, 0.9, 0.7, STONE)
+      m.back(0, l, top, top + 0.3, -0.03, STONE)
       const slope = Math.min(l, 16) * 0.5
       if (i % 2) m.quad([0, top + 0.2, 0], [l, top + 0.2, 0], [l, top + 3, -slope], [0, top + 3, -slope], paint(0x9b6a48, 'tile'))
       else m.quad([0, top + 0.2, 0], [l, top + 0.2, 0], [l / 2, top + 3, 0], [l / 2, top + 3, 0], STONE)

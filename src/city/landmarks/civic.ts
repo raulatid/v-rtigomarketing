@@ -93,7 +93,7 @@ export function townHall(m: Mason, plan: readonly Point[]): void {
     // What tells the time on it is in `../clocks.ts`.
     m.ring(c, HALL_CLOCK.y, HALL_CLOCK.radius, 0.17, out + 0.32, out + 0.56, cream)
     m.quad([c - half, 15.9, out + 0.3], [c + half, 15.9, out + 0.3], [c + half, 15.9, -4], [c - half, 15.9, -4], ROOF)
-    for (const [w, y0, y1] of [[6.6, 15.8, 18], [4.6, 18, 19.2], [2.6, 19.2, 20.2]] as const) { m.box(c - w, c + w, y0, y1, -1.4, -0.2, red); m.cornice(c - w, c + w, y1 - 0.1, 0.32, 0.28, cream, -0.2) }
+    for (const [w, y0, y1] of [[6.6, 15.8, 18], [4.6, 18, 19.2], [2.6, 19.2, 20.2]] as const) { m.block(c - w, c + w, y0, y1, -1.4, -0.2, red); m.cornice(c - w, c + w, y1 - 0.32, 0.32, 0.28, cream, -0.2) }
     for (const u of [c - 2.4, c + 2.4]) m.turned(u, -0.7, 20.5, [[0.22, 0], [0.12, 0.2], [0.3, 0.5], [0.22, 0.9], [0, 1.2]], cream, 8)
     m.balustrade(0.4, c - half + 0.2, top + 0.9, 1.35, 0.2, cream, 4.1, 0.6)
     m.balustrade(c + half - 0.2, length - 0.4, top + 0.9, 1.35, 0.2, cream, 4.1, 0.6)
@@ -211,14 +211,14 @@ export function moneo(m: Mason, plan: readonly Point[]): void {
     }
     m.box(4, 7.6, 6.4, 12.2, -1.3, 0.05, lumaquela)
     m.panel(4.4, 7.2, 6.9, 11.8, 0.07, paint(0x23262a, 'glass'), 0.1)
-    m.box(-0.02, length + 0.02, 19.1, top, -1.7, 0, lumaquela)
+    m.block(-0.02, length + 0.02, 19.1, top, -1.7, 0, lumaquela)
   }
   m.slab(ring, top - 0.9, ROOF)
   // On the roof: the parapet, the lift house and two long skylights.
-  for (const [a, b] of sides(ring)) { const l = m.at(a, b); m.box(0, l, top - 0.9, top + 0.1, -0.45, 0, lumaquela) }
+  for (const [a, b] of sides(ring)) { const l = m.at(a, b); m.block(0, l, top - 0.9, top + 0.1, -0.45, 0, lumaquela) }
   m.at([-150, 71], [-136, 66])
-  m.box(1, 6.5, top - 0.9, top + 2.1, -4.5, 0.5, lumaquela)
-  for (const d of [-5.5, 0.5]) m.box(9, 16, top - 0.9, top - 0.1, d, d + 1.6, paint(0x3a4148, 'glass'))
+  m.block(1, 6.5, top - 0.9, top + 2.1, -4.5, 0.5, lumaquela)
+  for (const d of [-5.5, 0.5]) m.block(9, 16, top - 0.9, top - 0.1, d, d + 1.6, paint(0x3a4148, 'glass'))
 }
 
 // --- Hotel Victoria: façades of one single rhythm -----------------------------------------------------------

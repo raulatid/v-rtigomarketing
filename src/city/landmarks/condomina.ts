@@ -115,6 +115,7 @@ function greatStand(m: Mason, length: number): void {
   const sky: Local = [0, 0.99, -0.1]
   m.quad([u0 - 1, eaves, over], [u1 + 1, eaves, over], [u1 + 1, rear, back - 1], [u0 - 1, rear, back - 1], SHEET, 0.5, 1, [sky, sky, sky, sky])
   m.quad([u0 - 1, rear - 0.25, back - 1], [u1 + 1, rear - 0.25, back - 1], [u1 + 1, eaves - 0.25, over], [u0 - 1, eaves - 0.25, over], UNDER, 0.5, 0.75)
+  m.back(u0 - 1, u1 + 1, rear - 0.25, rear, back - 1, SHEET)
   m.box(u0 - 1, u1 + 1, eaves - 2.1, eaves + 0.1, over - 0.15, over, CANVAS)
   m.panel(u0 - 1, u1 + 1, eaves - 2.1, eaves - 1.9, over + 0.03, YELLOW)
   for (const u of [u0 - 1, u1 + 1]) {

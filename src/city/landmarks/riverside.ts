@@ -179,8 +179,8 @@ function flank(m: Mason, a: Point, b: Point, bay: number, deep: number): number 
     if (i === n) break
     m.quad([u, 0.1, 0.24], [u + step, 0.1, 0.24], [u + step, 1.02, 0.46], [u, 1.02, 0.46], WHITE_BARS)
   }
-  m.box(0, l, 1.03, 1.16, 0.4, 0.55, STEEL)
-  m.box(0, l, 0.02, 0.1, 0.16, 0.27, STEEL)
+  m.block(0, l, 1.03, 1.16, 0.4, 0.55, STEEL)
+  m.block(0, l, 0.02, 0.1, 0.16, 0.27, STEEL)
   m.panel(0, l, -0.1, -0.03, 0.4, LED)
   return l
 }

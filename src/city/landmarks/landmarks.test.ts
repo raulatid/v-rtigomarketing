@@ -32,7 +32,7 @@ const OPEN: readonly (readonly [name: string, from: number, to: number, metres: 
   ['auditorio', 2.9, 21.4, 245, 'terraces and glazed galleries, set back under their slabs'],
   ['ayuntamiento', 2.6, 3.5, 105, 'the pergolas of the Glorieta and the shelter of its bus stop'],
   ['carmen', 8.8, 9, 50, 'the deep eaves of its aisles, 1.9 m'],
-  ['constancia', 22.4, 22.8, 55, 'the visor of its terrace, on posts'],
+  ['constancia', 22.4, 22.8, 98, 'the visor of its terrace, on posts: its top and its underside'],
   ['constancia', 31.5, 31.7, 1.5, 'the slit between its two towers'],
   ['tornel', 19.4, 19.6, 46, 'the eaves of the top floor, 3 m deep, on wooden posts'],
   ['flomesta', 4.2, 5.2, 14, 'the porch and the balcony over it'],

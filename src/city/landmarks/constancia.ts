@@ -102,7 +102,7 @@ function pane(m: Mason, u: number, y: number, w: number, h: number, shut = 0): v
 }
 /** The edge of a flat roof, a metre over it: its coping and the side that looks in. */
 function brim(m: Mason, l: number, y: number): void {
-  m.box(-0.05, l + 0.05, y + 0.85, y + 1, -0.22, 0.06, WHITE)
+  m.block(-0.05, l + 0.05, y + 0.85, y + 1, -0.22, 0.06, WHITE)
   m.quad([l, y, -0.2], [0, y, -0.2], [0, y + 0.85, -0.2], [l, y + 0.85, -0.2], WHITE)
 }
 
@@ -119,7 +119,7 @@ function attic(m: Mason): void {
     const l = m.at(a, b)
     for (const [u0, u1] of a === NE ? [[0, 14.5], [25, l]] as const : [[0, l]] as const) {
       m.box(u0, u1, TOP - 0.05, TOP + 0.2, -3, 0.25, CANOPY)
-      m.quad([u0, TOP - 0.05, -3], [u1, TOP - 0.05, -3], [u1, TOP - 0.05, 0.25], [u0, TOP - 0.05, 0.25], GREY, 0.5, 0.7)
+      m.back(u0, u1, TOP - 0.05, TOP + 0.2, -3, CANOPY)
       closer(m, 1, () => { for (let u = u0 + 0.6; u < u1; u += 4.6) m.box(u - 0.07, u + 0.07, base(6) + 0.9, TOP, -0.12, 0.02, STEEL) })
     }
   }
@@ -161,7 +161,7 @@ function clad(m: Mason): void {
       const y = base(k)
       for (const [u, w] of columns) pane(m, u, y + 1, w, 1.4, 0.55)
       if (from > l) continue
-      if (k > 1) { m.box(from, l, y - 0.14, y + 0.06, 0, 1.15, WHITE); m.box(from, l, y + 0.06, y + 0.95, 1.05, 1.15, NAVY) }
+      if (k > 1) { m.box(from, l, y - 0.14, y + 0.06, 0, 1.15, WHITE); m.block(from, l, y + 0.06, y + 0.95, 1.05, 1.15, NAVY) }
       for (const t of [0.27, 0.73]) pane(m, from + (l - from) * t, y + 0.1, 3.1, 2.3, 0.3)
     }
     brim(m, l, base(TEN))

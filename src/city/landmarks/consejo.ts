@@ -72,7 +72,7 @@ function front(m: Mason, u0: number, u1: number): void {
     m.quad([o.u - w / 2, o.y0, -0.05], [o.u + w / 2, o.y0, -0.05], [o.u + w / 2, o.y1, -0.05], [o.u - w / 2, o.y1, -0.05], STEEL, 0.2)
     m.box(o.u - w / 2, o.u + w / 2, 5.45, 5.5, -0.28, -0.04, FRAME)
   }
-  m.box(u0, u1, TOP, TOP + 0.08, -0.35, 0.06, PALE)
+  m.block(u0, u1, TOP, TOP + 0.08, -0.35, 0.06, PALE)
   m.quad([u1, ROOF, -0.35], [u0, ROOF, -0.35], [u0, TOP, -0.35], [u1, TOP, -0.35], PALE)
   m.quad([u0, TOP + 0.08, -0.2], [u1, TOP + 0.08, -0.2], [u1, TOP + 0.75, -0.2], [u0, TOP + 0.75, -0.2], STEEL, 0.2)
   m.quad([u0, TOP + 0.75, -0.2], [u1, TOP + 0.75, -0.2], [u1, TOP + 0.8, -0.2], [u0, TOP + 0.8, -0.2], STEEL, 0)
@@ -97,6 +97,6 @@ function porch(m: Mason, u0 = PORCH.u0, u1 = PORCH.u1): void {
   m.quad([u0 - 0.5, head, 0], [u1 + 0.5, head, 0], [u1 + 0.5, head, 1.5], [u0 - 0.5, head, 1.5], CONCRETE)
   m.wall(u0, u1, head, TOP, 0, STONE, [{ u: (u0 + u1) / 2, y0: 4.55, y1: 6.5, w: u1 - u0 - 0.5, depth: 0.28, joinery: null }])
   m.quad([u0 + 0.25, 4.55, -0.05], [u1 - 0.25, 4.55, -0.05], [u1 - 0.25, 6.5, -0.05], [u0 + 0.25, 6.5, -0.05], STEEL, 0.2)
-  m.box(u0, u1, TOP, TOP + 0.08, -0.35, 0.06, PALE)
+  m.block(u0, u1, TOP, TOP + 0.08, -0.35, 0.06, PALE)
   m.quad([u1, ROOF, -0.35], [u0, ROOF, -0.35], [u0, TOP, -0.35], [u1, TOP, -0.35], PALE)
 }
