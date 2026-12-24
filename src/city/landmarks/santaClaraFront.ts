@@ -2,7 +2,7 @@
  * Santa Clara la Real, its south front: brick round a carved portal, over it
  * two storeys of slatted windows from where the nuns saw the street without
  * being seen, and two short towers with a curved gable between them. After the
- * photographs of 2008 to 2022; the heights, of the street views.
+ * photographs of 2008 to 2022, and the heights by the width of the front in them.
  */
 import { conventLantern } from './santaClaraPortal'
 import { EMBER, LATTICE, lattice, lit, pierced } from './conventKit'

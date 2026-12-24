@@ -1,7 +1,7 @@
 /** What the works of art take of the ground (`works.ts`): x, z and how far round nobody walks. Apart, for whoever needs this and not the stone. */
 export const WORKS_FEET: readonly (readonly [x: number, z: number, r: number])[] = [
   // The four chimneys, the last one with its railing
-  [-944.8, -467.2, 3.4], [-796.6, 792, 2], [493.6, -868.9, 2], [-713.2, -599.4, 2.9],
+  [-944.8, -467.2, 3.4], [-796.6, 792, 2], [493.6, -868.9, 2], [-713.4, -598, 2.6],
   // The water tower, the cactuses and the pool of the Three Cups
   [-583, 661.1, 5], [-1149.8, -930, 0.7], [-1143, -942, 0.7], [-1141.8, -934.1, 0.7], [-1150.2, -940.2, 0.7], [726.6, -870.4, 16.3],
   // The column of Santa Isabel

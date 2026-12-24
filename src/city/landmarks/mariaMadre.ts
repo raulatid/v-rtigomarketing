@@ -1,7 +1,7 @@
 /**
  * Santa María Madre de la Iglesia: walls of thin brick with no windows, that go
  * down in steps from two round towers, the broad one cut aslant and the thin one
- * for the bells. Plan, the cadastre's; heights, by proportion from the square;
+ * for the bells. Plan, the cadastre's; heights, by the width of the towers in a photograph;
  * the bands of the roof, from the aerial photograph.
  */
 import { flat, outwards, tube } from './barrioKit'

@@ -1,7 +1,8 @@
 /**
  * The monument to Juan de la Cierva, who invented the autogiro: two tall slabs of pale stone, ribbed like the blades of a
- * rotor, a man of bronze who takes off between them, and to the avenue a long panel with his portrait. Places, from the
- * aerial photograph and from the street; heights, by the shadow of the slabs.
+ * rotor, a man of bronze who takes off between them, and to the avenue a long panel with his portrait. Places and heights,
+ * from the aerial photograph and the shadow of the first slab in it; the other is as tall in the photographs, and where it
+ * stands is less sure.
  */
 import { type Mason, paint, type Point } from './mason'
 import { closer, facing, limb, plinth, type Spot } from './sculpt'
@@ -11,8 +12,8 @@ const deg = (a: number): number => (a * Math.PI) / 180
 
 export function autogiro(m: Mason): void {
   m.flood = { colour: [0.6, 0.52, 0.38], from: [0], reach: 9 }
-  blade(m, [454.2, 307.4], deg(125), 8.6)
-  blade(m, [462, 309], deg(205), 9)
+  blade(m, [454.2, 307.4], deg(125), 10.6)
+  blade(m, [462, 309], deg(205), 10.8)
   flying(m)
   // The panel leans on its low wall, and looks at the avenue.
   const spot: Point = [446, 301.8]

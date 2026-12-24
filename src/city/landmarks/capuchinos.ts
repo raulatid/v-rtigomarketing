@@ -2,8 +2,9 @@
  * The Capuchinos of the plaza Circular: between two blocks of flats, the porch
  * with its cross over the street, and behind it the church, eight sides under a
  * roof of many slopes with its lantern off the middle. Plan, the cadastre's; the
- * roof, from the aerial photograph; the front, from the street. How high the
- * church goes is a guess that hides it from the square, as it is hidden.
+ * roof, from the aerial photograph; the front as it is seen from the
+ * street and as high as its two floors. How high the church goes is a guess,
+ * and so is the cross.
  */
 import { flat, MILK, tent, walls } from './barrioKit'
 import { LAMPLIT } from './conventKit'
@@ -49,20 +50,20 @@ function lantern(m: Mason): void {
 /** Grey stone and glass doors, a storey of brick between two white bands, and the tall cross. */
 function porch(m: Mason): void {
   m.flood = { colour: [0.62, 0.52, 0.38], from: [0], reach: 6 }
-  flat(m, PORCH, 0, 9, WHITE, GRAVEL, 0.9, (l, i) => {
+  flat(m, PORCH, 0, 8.2, WHITE, GRAVEL, 0.9, (l, i) => {
     if (l < 15 || l > 16 || i > 3) return false
-    m.panel(0, l, 0, 3.5, 0, STONE)
-    for (const [a, b] of [[1, 5.4], [6.2, 9.4], [11, 14.2]] as const) { m.panel(a, b, 0.05, 2.9, 0.03, LAMPLIT); closer(m, 1, () => { for (let u = a; u <= b + 0.01; u += (b - a) / 4) m.box(u - 0.05, u + 0.05, 0, 2.9, 0.03, 0.12, SEAM) }) }
-    m.block(-0.02, l + 0.02, 3.5, 5.3, 0, 0.3, PANEL)
-    m.panel(0, l, 5.3, 7.5, 0, BRICK)
-    m.block(-0.02, l + 0.02, 7.5, 9, 0, 0.18, WHITE)
+    m.panel(0, l, 0, 3.2, 0, STONE)
+    for (const [a, b] of [[1, 5.4], [6.2, 9.4], [11, 14.2]] as const) { m.panel(a, b, 0.05, 2.7, 0.03, LAMPLIT); closer(m, 1, () => { for (let u = a; u <= b + 0.01; u += (b - a) / 4) m.box(u - 0.05, u + 0.05, 0, 2.7, 0.03, 0.12, SEAM) }) }
+    m.block(-0.02, l + 0.02, 3.2, 4.85, 0, 0.3, PANEL)
+    m.panel(0, l, 4.85, 6.85, 0, BRICK)
+    m.block(-0.02, l + 0.02, 6.85, 8.2, 0, 0.18, WHITE)
     for (const [k, u] of [1.7, 4.3, 6.9, 9.5, 12.1, 14.3].entries()) {
-      m.panel(u - 0.75, u + 0.75, 5.35, 7.45, 0.02, k === 1 ? LAMPLIT : VOID)
-      closer(m, 2, () => { for (let x = u - 0.7; x < u + 0.75; x += 0.2) m.box(x - 0.02, x + 0.02, 5.35, 7.45, 0.1, 0.14, BARS) })
+      m.panel(u - 0.75, u + 0.75, 4.9, 6.8, 0.02, k === 1 ? LAMPLIT : VOID)
+      closer(m, 2, () => { for (let x = u - 0.7; x < u + 0.75; x += 0.2) m.box(x - 0.02, x + 0.02, 4.9, 6.8, 0.1, 0.14, BARS) })
     }
     m.across = true
-    m.block(5.0, 5.24, 5.2, 11.7, 0.32, 0.56, STEEL)
-    m.block(4.05, 6.19, 10.4, 10.62, 0.34, 0.54, STEEL)
+    m.block(5.0, 5.24, 4.75, 10.7, 0.32, 0.56, STEEL)
+    m.block(4.05, 6.19, 9.5, 9.72, 0.34, 0.54, STEEL)
     m.across = false
     return true
   })

@@ -1,7 +1,7 @@
 /**
  * The roundabout of Primero de Mayo: Jean Miotte's homage to the Mediterranean (2007), sheets of white steel that open
- * like wings, and beside it the pit with its curved wall. Places, from the aerial photograph; the height, by the angle of
- * the two tips from the street and by the length of their shadow.
+ * like wings, and beside it the pit with its curved wall. Places, from the aerial photograph; the height, by the length
+ * of the shadow of its tip there and, in a photograph, by the width of the slab it stands on.
  */
 import { type Mason, paint, type Paint, type Point } from './mason'
 import { facing, type Spot, sweep } from './sculpt'
@@ -18,7 +18,7 @@ export function mediterranean(m: Mason): void {
   // Lamps in the ground on both sides: a white thing on a white ground is told by its light.
   m.flood = { colour: [1.15, 1.12, 1.05], from: [0], reach: 13 }
   // The tall wing on the left, the broad one that leans to the right over it, and what they stand on.
-  sheet(m, [[-1.9, 0.35], [-2.3, 3.2], [-2.7, 5.6], [-2.2, 7.4], [-1.5, 9.4], [-1.2, 11.9]], [[1.2, 0.35], [1.2, 3], [0.95, 5.4], [0.5, 7.4], [-0.3, 9.5], [-1.15, 12]], 1.5, -0.9)
+  sheet(m, [[-1.9, 0.35], [-2.3, 3.2], [-2.7, 5.6], [-2.2, 7.4], [-1.5, 9.8], [-1.2, 12.5]], [[1.2, 0.35], [1.2, 3], [0.95, 5.4], [0.5, 7.4], [-0.3, 9.9], [-1.15, 12.6]], 1.5, -0.9)
   sheet(m, [[-0.9, 0.35], [-0.75, 3], [0.1, 5.6], [1.4, 7.4], [3.4, 9], [5.6, 10.7]], [[2.1, 0.35], [1.9, 2.4], [2.9, 4.6], [3.9, 6.5], [4.8, 8.4], [5.7, 10.8]], -1.3, 0.9)
   sheet(m, [[-4.2, 0.35], [-3.5, 1.6], [-2.9, 2.9]], [[-0.4, 0.35], [-0.6, 2], [-1, 3.1]], 1.2, 0.5)
   sheet(m, [[0.6, 0.35], [0.8, 0.9], [1.1, 1.5]], [[4.4, 0.35], [3.1, 0.9], [2, 1.5]], 0.9, -0.4)
