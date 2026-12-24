@@ -27,7 +27,9 @@ export function buildLobby(): Lobby {
   for (const z of [middle - SIDE, middle + SIDE]) for (const s of [-1, 1]) lamps.push({ at: [s * (WIDE - 0.42), 2.3, z], power: 0.62, tier: -1 })
   c.lamps = lamps
   // --- Underfoot ---
-  c.sheet([-WIDE, GROUND, NEAR + 0.1], [WIDE, GROUND, NEAR + 0.1], [WIDE, GROUND, BACK], [-WIDE, GROUND, BACK], FLOORING, 16, 18, WIDE * 2, NEAR - FAR)
+  // As far as the doors in the middle, and short of them at the sides: there it would come out into the porch.
+  c.sheet([-WIDE, GROUND, NEAR], [WIDE, GROUND, NEAR], [WIDE, GROUND, BACK], [-WIDE, GROUND, BACK], FLOORING, 16, 18, WIDE * 2, NEAR - FAR)
+  c.sheet([-GAP - 0.2, GROUND, NEAR + 0.1], [GAP + 0.2, GROUND, NEAR + 0.1], [GAP + 0.2, GROUND, NEAR], [-GAP - 0.2, GROUND, NEAR], FLOORING, 6, 1, GAP * 2 + 0.4, 0.1)
   c.sheet([-0.78, GROUND + 0.012, NEAR], [0.78, GROUND + 0.012, NEAR], [0.78, GROUND + 0.012, BACK], [-0.78, GROUND + 0.012, BACK], RUNNER, 2, 18, 1.56, NEAR - FAR)
   c.box(-GAP, GAP, GROUND, GROUND + 0.014, NEAR + 0.02, NEAR + 0.1, GOLD)
 
@@ -37,7 +39,7 @@ export function buildLobby(): Lobby {
     const long = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(long / 0.55)), nx = (bz - az) / long, nz = -(bx - ax) / long
     return Array.from({ length: n + 1 }, (_, i) => ({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n, nx, nz, s: (long * i) / n }))
   }
-  const left = run(-WIDE, NEAR + 0.1, -WIDE, FAR), right = run(WIDE, FAR, WIDE, NEAR + 0.1), jamb = GAP + 0.2
+  const left = run(-WIDE, NEAR, -WIDE, FAR), right = run(WIDE, FAR, WIDE, NEAR), jamb = GAP + 0.2
   const low = [left, run(-WIDE, FAR, -jamb, FAR), run(jamb, FAR, WIDE, FAR), right], high = [left, run(-WIDE, FAR, WIDE, FAR), right]
   for (const line of low) {
     c.sweep(line, 0, [[-0.07, GROUND], [-0.07, 0.2], [-0.045, 0.24], [-0.035, 0.26], [-0.035, 0.86], [-0.06, 0.875], [-0.085, 0.9], [-0.085, 0.93], [-0.05, 0.95], [0, 0.96]], [DARK, GOLD, DARK, DARK, IVORY, IVORY, GOLD, IVORY, IVORY], 1)

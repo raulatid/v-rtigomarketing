@@ -222,7 +222,8 @@ function lantern(m: Mason, u: number, y: number, d: number): void {
 
 /** An arch in the front wall and the vault behind it, up to the wall of the doors; without `wall`, only what is seen through the arch. */
 function tunnel(m: Mason, u: number, wall?: readonly [number, number]): void {
-  const { out, step, w, top, arch } = PORCH, half = w / 2, spring = top - arch, high = 6, d = DOORS, cuts = [d, -1.05, -0.6, -0.15, 0.35, out]
+  // Half a metre each: the narrower ones are not told from afar (`Mason.quad`), and the street would show through the vault.
+  const { out, step, w, top, arch } = PORCH, half = w / 2, spring = top - arch, high = 6, d = DOORS, cuts = [d, -1.1, -0.6, -0.1, 0.4, out]
   if (wall) {
     m.panel(wall[0], u - half, 0, high, out, COURSED)
     m.panel(u + half, wall[1], 0, high, out, COURSED)
@@ -263,7 +264,8 @@ export function through(m: Mason, u: number): void {
 function shut(m: Mason, u: number): void {
   const { w, step, top, door, doorHigh } = PORCH, { weather } = m, d = DOORS - 0.06
   if (weather) m.weather = { ...weather, cell: 1.1 }
-  m.panel(u - w / 2, u + w / 2, step, top, d, PLASTER)
+  // Past the edges of the arch, that ends a little before it: seen aslant, the day would come in between the two.
+  m.panel(u - w / 2 - 0.12, u + w / 2 + 0.12, 0, top + 0.1, d, PLASTER)
   m.panel(u - door, u + door, step, doorHigh, d + 0.02, WOOD)
   for (const s of [-1, 1]) m.panel(u + s * (door / 2) - 0.36, u + s * (door / 2) + 0.36, 1.08, doorHigh - 0.16, d + 0.03, GLAZED)
   m.panel(u - door * 0.72, u + door * 0.72, doorHigh + 0.16, doorHigh + 0.72, d + 0.03, GLAZED)
