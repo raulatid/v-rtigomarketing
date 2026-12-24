@@ -7,6 +7,7 @@ import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
 import { atalayas } from './atalayas'
+import { barrio } from './barrio'
 import { bautista } from './bautista'
 import { condomina } from './condomina'
 import { constancia } from './constancia'
@@ -107,6 +108,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
   carve('obras', works)
+  carve('barrio', barrio)
   carve('ribera', riverside)
   carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []) })
   carve('fuentes', (m) => fountains(m, index.fountains))

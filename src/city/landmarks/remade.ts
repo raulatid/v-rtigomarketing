@@ -40,6 +40,8 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [257, 125, 0],
   // Round the Torres Fuertes: the shopping centre at their feet, and the car dealer's two halls across the street (`atalayas.ts`)
   [963.1, -834.2, 0], [904.3, -845.5, 0], [953.9, -787.9, 0], [904.6, -782.1, 0], [924.7, -723.1, 0], [969.4, -725.2, 0], [974.9, -734.2, 0],
+  // Parish churches of the neighbourhoods (`barrio.ts`): the Capuchinos and its porch, Cristo Rey, Santa María Madre with its tower, and the four pieces of the Pasos de Santiago
+  [-180.9, -1004.3, 0], [-181.5, -981.4, 0], [701.5, -1039.1, 0], [689.5, -1032.1, 0], [49.6, -1237.9, 0], [56.4, -1248.1, 0], [-620.8, -495.5, 0], [-613.8, -488.4, 0], [-622.7, -507, 0], [-625, -486.5, 0],
 ]
 /**
  * Fronts drawn by hand on buildings whose roofs and yards stay as they were packed:
