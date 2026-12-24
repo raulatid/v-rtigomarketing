@@ -4,7 +4,7 @@
  * the camera to a building's gate (`visits.ts`); from there on the building
  * owns it, until it is asked to leave and brings it back to the gate.
  *
- * And the belfry of the cathedral and the wheel, that open the same way and are none of them:
+ * And those of `doors.ts`, as the belfry of the cathedral and the wheel, that open the same way and are none of them:
  * there is nothing to read in them, so they are in no menu and have no sign over them,
  * and their gates are not in `GATES` but on the side one comes from (`Door` in `../extra.ts`).
  */
@@ -12,13 +12,14 @@ import type * as THREE from 'three'
 import type { BlogPost, CaseStudy, Service } from '../../content/types'
 import type { CityData } from '../cityWorker'
 import type { Materials, Shared } from '../materials'
+import type { DoorId } from './doors'
 
 export type VenueId = 'cases' | 'services' | 'blog'
 /** Everywhere one can go into. */
-export type PlaceId = VenueId | 'belfry' | 'wheel'
+export type PlaceId = VenueId | DoorId
 export type Post = Pick<BlogPost, 'id' | 'title' | 'excerpt' | 'cover' | 'publishedAt'>
 export interface Items { cases: readonly CaseStudy[]; services: readonly Service[]; blog: readonly Post[] }
-/** What there is to see in each: nothing, in the belfry and the wheel. */
+/** What there is to see in each: nothing, in those of `doors.ts`. */
 export type ItemsOf<K extends PlaceId> = K extends VenueId ? Items[K] : readonly never[]
 
 export interface VenueHost<T> {
@@ -54,6 +55,8 @@ export interface Venue {
   readonly whole?: Promise<void>
   /** There is somebody on the way: it may have been ready long before. */
   approach?(): void
+  /** One is getting into it, or out: nothing else is to be made meanwhile. */
+  readonly boarding?: boolean
   /** Drawn instead of the city when it is not null: indoors nobody pays for the streets. */
   readonly indoors: THREE.Scene | null
   /** Once a frame from the moment the camera is at the gate. */

@@ -18,7 +18,7 @@ const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[numbe
   wheel: async () => (await import('./wheelRide')).openWheel,
 }
 
-/** What there is to see in the belfry and the wheel, for whoever makes them ready: always the same nothing. */
+/** What there is to see in those of `doors.ts`, for whoever makes them ready: always the same nothing. */
 export const NOTHING: readonly never[] = []
 
 export function createVisits(shared: Shared, handlers: Handlers) {
@@ -97,7 +97,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
 
   return {
     open<K extends VenueId>(which: K, items: Items[K]): void { open<VenueId>(which, items, GATES[which]) },
-    /** To the belfry or the wheel, by the gate on the side one sees it from. */
+    /** Into one of `doors.ts`, by the gate on the side one sees it from. */
     climb(which: Door['id'], at: Gate): void { open(which, NOTHING, at) },
     leave,
     /** Makes one before anybody asks for it, in the moments when nobody touches the city. */
@@ -111,6 +111,8 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     get id(): PlaceId | null { return id },
     /** On the way to one that is still being made, or in it. */
     get coming(): boolean { return id !== null && (!venue || pending) },
+    /** In the air towards one, or getting into it. */
+    get onTheWay(): boolean { return id !== null && (clock < length || !venue || pending || !!venue.boarding) },
     /** What to draw instead of the city, once in. */
     get indoors(): THREE.Scene | null { return clock >= length ? (venue?.indoors ?? null) : null },
     go(step: number): void { if (venue && state && !leaving) venue.go(state.index + step) },

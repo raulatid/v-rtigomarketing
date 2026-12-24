@@ -1,6 +1,7 @@
 import { type CSSProperties, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { City } from '../city/createCity'
+import { type DoorId, DOORS, isDoor } from '../city/venues/doors'
 import type { Items, PlaceId, VenueId } from '../city/venues/venue'
 import type { VisitState } from '../city/venues/visits'
 import { isPlainClick } from '../app/plainClick'
@@ -212,9 +213,9 @@ export function MurciaHome() {
     else if (id !== 'blog') setOpen(id)
     else nav.openBlogIndex()
   }, [city, canvas, content, nav])
-  /** What is pressed in the city itself: also the belfry of the cathedral and the wheel, that are in no menu. */
+  /** What is pressed in the city itself: also what is in no menu. */
   const goTo = useCallback((id: PlaceId): void => {
-    if (id !== 'belfry' && id !== 'wheel') { goInto(id); return }
+    if (!isDoor(id)) { goInto(id); return }
     city?.climbTo(id)
     canvas?.focus()
   }, [city, canvas, goInto])
@@ -248,8 +249,8 @@ export function MurciaHome() {
   const ask = useCallback(() => { setOpen(null); setContactRequest((n) => n + 1) }, [])
   const onContactOpen = useCallback((value: boolean) => { setContactOpen(value); if (value) setOpen(null) }, [])
   const shortcut = (which: Exclude<Open, null>) => (): void => setOpen(which)
-  /** Which of the buildings with something to read. There is none of it in the belfry, nor on the wheel. */
-  const section = visit && visit.id !== 'belfry' && visit.id !== 'wheel' ? visit.id : null, before = visit && section && content[section][visit.index]
+  /** Which of the buildings with something to read. There is none of it past the `DOORS`. */
+  const section = visit && !isDoor(visit.id) ? visit.id : null, before = visit && section && content[section][visit.index]
   const sections = (
     <SiteNav current={section} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
   )
@@ -330,8 +331,8 @@ export function MurciaHome() {
             <ServiceAct act={content.services[visit.index]!} busy={busy || !visit.inside} onAsk={ask} onTurn={(way) => city?.visits.go(way)} />
           )}
           {/* The way up for whoever comes by keyboard: what shows that one of them has the focus is the thing itself, that lights up. */}
-          {loaded && !visit && !riding && ([['belfry', 'Subir al campanario de la catedral'], ['wheel', 'Montar en la noria']] as const).map(([id, label]) => (id === 'belfry' || loaded.festive) && (
-            <button key={id} type="button" className="home-said" onFocus={() => city?.air.point(id)} onBlur={() => city?.air.point(null)} onClick={() => goTo(id)}>{label}</button>
+          {loaded && !visit && !riding && (Object.keys(DOORS) as DoorId[]).map((id) => (!DOORS[id].festive || loaded.festive) && (
+            <button key={id} type="button" className="home-said" onFocus={() => city?.air.point(id)} onBlur={() => city?.air.point(null)} onClick={() => goTo(id)}>{DOORS[id].label}</button>
           ))}
           {near && !visit && (
             <div className="home-visit" data-away={busy}>
@@ -343,7 +344,7 @@ export function MurciaHome() {
               {section && <button type="button" className="home-visit__turn" data-way="back" aria-label="Anterior" onClick={() => city?.visits.go(-1)}><ArrowIcon /></button>}
               {section && <button type="button" className="home-visit__turn" data-way="on" aria-label="Siguiente" onClick={() => city?.visits.go(1)}><ArrowIcon /></button>}
               <button type="button" className="home-visit__leave" aria-label="Salir a la ciudad" title="Esc" onClick={() => city?.visits.leave()}><CloseIcon /></button>
-              {visit.id === 'belfry' && <Kept onMissing={() => {}}><Suspense><SoundToggle /></Suspense></Kept>}
+              {isDoor(visit.id) && DOORS[visit.id].sound && <Kept onMissing={() => {}}><Suspense><SoundToggle /></Suspense></Kept>}
               {/* What the building shows, for whoever hears it instead. */}
               <div className="home-said" aria-live="polite">
                 {visit.inside && !section && <p>{visit.said}</p>}

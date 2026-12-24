@@ -3,7 +3,8 @@ import type * as THREE from 'three'
 import type { CityData } from './cityWorker'
 import type { River } from './landmarks/river'
 import type { Materials, Shared } from './materials'
-import type { Gate, PlaceId, VenueId } from './venues/venue'
+import type { DoorId } from './venues/doors'
+import type { Gate } from './venues/venue'
 
 export interface ExtraHost {
   data: CityData
@@ -20,9 +21,9 @@ export interface ExtraHost {
   tall: boolean
 }
 
-/** What one goes into by pressing the thing itself, with nothing to read inside: in no menu and with no sign over it. */
+/** The way into one of `venues/doors.ts`, seen from the city. */
 export interface Door {
-  id: Exclude<PlaceId, VenueId>
+  id: DoorId
   /** Whether a point of the picture is on it. `tall`: of the picture, in CSS pixels. */
   under(right: number, up: number, camera: THREE.PerspectiveCamera, tall: number, finger: boolean): boolean
   /** A hand is over it, or not any more. */

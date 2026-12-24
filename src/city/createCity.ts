@@ -30,6 +30,7 @@ import { buildStreet } from './street'
 import { clearTramway } from './tramClear'
 import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
+import { type DoorId, DOORS, isDoor } from './venues/doors'
 import type { Items, ItemsOf, PlaceId, VenueId } from './venues/venue'
 import { createVisits, NOTHING, venueUnder, type VisitState } from './venues/visits'
 import { clearWheel } from './wheelRoom'
@@ -72,7 +73,7 @@ const PIXELS = { full: [3_400_000, 1_000_000, 2_200_000], light: [2_600_000, 700
  * its own count, or whoever arrives from a city that had to be drawn coarse would read it coarse too.
  */
 const INDOORS = { full: [4_200_000, 1_400_000, 3_000_000], light: [3_200_000, 1_100_000, 2_100_000], phone: [3_000_000, 1_000_000, 2_300_000] } as const
-/** And on the wheel, which is the city through a pane of glass that fills the picture: so that the city is not left coarse on getting off. */
+/** And aboard of something that goes about the city, as the wheel, each on its own: so that the city is not left coarse on getting off. */
 const ABOARD = { full: [2_600_000, 900_000, 1_600_000], light: [1_800_000, 600_000, 1_000_000], phone: [1_900_000, 420_000, 1_000_000] } as const
 /** No screen shows more than this many of them for each of its CSS pixels, however fine it is: in the city, and indoors. */
 const FINEST = { phone: [2.6, 3], desk: [2, 2] } as const
@@ -225,10 +226,10 @@ export async function createCity(options: CityOptions) {
   const host: ExtraHost = { data, lamps: carved.river.lamps, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
   let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
-  /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. Nor while somebody is going in somewhere: the card is all theirs. */
+  /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. Nor while somebody is on the way somewhere, until they are seated: the card is all theirs. */
   const calm = async (): Promise<void> => {
     const since = performance.now()
-    do await (running ? nextPicture() : breathe()); while (visits.coming || (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH))
+    do await (running ? nextPicture() : breathe()); while (visits.onTheWay || (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH))
   }
   let named = (): void => {}
   const soon = new Promise<void>((done) => { named = done })
@@ -247,7 +248,9 @@ export async function createCity(options: CityOptions) {
   /** The rest of the landmarks again, with all their detail. */
   const polish = (): Promise<void> => new Promise((done, failed) => {
     masons.onerror = (event) => failed(new Error(event.message))
-    put = (one) => { if (one) place(one); else { masons.terminate(); done() } }
+    // One in each picture, however many come at once.
+    let line = Promise.resolve()
+    put = (one) => { line = line.then(calm).then(() => { if (one) place(one); else { masons.terminate(); done() } }).catch(failed) }
     order({ modest: small })
   })
   let gathered: Promise<void> | null = null, whole: Promise<void> | null = null, complete = false
@@ -310,7 +313,8 @@ export async function createCity(options: CityOptions) {
 
   // --- The picture's size ---------------------------------------------------------------
   const counted = ([most, least, start]: readonly [number, number, number]): Quality => createQuality(most, least, start), sort = phone ? 'phone' : strength
-  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort]), cabin = counted(ABOARD[sort]), finest = FINEST[phone ? 'phone' : 'desk']
+  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort]), cabins = new Map<DoorId, Quality>(), finest = FINEST[phone ? 'phone' : 'desk']
+  const cabin = (id: DoorId): Quality => { const own = cabins.get(id) ?? counted(ABOARD[sort]); cabins.set(id, own); return own }
   let ratio = 0, spared = 0, now = quality
   /** What is left out when with the least pixels it was still too much: first what falls and what goes about, and then what is told from close by. */
   const spare = (): void => {
@@ -443,10 +447,12 @@ export async function createCity(options: CityOptions) {
     onOut(x, z) {
       if (camera.aspect < 1) {
         // An upright screen shows little to the sides: back to the opening picture, the one with the three names in it.
-        const { position } = camera, from = position.clone()
+        const { position, quaternion } = camera, from = position.clone(), turned = quaternion.clone()
         fly(ENTRY)
         orbit.take({ x: position.x, y: position.y, z: position.z, atX: 0, atY: lookingAt(), atZ: 0 })
+        // From where one is, and from where one was looking.
         position.copy(from)
+        quaternion.copy(turned)
       } else {
         // Up into the air over the building, looking the way it was being looked at.
         const way = Math.atan2(camera.position.z - z, camera.position.x - x)
@@ -475,7 +481,7 @@ export async function createCity(options: CityOptions) {
   }
 
   const doorOf = (id: PlaceId | null): Door | undefined => extras.find(({ door }) => door?.id === id && id)?.door
-  /** Up to the belfry of the cathedral, or onto the wheel, by the side one is looking at it from. */
+  /** Into one of `DOORS`, by the side one is looking at it from. */
   const climbTo = (id: Door['id']): void => { const door = doorOf(id); if (door) { pointed = null; forget(); visits.climb(id, door.gate(camera.position)) } }
 
   let before = 0
@@ -570,7 +576,7 @@ export async function createCity(options: CityOptions) {
     before = seconds
     step(seconds, Math.min(0.05, Math.max(0.001, gap)))
     arrivals.warm()
-    const there = visits.indoors ? room : visits.id === 'wheel' && !visits.coming ? cabin : quality
+    const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && !visits.coming ? cabin(visits.id) : quality
     if (now !== there) {
       // The pictures of the change say nothing of either place.
       now = there
