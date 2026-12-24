@@ -43,7 +43,7 @@ export type Arm = readonly [Spot, Spot, Spot]
 export const HANGING: readonly Arm[] = [-1, 1].map((s): Arm => [[s * 0.125, 0.8, 0], [s * 0.165, 0.635, -0.015], [s * 0.155, 0.48, 0.045]])
 
 export interface Pose {
-  /** How tall, and the height it stands at. */
+  /** How tall if it stood up, and the height it stands at. */
   h: number
   y: number
   u?: number
@@ -55,24 +55,72 @@ export interface Pose {
   skin?: Paint
 }
 
+/** The spot of a place `d` ahead and `u` to the right, for what stands off the middle of its pedestal. */
+export const beside = ([x, z]: Point, heading: number, u: number, d: number): Point => [x - Math.cos(heading) * u + Math.sin(heading) * d, z - Math.sin(heading) * u - Math.cos(heading) * d]
+
 /** One body for all of them, `h` tall. */
-export function person(m: Mason, p: Paint, { h, y, u = 0, d = 0, robe = false, arms = HANGING, skin = p }: Pose): void {
-  const at = ([a, b, c]: Spot): Spot => [u + a * h, y + b * h, d + c * h]
-  const round = (profile: readonly Point[], paint: Paint, n: number, folds: number, squash: number): void =>
-    m.turned(u, d, y, profile.map(([r, t]): Point => [r * h, t * h]), paint, n, folds, squash)
-  if (robe) round([[0.15, 0], [0.155, 0.02], [0.125, 0.25], [0.104, 0.48], [0.098, 0.6], [0.125, 0.72], [0.135, 0.79], [0.09, 0.84], [0.035, 0.865], [0.036, 0.9]], p, 16, 0.09, 0.78)
+export function person(m: Mason, p: Paint, pose: Pose): void {
+  const { h, robe = false } = pose, at = place(pose)
+  if (robe) round(m, pose, [[0.15, 0], [0.155, 0.02], [0.125, 0.25], [0.104, 0.48], [0.098, 0.6], [0.125, 0.72], [0.135, 0.79], [0.09, 0.84], [0.035, 0.865], [0.036, 0.9]], p, 16, 0.09, 0.78)
   else {
-    round([[0.085, 0.46], [0.1, 0.5], [0.088, 0.6], [0.115, 0.72], [0.13, 0.79], [0.08, 0.84], [0.034, 0.862], [0.034, 0.9]], p, 12, 0, 0.72)
+    round(m, pose, [[0.085, 0.46], [0.1, 0.5], [0.088, 0.6], [0.115, 0.72], [0.13, 0.79], [0.08, 0.84], [0.034, 0.862], [0.034, 0.9]], p, 12, 0, 0.72)
     for (const s of [-1, 1]) {
       limb(m, at([s * 0.052, 0.5, 0]), at([s * 0.06, 0.27, 0.012]), 0.062 * h, 0.046 * h, p)
       limb(m, at([s * 0.06, 0.28, 0.012]), at([s * 0.064, 0.03, -0.01]), 0.046 * h, 0.032 * h, p)
       limb(m, at([s * 0.064, 0.022, -0.03]), at([s * 0.075, 0.018, 0.085]), 0.03 * h, 0.022 * h, p, 5)
     }
   }
-  round([[0.03, 0.865], [0.05, 0.885], [0.061, 0.925], [0.056, 0.965], [0.034, 0.99], [0, 1]], skin, 10, 0, 1.12)
+  above(m, p, pose, 0, HANGING)
+}
+
+/** How much lower the head of who sits is, and where the hands rest. */
+export const SEATED = 0.23
+const LAP: readonly Arm[] = [-1, 1].map((s): Arm => [[s * 0.125, 0.8, 0], [s * 0.17, 0.64, 0.01], [s * 0.085, 0.53, 0.15]])
+
+/** The same one on a block, with a robe or a long coat over the knees. */
+export function seated(m: Mason, p: Paint, pose: Pose): void {
+  const { h, y, u = 0, d = 0 } = pose, at = place(pose)
+  m.block(u - 0.14 * h, u + 0.14 * h, y, y + 0.22 * h, d - 0.15 * h, d + 0.1 * h, p)
+  round(m, pose, [[0.14, 0.2], [0.142, 0.27], [0.105, 0.37], [0.118, 0.49], [0.132, 0.56], [0.085, 0.61], [0.035, 0.632], [0.035, 0.67]], p, 12, 0, 0.8)
+  for (const s of [-1, 1]) {
+    limb(m, at([s * 0.06, 0.26, 0]), at([s * 0.08, 0.275, 0.22]), 0.078 * h, 0.07 * h, p)
+    limb(m, at([s * 0.08, 0.3, 0.215]), at([s * 0.085, 0.02, 0.235]), 0.07 * h, 0.062 * h, p)
+    limb(m, at([s * 0.085, 0.02, 0.24]), at([s * 0.095, 0.018, 0.33]), 0.032 * h, 0.022 * h, p, 5)
+  }
+  // The cloth between the shins.
+  m.quad(at([-0.09, 0.015, 0.285]), at([0.09, 0.015, 0.285]), at([0.08, 0.3, 0.27]), at([-0.08, 0.3, 0.27]), p, 0.5, 0.7)
+  above(m, p, pose, SEATED, LAP)
+}
+
+/** Head and shoulders, `h` tall. */
+export function bust(m: Mason, p: Paint, pose: Pose): void {
+  round(m, pose, [[0.25, 0], [0.29, 0.16], [0.34, 0.3], [0.31, 0.38], [0.17, 0.46], [0.11, 0.5], [0.105, 0.6]], p, 16, 0, 0.66)
+  round(m, pose, [[0.09, 0.52], [0.145, 0.6], [0.175, 0.74], [0.165, 0.87], [0.1, 0.97], [0, 1]], pose.skin ?? p, 12, 0, 1.12)
+}
+
+const place = ({ h, y, u = 0, d = 0 }: Pose) => ([a, b, c]: Spot): Spot => [u + a * h, y + b * h, d + c * h]
+/** A turned piece in heights of the figure. */
+export function round(m: Mason, { h, y, u = 0, d = 0 }: Pose, profile: readonly Point[], p: Paint, n: number, folds = 0, squash = 1, back = 0): void {
+  m.turned(u, d - back * h, y, profile.map(([r, t]): Point => [r * h, t * h]), p, n, folds, squash)
+}
+function above(m: Mason, p: Paint, pose: Pose, drop: number, idle: readonly Arm[]): void {
+  const { h, skin = p, arms = idle } = pose, at = place({ ...pose, y: pose.y - drop * h })
+  round(m, { ...pose, y: pose.y - drop * h }, [[0.03, 0.865], [0.05, 0.885], [0.061, 0.925], [0.056, 0.965], [0.034, 0.99], [0, 1]], skin, 10, 0, 1.12)
   for (const [shoulder, elbow, hand] of arms) {
     limb(m, at(shoulder), at(elbow), 0.044 * h, 0.034 * h, p, 6)
     limb(m, at(elbow), at(hand), 0.034 * h, 0.022 * h, p, 6)
     limb(m, at(hand), at([hand[0] * 0.94, hand[1] + (hand[1] - elbow[1]) * 0.22, hand[2] + (hand[2] - elbow[2]) * 0.22]), 0.024 * h, 0.018 * h, skin, 5)
+  }
+}
+
+/** Rings from the outside in, of (radius, height, light) round a spot, where no snow lies: it goes by the normal, and these lie down. The outer one may be as ragged as the edge of a thaw. */
+export function bare(m: Mason, [x, z]: Point, n: number, rings: readonly Spot[], p: Paint, ragged = 0): void {
+  const lying: Spot = [0.48, 0.3, 0.82]
+  m.at([0, 0], [1, 0])
+  for (let i = 0; i + 1 < rings.length; i += 1) for (let k = 0; k < n; k += 1) {
+    const [r, y, light] = rings[i]!, [s, v, dim] = rings[i + 1]!, a = (k / n) * ROUND, b = ((k + 1) / n) * ROUND
+    const at = (radius: number, height: number, t: number): Spot => [x + Math.cos(t) * radius, height, z + Math.sin(t) * radius]
+    const thaw = (t: number): number => (i ? r : r * (1 + ragged * (Math.sin(t * 3 + 1) + 0.7 * Math.sin(t * 7) + 0.5 * Math.sin(t * 13 + 2))))
+    m.quad(at(thaw(b), y, b), at(thaw(a), y, a), at(s, v, a), at(s, v, b), p, 0.5, [light, light, dim, dim], [lying, lying, lying, lying])
   }
 }
