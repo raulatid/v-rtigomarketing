@@ -52,6 +52,9 @@ import { barracks } from './barracks'
 import { agua } from './agua'
 import { digs } from './digs'
 import { europa } from './europa'
+import { centrofama } from './centrofama'
+import { jesusMaria } from './jesusMaria'
+import { rincon } from './rincon'
 import { besideVictoria } from './victoriaRoof'
 import { moralesMeseguer } from './moralesMeseguer'
 import { reinaSofia } from './reinaSofia'
@@ -115,6 +118,8 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       if (name === 'almudi') plano(m)
       if (name === 'arqueologico') moralesMeseguer(m)
       if (name === 'sanlorenzo') europa(m)
+      if (name === 'santaana') { jesusMaria(m); centrofama(m) }
+      if (name === 'sanjuan') rincon(m)
       if (name === 'palaciosanesteban') digs(m)
       if (name === 'sanandres') { busStation(m); sanAndresMarket(m) }
       if (name === 'sannicolas') { diazCassou(m); santaFlorentina(m) }

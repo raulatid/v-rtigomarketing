@@ -37,6 +37,8 @@ const KNOWN: readonly { line: readonly [number, number, number, number]; aside: 
   { line: [-83, -298, -80, -294], aside: 5, kind: PLANE, radius: 5, height: 9.5 },
   { line: [8, 221, 12, 221], aside: 5, kind: FIG, radius: 8.5, height: 13 },
   { line: [-478, 166, -458, 166], aside: 12, kind: FIG, radius: 7, height: 14 }, // the figs at the gates of the Malecón
+  { line: [73, -660, 72, -606], aside: 4, kind: PINE, radius: 4.2, height: 12.5 }, // before the Centrofama, and on its corner
+  { line: [58, -607, 66, -604], aside: 4, kind: PINE, radius: 4.4, height: 13 },
 ]
 /** Those the map lacks: from, to, metres between them, kind, radius, height; the last ones burn at Christmas. */
 const PLANTED: readonly (readonly [number, number, number, number, number, number, number, number, 0 | 1])[] = [
@@ -63,6 +65,12 @@ const PLANTED: readonly (readonly [number, number, number, number, number, numbe
   [-154, -863.4, -146.2, -863.4, 7.8, PALM, 2.9, 11, 0], [-245.2, -861.6, -245.2, -861.6, 1, PALM, 2.8, 9, 0], [-205.6, -902.2, -205.6, -902.2, 1, PALM, 2.9, 13, 0],
   // and the clump on the corner of the south-western lawn
   [-217.4, -860.4, -220.2, -856.8, 4.5, PALM, 2.9, 9, 0], [-201.6, -845.6, -200.8, -841.4, 4.2, PALM, 2.9, 10, 0], [-196, -846.8, -195.4, -842.6, 4.2, PALM, 2.9, 11, 0],
+  // the palms at the foot of Alfonso X
+  [-132.8, -397.4, -130.2, -393.6, 2.3, PALM, 3.1, 15, 0], [-129.4, -396.2, -129.4, -396.2, 1, PALM, 3.1, 13.5, 0], [-132.6, -394.2, -132.6, -394.2, 1, PALM, 3.1, 13, 0],
+  // the Plaza de Europa, at the foot of its ramps
+  [138.4, -223.8, 152.5, -229, 3.8, LAUREL, 1.9, 5.6, 0], [148.5, -222.6, 156.5, -224, 4, LAUREL, 2.2, 6.2, 0], [166.5, -207.5, 166.5, -207.5, 1, LAUREL, 3, 7.5, 0],
+  // the dark ones before the school of Jesús-María
+  [-113.9, -526.4, -113.9, -526.4, 1, CYPRESS, 2.1, 11, 0], [-110.2, -503.9, -110.2, -503.9, 1, CYPRESS, 2.1, 11, 0], [-117.6, -536.9, -117.6, -536.9, 1, CYPRESS, 1.2, 9.5, 0],
 ]
 
 /** Numbers per tree: x z turn chance, radius height kind marks, lamp x y z strength. */
