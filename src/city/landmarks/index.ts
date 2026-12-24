@@ -40,6 +40,9 @@ import { leonMagno } from './leonMagno'
 import { sportsPalace } from './sportsPalace'
 import { libertad } from './libertad'
 import { library } from './library'
+import { asturias } from './asturias'
+import { inacua } from './inacua'
+import { reinaSofia } from './reinaSofia'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
@@ -107,13 +110,15 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES) })
   carve('constancia', constancia)
   carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m) })
-  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m) })
+  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m); reinaSofia(m) })
   carve('zaraiche', zaraiche)
   carve('santaclara', santaClara)
   carve('obras', works)
   carve('barrio', barrio)
   // Out of the opening view, and too far from everything else to share its mesh.
-  carve('norte', library)
+  carve('norte', (m) => { library(m); asturias(m) })
+  // With the Malecón it would reach round the camera of the opening view, and be drawn there for nothing.
+  carve('artilleria', inacua)
   carve('ribera', riverside)
   carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []) })
   carve('fuentes', (m) => fountains(m, index.fountains))

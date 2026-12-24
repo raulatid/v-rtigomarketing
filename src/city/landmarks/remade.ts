@@ -48,6 +48,12 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [-823.2, -1539.2, 0],
   // The Palacio de los Deportes (`sportsPalace.ts`)
   [1309.7, -1077.4, 0], [1343.7, -1138.8, 0], [1337.5, -1049.4, 0], [1305.9, -1112.8, 0], [1362.4, -1101.4, 0],
+  // The Pabellón Príncipe de Asturias (`asturias.ts`)
+  [-763.7, -1456.2, 0],
+  // The swimming hall by the artillery barracks, its pools counted apart (`inacua.ts`)
+  [-646.5, 700.5, 0], [-651.1, 663.3, 0], [-663.6, 672.1, 0], [-678.3, 680.8, 0], [-668.6, 704, 0],
+  // The Hospital Reina Sofía, that the cadastre cuts in ten by their floors (`reinaSofia.ts`)
+  [698.4, 210.5, 0], [646.4, 219.3, 0], [628.2, 225.1, 0], [728.9, 172.1, 0], [705.9, 210.5, 0], [719.8, 174.7, 0], [713.9, 211.1, 0], [665.9, 214.7, 0], [736.4, 144.5, 0], [709.3, 191.3, 0],
 ]
 /**
  * Fronts drawn by hand on buildings whose roofs and yards stay as they were packed:

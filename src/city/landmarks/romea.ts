@@ -202,25 +202,29 @@ const LETTERS: Record<string, readonly (readonly Point[])[]> = {
   S: [[[0.95, 0.86], [0.7, 1], [0.3, 1], [0.05, 0.84], [0.05, 0.66], [0.3, 0.53], [0.7, 0.47], [0.95, 0.34], [0.95, 0.16], [0.7, 0], [0.3, 0], [0.05, 0.14]]],
   C: [[[1, 0.82], [0.78, 0.97], [0.5, 1], [0.15, 0.85], [0, 0.5], [0.15, 0.15], [0.5, 0], [0.78, 0.03], [1, 0.18]]],
   I: [[[0.5, 0], [0.5, 1]]],
+  H: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 0.5], [1, 0.5]]],
+  N: [[[0, 0], [0, 1]], [[0, 1], [1, 0]], [[1, 0], [1, 1]]],
+  F: [[[0, 0], [0, 1]], [[0, 1], [0.9, 1]], [[0, 0.5], [0.72, 0.5]]],
+  G: [[[1, 0.82], [0.78, 0.97], [0.5, 1], [0.15, 0.85], [0, 0.5], [0.15, 0.15], [0.5, 0], [0.78, 0.03], [1, 0.18], [1, 0.46], [0.56, 0.46]]],
   J: [[[0.8, 1], [0.8, 0.25], [0.6, 0.02], [0.3, 0.02], [0.1, 0.25]]],
   U: [[[0, 1], [0, 0.28], [0.22, 0.02], [0.78, 0.02], [1, 0.28], [1, 1]]],
   1: [[[0.2, 0.8], [0.5, 1]], [[0.5, 1], [0.5, 0]]],
   7: [[[0, 1], [1, 1]], [[1, 1], [0.4, 0]]],
   8: [[[0.5, 0.53], [0.12, 0.7], [0.12, 0.88], [0.5, 1], [0.88, 0.88], [0.88, 0.7], [0.5, 0.53], [0.05, 0.36], [0.05, 0.14], [0.5, 0], [0.95, 0.14], [0.95, 0.36], [0.5, 0.53]]],
 }
-/** Letters of iron on a wall, `squeeze` times as wide as they usually are. */
-export function lettering(m: Mason, text: string, c: number, y: number, h: number, d: number, p: Paint, squeeze = 1): void {
-  const wide = h * 0.66 * squeeze, step = h * 0.96 * squeeze, t = h * 0.075, start = c - ((text.length - 1) * step + wide) / 2
-  m.least = 1
+/** Letters of iron on a wall, `squeeze` times as wide as they usually are; `flat`, thicker and without their edges, for those that nobody comes near. */
+export function lettering(m: Mason, text: string, c: number, y: number, h: number, d: number, p: Paint, squeeze = 1, flat = false): void {
+  const wide = h * 0.66 * squeeze, step = h * 0.96 * squeeze, t = h * (flat ? 0.1 : 0.075), start = c - ((text.length - 1) * step + wide) / 2, { least } = m
+  if (least < 1) m.least = 1
   Array.from(text).forEach((one, i) => {
     for (const line of LETTERS[one] ?? []) for (let k = 0; k + 1 < line.length; k += 1) {
       const [a, b] = [line[k]!, line[k + 1]!].map(([x, v]): Point => [start + i * step + x * wide, y + v * h]) as [Point, Point], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ex = ((b[0] - a[0]) / l) * t, ey = ((b[1] - a[1]) / l) * t
       const q = (s: Point, e: -1 | 1, on: -1 | 1, z: number): readonly [number, number, number] => [s[0] + ex * on - ey * e, s[1] + ey * on + ex * e, z]
       m.quad(q(a, -1, -1, d), q(b, -1, 1, d), q(b, 1, 1, d), q(a, 1, -1, d), p)
-      for (const e of [-1, 1] as const) m.quad(q(e < 0 ? a : b, e, e < 0 ? -1 : 1, d - 0.05), q(e < 0 ? b : a, e, e < 0 ? 1 : -1, d - 0.05), q(e < 0 ? b : a, e, e < 0 ? 1 : -1, d), q(e < 0 ? a : b, e, e < 0 ? -1 : 1, d), p, 0.5, 0.7)
+      if (!flat) for (const e of [-1, 1] as const) m.quad(q(e < 0 ? a : b, e, e < 0 ? -1 : 1, d - 0.05), q(e < 0 ? b : a, e, e < 0 ? 1 : -1, d - 0.05), q(e < 0 ? b : a, e, e < 0 ? 1 : -1, d), q(e < 0 ? a : b, e, e < 0 ? -1 : 1, d), p, 0.5, 0.7)
     }
   })
-  m.least = 0
+  m.least = least
 }
 
 /** The centre over the canopy: three windows, the name and the attic, between four pilasters and under the crests. */

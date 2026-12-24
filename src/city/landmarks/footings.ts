@@ -41,6 +41,11 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   stand([[1377.4, -1152.5], [1314.3, -1120.9], [1311.6, -1126.2], [1374.7, -1157.9]], mask)
   stand([[1355.3, -1148.1], [1348.9, -1144.9], [1343.4, -1156], [1349.8, -1159.2]], mask)
   stand([[1337.5, -1139.2], [1331, -1136], [1325.5, -1147], [1331.9, -1150.3]], mask)
+  // The stairs behind the Pabellón Príncipe de Asturias, its ramp, and its terrace and courts to the park (`asturias.ts`).
+  stand([[-805.3, -1464.2], [-765.9, -1497.9], [-773.7, -1507.0], [-813.1, -1473.3]], mask)
+  stand([[-773.0, -1503.0], [-769.0, -1506.5], [-776.5, -1515.2], [-780.5, -1511.8]], mask)
+  stand([[-755.9, -1400.2], [-711.8, -1437.9], [-720.8, -1448.4], [-764.8, -1410.7]], mask)
+  stand([[-758.7, -1497.3], [-755.6, -1499.9], [-758.6, -1503.4], [-761.6, -1500.8]], mask)
   // The chimneys, the fountains and the pedestals.
   for (const [x, z, r] of WORKS_FEET) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
   for (const ring of WORKS_WALLS) stand(ring, mask)

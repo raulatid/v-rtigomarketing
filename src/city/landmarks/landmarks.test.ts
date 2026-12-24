@@ -28,6 +28,7 @@ const OPEN: readonly (readonly [name: string, from: number, to: number, metres: 
   ['zaraiche', 4.3, 4.5, 165, 'the platform of the old station, on posts'],
   ['zaraiche', 5.2, 6, 170, 'the canopy of the bus station, on posts'],
   ['condomina', 15.8, 16.3, 80, 'the roof of the grandstand, that flies over it from its trusses'],
+  ['condomina', 30.4, 33.9, 52, 'the eaves of the Hospital Reina Sofía, and its helicopter platform, that reach out over the street'],
   ['condomina', 2.3, 12, 36, 'the ends of the terraces: the last step of each one'],
   ['auditorio', 2.9, 21.4, 245, 'terraces and glazed galleries, set back under their slabs'],
   ['ayuntamiento', 2.6, 3.5, 105, 'the pergolas of the Glorieta and the shelter of its bus stop'],
@@ -41,6 +42,9 @@ const OPEN: readonly (readonly [name: string, from: number, to: number, metres: 
   ['domingo', 16.3, 16.5, 3.5, 'behind the scroll of the façade: only its back sees it'],
   ['atalayas', 10.2, 10.4, 16, 'the terrace runs on inside the blue tower'],
   ['almodovar', 4.4, 4.6, 2, 'the yard, between the backs of its houses'],
+  ['norte', 10.6, 12.9, 28, 'the lattice of the Pabellón Príncipe de Asturias, that narrows downwards'],
+  ['norte', 7.3, 7.5, 28, 'the boxes that carry its name, over the doors'],
+  ['artilleria', 7.9, 8.5, 40, 'the deep eave over the door of the swimming hall'],
   ['norte', 4.6, 13.4, 126, 'the terraces of the Biblioteca Regional, three of them, on posts before the glass'],
   ['atalayas', 5, 5.2, 70, 'the porch of the Palacio de los Deportes, on posts'],
 ]
