@@ -45,10 +45,10 @@ export function bombas(m: Mason): void {
     const u = s * 1.72
     m.block(u - 0.32, u + 0.32, 0.18, 1.1, 0, 0.62, STONE)
     m.cornice(u - 0.34, u + 0.34, 1.02, 0.12, 0.06, STONE, 0.62)
-    m.block(u - 0.28, u + 0.28, 3.4, 3.68, 0, 0.58, STONE)
-    twisted(m, u, 0.32, 1.1, 3.42, 0.155, STONE)
+    m.block(u - 0.28, u + 0.28, 3.25, 3.64, 0, 0.58, STONE)
+    twisted(m, u, 0.32, 1.1, 3.27, 0.155, STONE)
   }
-  m.block(-2.12, 2.12, 3.68, 4.02, -0.02, 0.5, STONE)
+  m.block(-2.12, 2.12, 3.62, 4.02, -0.02, 0.5, STONE)
   m.cornice(-2.12, 2.12, 4.02, 0.24, 0.24, STONE, 0.5)
   arms(m)
 }
@@ -56,6 +56,7 @@ export function bombas(m: Mason): void {
 /** A column that turns on itself as it climbs. From afar, its round heart. */
 function twisted(m: Mason, u: number, d: number, y0: number, y1: number, r: number, p: Paint): void {
   m.turned(u, d, y0, [[r * 1.5, 0], [r * 1.5, 0.1], [r, 0.16], [r, y1 - y0 - 0.2], [r * 1.4, y1 - y0]], p, 8)
+  limb(m, [u, y0, d], [u, y1, d], 0.13, 0.13, p, 4)
   const rows = 26, n = 7, low = y0 + 0.14, high = y1 - 0.16
   const at = (i: number, k: number): Spot => { const t = (i / rows) * ROUND * 4.5, a = (k / n) * ROUND; return [u + Math.cos(t) * 0.05 + Math.cos(a) * r, low + ((high - low) * i) / rows, d + Math.sin(t) * 0.05 + Math.sin(a) * r] }
   closer(m, 2, () => { for (let i = 0; i < rows; i += 1) for (let k = 0; k < n; k += 1) m.quad(at(i, k + 1), at(i, k), at(i + 1, k), at(i + 1, k + 1), p) })
@@ -75,8 +76,8 @@ function arms(m: Mason): void {
   })
   for (const s of [-1, 1]) {
     // The lion, up on its hind legs with its paws on the shield.
+    limb(m, [s * 1.1, y + 0.42, 0.12], [s * 0.95, y + 1.05, 0.14], 0.16, 0.2, WORN)
     closer(m, 1, () => {
-      limb(m, [s * 1.1, y + 0.42, 0.12], [s * 0.95, y + 1.05, 0.14], 0.16, 0.2, WORN)
       for (const k of [0, 0.24]) {
         limb(m, [s * (1.16 - k), y + 0.46, 0.14 + k * 0.3], [s * (1.02 - k), y + 0.2, 0.2 + k * 0.3], 0.14, 0.07, WORN, 5)
         limb(m, [s * (1.02 - k), y + 0.22, 0.2 + k * 0.3], [s * (1.14 - k), y - 0.04, 0.16 + k * 0.3], 0.07, 0.055, WORN, 5)

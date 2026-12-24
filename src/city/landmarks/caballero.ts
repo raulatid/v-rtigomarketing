@@ -15,13 +15,13 @@ export function caballero(m: Mason): void {
   plinth(m, SPOT, WEST, [[1.52, 1.68, 0.22], [1.36, 1.52, 0.5], [1.2, 1.36, 2.75], [1.2, 1.36, 2.8], [1.08, 1.24, 2.82], [1.05, 1.2, 3.42], [0.4, 0.6, 3.44]], SAND)
   closer(m, 2, () => m.arms(0, 1.75, 0.6, 0.85, 1.42, PLAQUE))
   // Two at each side, half out of the stone.
-  closer(m, 1, () => { for (const side of [-1, 1]) for (const [k, u] of [-0.68, 0.62].entries()) {
+  for (const side of [-1, 1]) for (const [k, u] of [-0.68, 0.62].entries()) {
     const heading = WEST + (side * Math.PI) / 2
     facing(m, beside(SPOT, heading, 0, 1.32), heading)
     const pose: Pose = { h: 2.5, y: 0.35, u, d: -0.06 }, harp: Arm = [[0.125, 0.8, 0], [0.17, 0.68, 0.06], [0.02, 0.66, 0.13]]
     person(m, SMOOTH, { ...pose, robe: k === 0, arms: [[[-0.125, 0.8, 0], [-0.17, 0.66, 0.05], [-0.02, 0.6, 0.13]], harp] })
     round(m, { ...pose, u: u + 0.1, d: pose.d! + 0.3, y: 1.75 }, [[0, 0], [0.09, 0.03], [0.1, 0.09], [0, 0.17]], SMOOTH, 8, 0, 0.5)
-  } })
+  }
   // The pillar, back from the middle, and the composer before it.
   const pillar = beside(SPOT, WEST, 0, -0.42)
   m.flood = { colour: [0.56, 0.48, 0.36], from: [3.4], reach: 6 }

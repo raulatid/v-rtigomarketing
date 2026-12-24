@@ -4,7 +4,7 @@
  * proportions of these.
  */
 import { type Mason, paint, type Paint, type Point } from './mason'
-import { type Arm, bust, closer, facing, limb, person, plinth, type Pose, round, seated, SEATED, type Spot } from './sculpt'
+import { type Arm, bust, closer, facing, limb, mass, person, plinth, type Pose, round, seated, SEATED, type Spot } from './sculpt'
 
 const DARK = paint(0x3f3b36, 'metal'), GREEN = paint(0x5f7468, 'metal'), PLAQUE = paint(0x3a3632, 'metal')
 const MARBLE = paint(0xd2cabb, 'plaster'), VEINED = paint(0xc3aa7e, 'plaster'), RUSTED = paint(0x64483d, 'plaster'), PINK = paint(0xb79c92)
@@ -101,8 +101,10 @@ function sardineros(m: Mason): void {
   person(m, DARK, { ...high, arms: [[[-0.125, 0.8, 0], [-0.27, 0.72, 0.05], [-0.37, 0.71, 0.14]], [[0.125, 0.8, 0], [0.19, 0.66, 0.02], [0.17, 0.52, 0.1]]] })
   tunic(m, high)
   round(m, high, [[0.075, 0.955], [0.06, 1.02], [0.012, 1.33], [0, 1.34]], DARK, 10)
+  mass(m, high, DARK, 0.94, 1.33, 0.07, 0.012, 4, 1)
   // The torch: upright, out at the end of his arm.
   stick(m, high, [-0.38, 0.5, 0.15], [-0.38, 1, 0.15], 0.03, 0.036, DARK, 6)
+  mass(m, { ...high, u: -0.38 * high.h, d: 0.15 * high.h }, DARK, 0.5, 1, 0.034, 0.036, 3, 1)
 }
 /** The short smock with its belt, and the cape that ties at the neck. */
 function tunic(m: Mason, pose: Pose): void {

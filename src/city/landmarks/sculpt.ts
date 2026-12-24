@@ -70,7 +70,24 @@ export function person(m: Mason, p: Paint, pose: Pose): void {
       limb(m, at([s * 0.064, 0.022, -0.03]), at([s * 0.075, 0.018, 0.085]), 0.03 * h, 0.022 * h, p, 5)
     }
   }
+  if (robe) mass(m, pose, p, 0, 0.84, 0.17, 0.12)
+  else {
+    for (const s of [-1, 1]) mass(m, { ...pose, u: (pose.u ?? 0) + s * 0.058 * h }, p, 0, 0.5, 0.046, 0.055, 4, 1)
+    mass(m, pose, p, 0.45, 0.84, 0.12, 0.15)
+  }
   above(m, p, pose, 0, HANGING)
+}
+
+/**
+ * What is left of a figure from across the city, inside what is seen of it nearer: a few plain sides, as tall as they
+ * have to be to count at that distance. In heights of the figure.
+ */
+export function mass(m: Mason, pose: Pose, p: Paint, y0: number, y1: number, r0: number, r1: number, n = 4, squash = 0.7): void {
+  const at = place(pose), { across } = m, turn = n === 4 ? Math.PI / 4 : Math.PI / 2
+  const put = (k: number, r: number, y: number): Spot => { const a = turn + (k / n) * ROUND; return at([Math.cos(a) * r, y, Math.sin(a) * r * squash]) }
+  m.across = true
+  for (let k = 0; k < n; k += 1) m.quad(put(k + 1, r0, y0), put(k, r0, y0), put(k, r1, y1), put(k + 1, r1, y1), p)
+  m.across = across
 }
 
 /** How much lower the head of who sits is, and where the hands rest. */
@@ -89,6 +106,8 @@ export function seated(m: Mason, p: Paint, pose: Pose): void {
   }
   // The cloth between the shins.
   m.quad(at([-0.09, 0.015, 0.285]), at([0.09, 0.015, 0.285]), at([0.08, 0.3, 0.27]), at([-0.08, 0.3, 0.27]), p, 0.5, 0.7)
+  mass(m, pose, p, 0.2, 0.61, 0.15, 0.15)
+  mass(m, { ...pose, d: d + 0.13 * h }, p, 0, 0.32, 0.19, 0.17)
   above(m, p, pose, SEATED, LAP)
 }
 
@@ -96,6 +115,8 @@ export function seated(m: Mason, p: Paint, pose: Pose): void {
 export function bust(m: Mason, p: Paint, pose: Pose): void {
   round(m, pose, [[0.25, 0], [0.29, 0.16], [0.34, 0.3], [0.31, 0.38], [0.17, 0.46], [0.11, 0.5], [0.105, 0.6]], p, 16, 0, 0.66)
   round(m, pose, [[0.09, 0.52], [0.145, 0.6], [0.175, 0.74], [0.165, 0.87], [0.1, 0.97], [0, 1]], pose.skin ?? p, 12, 0, 1.12)
+  mass(m, pose, p, 0, 0.47, 0.36, 0.34)
+  mass(m, pose, pose.skin ?? p, 0.35, 0.99, 0.13, 0.12, 4, 1)
 }
 
 const place = ({ h, y, u = 0, d = 0 }: Pose) => ([a, b, c]: Spot): Spot => [u + a * h, y + b * h, d + c * h]
@@ -106,6 +127,14 @@ export function round(m: Mason, { h, y, u = 0, d = 0 }: Pose, profile: readonly 
 function above(m: Mason, p: Paint, pose: Pose, drop: number, idle: readonly Arm[]): void {
   const { h, skin = p, arms = idle } = pose, at = place({ ...pose, y: pose.y - drop * h })
   round(m, { ...pose, y: pose.y - drop * h }, [[0.03, 0.865], [0.05, 0.885], [0.061, 0.925], [0.056, 0.965], [0.034, 0.99], [0, 1]], skin, 10, 0, 1.12)
+  mass(m, { ...pose, y: pose.y - drop * h }, skin, 0.72, 0.99, 0.06, 0.055, 4, 1)
+  // An arm that hangs is lost against the body from there; one that reaches out is not.
+  for (const [shoulder, , hand] of arms) if (Math.abs(hand[0]) > 0.19 || hand[1] > 0.9) {
+    const { across } = m
+    m.across = true
+    limb(m, at(shoulder), at(hand), 0.036 * h, 0.034 * h, p, 3)
+    m.across = across
+  }
   for (const [shoulder, elbow, hand] of arms) {
     limb(m, at(shoulder), at(elbow), 0.044 * h, 0.034 * h, p, 6)
     limb(m, at(elbow), at(hand), 0.034 * h, 0.022 * h, p, 6)

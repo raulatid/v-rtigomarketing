@@ -35,6 +35,12 @@ export const snowFrom = (a: number): number => 20.9 + 0.8 * Math.sin(3 * a + 0.7
 interface Cut { u0: number; u1: number; k0: number; k1: number; floor: number }
 const seat = (k: number): number => SEAT0 + k * RISE, row = (k: number): number => ROW0 + k * TREAD
 
+/** Seen from both sides, under lamps that hang all round: its back takes their light as its face does. */
+function solid(m: Mason, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint): void {
+  m.box(u0, u1, y0, y1, d0, d1, p)
+  m.panel(u0, u1, y0, y1, d0, p)
+}
+
 export function bowl(m: Mason): void {
   for (let i = 0; i < SIDES; i += 1) {
     const angle = FIRST + (i * 2 + 1) * HALF
@@ -72,8 +78,8 @@ function side(m: Mason, i: number, angle: number): void {
   const s0 = snowFrom(angle - HALF), s1 = snowFrom(angle + HALF), up: Local = [0, 0.93, 0.37]
   m.quad(at(19.12, S, L), at(19.12, S, R), at(s1, S, R), at(s0, S, L), SAND, 1, 1, raked)
   m.quad(at(s0, S, L), at(s1, S, R), at(24.2, S, R), at(24.2, S, L), SAND, 1, 1, [raked[0], raked[1], up, up])
-  // What the wind has swept against the boards.
-  const drift = (a: number): number => 24.7 + 0.42 * Math.sin(a * 7) + 0.3 * Math.sin(a * 17 + 1), a0 = angle - HALF, a1 = angle + HALF
+  // What the wind has swept against the boards, never as far as the sand's own snow: it would lie in its plane.
+  const drift = (a: number): number => Math.max(24.3, 24.7 + 0.42 * Math.sin(a * 7) + 0.3 * Math.sin(a * 17 + 1)), a0 = angle - HALF, a1 = angle + HALF
   const [d0, d1] = [drift(a0), drift(a1)]
   m.quad(at(24.2, S, L), at(24.2, S, R), at(d1, S, R), at(d0, S, L), SNOW, 0.5, 1, [up, up, up, up])
   m.quad(at(d0, S, L), at(d1, S, R), at(26, S + 0.22, R), at(26, S + 0.22, L), SNOW, 0.5, [1, 1, 0.7, 0.7], [up, up, up, up])
@@ -82,15 +88,15 @@ function side(m: Mason, i: number, angle: number): void {
   m.flood = lamp(1.5, 1.1, 0.66, 0)
   const b = flat(RING.boards), e = edge(RING.boards), h = S + 1.38
   for (const [u0, u1] of shelter ? [[-e, -0.62], [0.62, e]] as const : [[-e, e]] as const) {
-    m.box(u0, u1, S, h, b - 0.05, b + 0.05, BOARDS)
-    m.panel(u0, u1, S, h, b - 0.05, BOARDS)
+    solid(m, u0, u1, S, h, b - 0.05, b + 0.05, BOARDS)
     m.box(u0, u1, S + 0.36, S + 0.46, b + 0.05, b + 0.26, WHITE)
-    m.box(u0, u1, S + 0.36, S + 0.46, b - 0.26, b - 0.05, WHITE)
+    solid(m, u0, u1, S + 0.36, S + 0.46, b - 0.26, b - 0.05, WHITE)
   }
-  m.box(-e - 0.08, -e + 0.08, S, h + 0.06, b - 0.1, b + 0.1, BOARDS)
+  solid(m, -e - 0.08, -e + 0.08, S, h + 0.06, b - 0.1, b + 0.1, BOARDS)
   if (shelter) {
-    m.box(-1.05, 1.05, S, h + 0.08, b + 0.82, b + 0.92, BOARDS)
-    m.panel(-1.05, 1.05, S, h + 0.08, b + 0.82, BOARDS)
+    // Where there are no boards, the snow heaped against them shows its edge.
+    strip(26.05, S, 26, S + 0.22, SNOW)
+    solid(m, -1.05, 1.05, S, h + 0.08, b + 0.82, b + 0.92, BOARDS)
     for (const u of [-1.05, 0.97]) m.box(u, u + 0.08, S, h + 0.12, b + 0.92, b + 0.95, WHITE)
   }
   if (door || pens) for (const u of [-1.3, 0, 1.3]) m.box(u - 0.07, u + 0.07, S, h + 0.24, b + 0.05, b + 0.11, WHITE)
@@ -100,15 +106,14 @@ function side(m: Mason, i: number, angle: number): void {
   const cuts: Cut[] = []
   if (door || pens) cuts.push({ u0: -1.3, u1: 1.3, k0: 0, k1: 4, floor: S })
   if (mouth) cuts.push({ u0: -1.15, u1: 1.15, k0: 6, k1: 12, floor: seat(6) })
-  /** The stretches of a row that no hole interrupts. */
-  const runs = (open: boolean): (readonly [number, number])[] => open ? [[L, -1.3], [1.3, R]] : [[L, R]]
   m.flood = lamp(1.05, 0.8, 0.5, 0)
-  for (const [u0, u1] of runs(door || pens)) {
-    strip(RING.wall, S, RING.wall, SEAT0, OCHRE, u0, u1, [0.6, 0.6, 1, 1])
-    strip(RING.wall, SEAT0, ROW0, SEAT0, STEP, u0, u1)
-    for (const [y, tall, p] of [[2.34, 0.16, BOARDS], [2.5, 0.2, YELLOW], [2.7, 0.16, BOARDS]] as const) strip(RING.wall + 0.05, y, RING.wall + 0.05, y + tall, p, u0, u1)
+  // A gate and its jambs take their whole side.
+  if (!door && !pens) {
+    strip(RING.wall, S, RING.wall, SEAT0, OCHRE, L, R, [0.6, 0.6, 1, 1])
+    strip(RING.wall, SEAT0, ROW0, SEAT0, STEP)
+    for (const [y, tall, p] of [[2.34, 0.16, BOARDS], [2.5, 0.2, YELLOW], [2.7, 0.16, BOARDS]] as const) strip(RING.wall + 0.05, y, RING.wall + 0.05, y + tall, p)
   }
-  m.box(-edge(RING.wall) - 0.05, -edge(RING.wall) + 0.05, SEAT0, 2.98, flat(RING.wall) - 0.1, flat(RING.wall), BOARDS)
+  solid(m, -edge(RING.wall) - 0.05, -edge(RING.wall) + 0.05, SEAT0, 2.98, flat(RING.wall) - 0.1, flat(RING.wall) + 0.02, BOARDS)
 
   // --- Stands -----------------------------------------------------------------------------------------------------------------
   // Swept by whoever clears them: a normal halfway up keeps the snow in patches.
@@ -123,7 +128,7 @@ function side(m: Mason, i: number, angle: number): void {
       return inner ? [[L, -inner], [inner, R]] : [[L, R]]
     }
     if (k > 0) for (const [u0, u1] of split(under)) strip(r, y - RISE, r, y, body, u0, u1, [0.55, 0.55, 1, 1])
-    if (k === ROWS) { strip(r, y, RING.gallery + 0.2, y, STEP); if (aisle) strip(r, y - RISE / 2, r, y, STEP, -0.6, 0.6); break }
+    if (k === ROWS) { strip(r, y, RING.gallery + 0.22, y, STEP); if (aisle) strip(r, y - RISE / 2, r, y, STEP, -0.6, 0.6); break }
     for (const [u0, u1] of split(over)) {
       // The seat, and behind it where the feet of the next row go.
       strip(r, y, r + 0.46, y, shady ? SEAT : STONE, u0, u1, 1, swept)
@@ -137,7 +142,7 @@ function side(m: Mason, i: number, angle: number): void {
     for (const u of [-0.6, 0.6]) m.quad(at(r + TREAD / 2, y, u), at(r + TREAD, y, u), at(r + TREAD, y + RISE / 2, u), at(r + TREAD / 2, y + RISE / 2, u), STEP, 0.5, 0.6)
   }
   if (aisle) for (const u of [-0.62]) {
-    for (let k = 1; k < ROWS; k += 3) { const [v, , d] = at(row(k), 0, u); m.box(v - 0.025, v + 0.025, seat(k), seat(k) + 0.95, d - 0.025, d + 0.025, BOARDS) }
+    for (let k = 1; k < ROWS; k += 3) { const [v, , d] = at(row(k), 0, u); solid(m, v - 0.025, v + 0.025, seat(k), seat(k) + 0.95, d - 0.025, d + 0.025, BOARDS) }
     m.quad(at(row(1), seat(1) + 0.9, u), at(row(13), seat(13) + 0.9, u), at(row(13), seat(13) + 0.97, u), at(row(1), seat(1) + 0.97, u), BOARDS)
   }
   for (const cut of cuts) hollow(m, at, cut, cut.k0 === 0)
@@ -152,21 +157,22 @@ function side(m: Mason, i: number, angle: number): void {
       strip(r, high - 0.42, r, high, PLANKS, L, R, [0.4, 0.4, 0.9, 0.9])
       strip(r, high, r + 0.95, high, PLANKS, L, R, 0.7, [0, 0.4, 0.917])
     }
-    strip(g - 0.1, y, g + 1.1, y, STEP, L, R, 0.7, [0, 0.4, 0.917])
+    // Floor and ceiling begin where the beam ends, and the stands.
+    strip(g + 0.22, y, g + 1.1, y, STEP, L, R, 0.7, [0, 0.4, 0.917])
     const w = edge(back)
     m.wall(-w, w, y + 1.26, top, flat(back), BACK, i % 2 ? [{ u: 0, y0: y + 1.26, y1: top - 0.4, w: 1.1, back: DARK, joinery: null, depth: 0.4 }] : [])
-    strip(g + 0.2, top, back, top, PLANKS, L, R, 0.75, [0, -0.5, 0.866])
+    strip(g + 0.22, top, back, top, PLANKS, L, R, 0.75, [0, -0.5, 0.866])
     m.box(-0.13, 0.13, top - 0.14, top - 0.06, flat(g + 2.3) - 0.13, flat(g + 2.3) + 0.13, BULB)
   }
   // Columns at every joint, slim, with their white capitals and the bracket over them.
   m.flood = lamp(0.95, 0.7, 0.42, LOWER - 0.3)
   const [cu, , cd] = at(g + 0.12, 0, L)
   m.turned(cu, cd, LOWER, [[0.17, 0], [0.17, 0.14], [0.1, 0.24], [0.085, 2.35]], COLUMN, 7)
-  m.turned(cu, cd, LOWER + 2.35, [[0.09, 0], [0.13, 0.05], [0.12, 0.2], [0.21, 0.36]], CAPITAL, 7)
+  m.turned(cu, cd, LOWER + 2.35, [[0.09, 0], [0.13, 0.05], [0.12, 0.2], [0.21, 0.36], [0, 0.36]], CAPITAL, 7)
   m.box(cu - 0.42, cu + 0.42, UPPER - 0.68, UPPER - 0.4, cd - 0.07, cd + 0.07, COLUMN)
   m.flood = lamp(0.95, 0.7, 0.42, UPPER - 0.3)
   m.turned(cu, cd, UPPER, [[0.15, 0], [0.15, 0.12], [0.085, 0.2], [0.07, 1.95]], COLUMN, 7)
-  m.turned(cu, cd, UPPER + 1.95, [[0.08, 0], [0.12, 0.05], [0.1, 0.16], [0.18, 0.3]], CAPITAL, 7)
+  m.turned(cu, cd, UPPER + 1.95, [[0.08, 0], [0.12, 0.05], [0.1, 0.16], [0.18, 0.3], [0, 0.3]], CAPITAL, 7)
   const f = flat(g + 0.12), w = edge(g + 0.12), spring = UPPER + 2.27
   // The floor's beam, the rails and, over the upper one, iron arches with their open work.
   m.box(-w, w, UPPER - 0.4, UPPER, f - 0.1, f + 0.12, OCHRE)
@@ -220,7 +226,7 @@ function hollow(m: Mason, at: (r: number, y: number, u: number) => Local, { u0, 
   }
   // Lintel and parapet over the way in.
   const [, , front] = at(r1, 0, u0), [, , end] = at(deep, 0, u0)
-  m.box(u0 - t, u1 + t, head, high, front - t, front, LIME)
+  solid(m, u0 - t, u1 + t, head + 0.01, high, front - t, front, LIME)
   m.quad([u0, head, end], [u1, head, end], [u1, head, front], [u0, head, front], LIME, 0.5, 0.35)
   if (!gate) { m.panel(u0, u1, floor, head, end, DARK, 0.5, 0.5); m.box(-0.12, 0.12, head - 0.12, head - 0.05, end + 0.3, end + 0.5, BULB); return }
   // Two leaves of red planks with their straps.
