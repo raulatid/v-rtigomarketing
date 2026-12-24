@@ -84,6 +84,24 @@ describe('quality', () => {
     for (let i = 0; i < 4000; i += 1) quality.frame(33.3)
     expect([quality.spared, quality.pixels]).toEqual([0, 2_300_000])
   })
+  it('hears whoever goes at an even forty-five a second, where the browser does not wait for the screen', () => {
+    const quality = createQuality(3_400_000, 420_000, 2_200_000)
+    const cost = (): number => 5 + (8 * quality.pixels) / 1e6
+    let late = 0
+    for (let i = 0; i < 3600; i += 1) { const gap = Math.max(1000 / 60, cost() + (i % 3) - 1); if (i > 1800 && gap > 19) late += 1; quality.frame(gap) }
+    expect(quality.pixels).toBeLessThan(1_800_000)
+    expect(late).toBeLessThan(180)
+    expect(quality.spared).toBe(0)
+  })
+  it('asks a screen of fifty only once, and one of forty', () => {
+    for (const pace of [20, 25]) {
+      const quality = createQuality(3_400_000, 420_000)
+      let changes = 0
+      for (let i = 0; i < 6000; i += 1) if (quality.frame(pace)) changes += 1
+      expect([quality.pixels, quality.spared]).toEqual([3_400_000, 0])
+      expect(changes).toBeLessThan(3)
+    }
+  })
   it('asks nothing of a tab nobody was looking at', () => {
     const quality = createQuality(3_400_000, 420_000)
     for (let i = 0; i < 200; i += 1) expect(quality.frame(i % 3 ? 1000 : 16.7)).toBe(false)

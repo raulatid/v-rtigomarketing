@@ -23,6 +23,13 @@ const PEACE = 20
  * says somewhat more than it will cost.
  */
 const HEAVY = 14, ROOMY = 8
+/**
+ * And between a sixtieth and half of it there is no late picture to count: a browser that does not wait for the screen's turn (Safari)
+ * hands them all over at the pace of the card, forty-five a second, as even as if the screen went so. Over the first times the
+ * screen's own pace it drags, and gets fewer pixels; under the second there is time to spare, and may get more. If with fewer it goes
+ * on at the third of what it took, or over, that was the screen: one of fifty is asked only once.
+ */
+const DRAGS = 1.1, EVEN = 1.03, SAME = 0.96
 /** Pictures late with the least pixels before the city itself is made lighter, a step at a time. */
 export const HEAVIEST = 2
 
@@ -42,6 +49,8 @@ export function createQuality(most: number, least: number, start = most): Qualit
   let gaps: number[] = [], peace = 0, tried: { share: number; usual: number; from: number } | null = null
   // Two turns of the screen for every picture: since when, with how many pixels, and whether they turned out to have nothing to do with it.
   let slow: { usual: number; from: number } | null = null, capped = false, stops = 0, returned = 0
+  /** The pace of the screen, as far as it is known: fewer pixels did not make it any faster. */
+  let beat = SIXTIETH
   const change = (to: number): boolean => {
     const next = Math.max(least, Math.min(most, to)), changed = Math.abs(next - pixels) > pixels * 0.03
     gaps = []
@@ -65,10 +74,11 @@ export function createQuality(most: number, least: number, start = most): Qualit
       const sorted = [...gaps].sort((a, b) => a - b), usual = Math.max(SIXTIETH, sorted[gaps.length >> 2]!), goal = Math.min(34, usual)
       const late = gaps.filter((one) => one > goal * 1.4).length, mean = gaps.reduce((sum, one) => sum + one, 0) / gaps.length
       if (gaps.length < WINDOW && late < PLENTY && goal < SIXTIETH * 1.8) return false
+      beat = Math.min(beat, usual)
       const share = gaps.filter((one) => one > SIXTIETH * 1.4).length / gaps.length
       gaps = []
       // A screen that never goes faster than this is not a slow computer; one that always takes two of its turns is.
-      const always = goal > SIXTIETH * 1.8
+      const always = goal > SIXTIETH * 1.8, drags = !always && usual > beat * DRAGS
       if (!always) slow = null
       else if (capped) return false
       else {
@@ -81,10 +91,11 @@ export function createQuality(most: number, least: number, start = most): Qualit
           return capped && change(slow.from)
         }
       }
-      if (tried && !always && late > FORGIVEN && share > tried.share * 0.65 && usual > tried.usual * 0.85) {
+      if (tried && !always && (late > FORGIVEN ? share > tried.share * 0.65 && usual > tried.usual * 0.85 : drags && usual > tried.usual * SAME)) {
         // It costs the same with fewer pixels: they are given back.
         const { from } = tried
         tried = null
+        if (late <= FORGIVEN) { beat = usual; return change(from) }
         // Once may be another program's doing. Twice, and it is the city itself that weighs.
         returned += 1
         if (returned > 1) { returned = 0; spared = Math.min(HEAVIEST, spared + 1) }
@@ -93,7 +104,7 @@ export function createQuality(most: number, least: number, start = most): Qualit
       }
       tried = null
       peace -= 1
-      if (always || (late > FORGIVEN && peace < 0)) {
+      if (always || ((late > FORGIVEN || drags) && peace < 0)) {
         // Nothing left to take from the picture: it is taken from the city.
         if (pixels <= least * 1.03) { spared = Math.min(HEAVIEST, spared + 1); return false }
         tried = { share, usual, from: pixels }
@@ -102,7 +113,7 @@ export function createQuality(most: number, least: number, start = most): Qualit
         wait = Math.min(PATIENCE * 8, wait * 2)
         return change(pixels * Math.max(0.55, Math.min(0.85, SIXTIETH / Math.max(mean, goal))))
       }
-      clean = late ? 0 : clean + 1
+      clean = late || mean > beat * EVEN ? 0 : clean + 1
       if (clean < wait || pixels >= most) return false
       if (pixels * 1.15 >= ceiling) ceiling = Math.min(most, ceiling * 1.15)
       return change(Math.min(ceiling, pixels * 1.2))

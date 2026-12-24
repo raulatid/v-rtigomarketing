@@ -72,6 +72,8 @@ const PIXELS = { full: [3_400_000, 1_000_000, 2_200_000], light: [2_600_000, 700
  * its own count, or whoever arrives from a city that had to be drawn coarse would read it coarse too.
  */
 const INDOORS = { full: [4_200_000, 1_400_000, 3_000_000], light: [3_200_000, 1_100_000, 2_100_000], phone: [3_000_000, 1_000_000, 2_300_000] } as const
+/** And on the wheel, which is the city through a pane of glass that fills the picture: so that the city is not left coarse on getting off. */
+const ABOARD = { full: [2_600_000, 900_000, 1_600_000], light: [1_800_000, 600_000, 1_000_000], phone: [1_900_000, 420_000, 1_000_000] } as const
 /** No screen shows more than this many of them for each of its CSS pixels, however fine it is: in the city, and indoors. */
 const FINEST = { phone: [2.6, 3], desk: [2, 2] } as const
 /** Metres from which a telephone is spared what is painted on the roads. */
@@ -308,8 +310,8 @@ export async function createCity(options: CityOptions) {
 
   // --- The picture's size ---------------------------------------------------------------
   const counted = ([most, least, start]: readonly [number, number, number]): Quality => createQuality(most, least, start), sort = phone ? 'phone' : strength
-  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort]), finest = FINEST[phone ? 'phone' : 'desk']
-  let ratio = 0, spared = 0, inside = false
+  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort]), cabin = counted(ABOARD[sort]), finest = FINEST[phone ? 'phone' : 'desk']
+  let ratio = 0, spared = 0, now = quality
   /** What is left out when with the least pixels it was still too much: first what falls and what goes about, and then what is told from close by. */
   const spare = (): void => {
     spared = quality.spared
@@ -321,7 +323,7 @@ export async function createCity(options: CityOptions) {
   const resize = (): void => {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
     // Under one of each, on a slow computer with a large screen, before going at jolts.
-    ratio = Math.max(0.6, Math.min(devicePixelRatio, finest[inside ? 1 : 0], Math.sqrt((inside ? room : quality).pixels / (width * height))))
+    ratio = Math.max(0.6, Math.min(devicePixelRatio, finest[now === room ? 1 : 0], Math.sqrt(now.pixels / (width * height))))
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
@@ -562,21 +564,22 @@ export async function createCity(options: CityOptions) {
 
   // --- The clock ------------------------------------------------------------------------------
   let frame = 0, running = false
-  const tick = (now: number): void => {
+  const tick = (time: number): void => {
     frame = requestAnimationFrame(tick)
-    const seconds = now / 1000, gap = seconds - before
+    const seconds = time / 1000, gap = seconds - before
     before = seconds
     step(seconds, Math.min(0.05, Math.max(0.001, gap)))
     arrivals.warm()
-    if (inside !== (visits.indoors !== null)) {
-      inside = !inside
-      resize()
+    const there = visits.indoors ? room : visits.id === 'wheel' && !visits.coming ? cabin : quality
+    if (now !== there) {
       // The pictures of the change say nothing of either place.
-      for (const one of [quality, room]) one.frame(Infinity)
+      now = there
+      now.frame(Infinity)
+      resize()
     }
     draw()
     // While things are still coming, a late picture says nothing of what this computer can do.
-    if (complete && !visits.coming && (inside ? room : quality).frame(gap * 1000)) resize()
+    if (complete && !visits.coming && now.frame(gap * 1000)) resize()
     if (quality.spared !== spared) spare()
   }
   resize()
@@ -639,7 +642,7 @@ export async function createCity(options: CityOptions) {
       await visits.expect('belfry', NOTHING)
     },
     /** Pixels drawn, for whoever measures. */
-    get pixels(): number { return (inside ? room : quality).pixels },
+    get pixels(): number { return now.pixels },
     run(on: boolean): void {
       if (on === running) return
       running = on
