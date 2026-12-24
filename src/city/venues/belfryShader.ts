@@ -7,6 +7,7 @@ import { COMMON, OUTPUT } from '../glsl'
 import { BELLS, HUNG, OPENINGS, ROOM } from './belfryBells'
 import { yokeOf } from './belfryCast'
 import { MATTER } from './belfryClay'
+import { type Hand, HANDS } from './belfryHand'
 
 export const LANTERNS = 4
 /** All that hangs and moves by an angle: the bells, and the lanterns after them. */
@@ -15,6 +16,11 @@ export const THINGS = BELLS.length + LANTERNS
 export const ROPES = BELLS.length
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${+n.toFixed(5)}`)
 const { great, low, high } = OPENINGS
+/** What a hand wrote, at a point of the wall given along it and over the floor. Clear all round, so that past its paper there is nothing. */
+const wrote = ({ paper: { x, y, w, h }, on: { along, up, wide } }: Hand, at: string): string => {
+  const tall = (wide * h) / w
+  return `texture2D(uMarks, vec2(${f(x / 2048)}, ${f(y / 1024)}) + vec2(${f(w / 2048)}, ${f(h / 1024)}) * clamp(vec2(${at} - ${f(along - wide / 2)}, ${f(up + tall / 2)} - up) / vec2(${f(wide)}, ${f(tall)}), 0.0, 1.0)).b`
+}
 
 const ROOMS = /* glsl */ `
 #define BELLS ${BELLS.length}
@@ -344,7 +350,7 @@ void main() {
       albedo = mix(albedo, albedo * vec3(1.32, 1.20, 1.05), flake);
       h -= 0.007 * flake;
       if (!rib && up < 2.7 && up > 0.5) {
-        // Two hundred years of ringers with time and a knife: crosses, tallies, boats, a date. Nothing one can read.
+        // Two hundred years of ringers with time and a knife: crosses, tallies, boats, a date. Nothing one can read, but for two.
         vec2 m = vec2(at.x / 6.1, (up - 0.62) / 1.96);
         vec2 mark = texture2D(uMarks, vec2(m.x, 0.5 - 0.5 * m.y)).rg;
         // In the corners where one waits, and not everywhere.
@@ -353,6 +359,13 @@ void main() {
         h -= 0.0022 * cut;
         albedo *= 1.0 - (0.14 + 0.24 * noise(at * 3.7 + 2.0)) * cut;
         albedo = mix(albedo, vec3(0.205, 0.060, 0.032), 0.55 * smoothstep(0.15, 0.8, mark.g) * step(m.y, 1.0) * (0.5 + 0.8 * noise(at * 23.0)));
+        // With a knife, not long ago: the stone is still pale in it.
+        float knife = kind == ${MATTER.round} ? smoothstep(0.30, 0.62, ${wrote(HANDS.knife, 'atan(vP.x, vP.z) * STAIR')}) : 0.0;
+        albedo = mix(albedo, vec3(0.800, 0.715, 0.570) * (0.78 + 0.35 * noise(at * 60.0)), 0.88 * knife);
+        h -= 0.0010 * knife;
+        // And with a pencil, that skips over the grain.
+        float pencil = kind != ${MATTER.round} && vP.z > HALF - 0.1 ? smoothstep(0.30, 0.62, ${wrote(HANDS.pencil, '-vP.x')}) : 0.0;
+        albedo *= 1.0 - pencil * (0.52 + 0.30 * noise(at * 140.0));
         // Shoulders and hands have polished it at their height.
         float worn = smoothstep(0.55, 0.95, up) * smoothstep(1.75, 1.2, up) * smoothstep(0.35, 0.6, dirt);
         albedo *= 1.0 - 0.18 * worn;

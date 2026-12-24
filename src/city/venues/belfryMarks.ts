@@ -1,10 +1,12 @@
 /**
  * What is written on the belfry, painted here once: on the stone, what three centuries of ringers scratched and daubed, none of which
- * can be read; on the bronze, the legends the bells do carry and what they wear on their waist. Red is cut, green is daubed, blue stands out.
+ * can be read, and two hands of now that can (`belfryHand.ts`); on the bronze, the legends the bells do carry and what they wear on their waist. Red is cut, green is daubed, blue stands out, and over the bronze is
+ * what the two hands wrote.
  */
 import * as THREE from 'three'
 import { seeded } from '../shape'
 import type { Turns } from '../turns'
+import { write } from './belfryHand'
 
 /** Prayers of the bells of the tower, as they were cast; the last serves for all the others. */
 const LEGENDS = [
@@ -27,6 +29,7 @@ export function* paintMarks(small: boolean): Turns<THREE.DataTexture> {
   g.globalCompositeOperation = 'lighter'
   g.lineCap = g.lineJoin = 'round'
   yield* scratch(g, any, random)
+  write(g)
   yield
   g.save()
   g.beginPath()

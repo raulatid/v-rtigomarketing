@@ -31,6 +31,7 @@
 
 - Falla `src/city/venues/belfry.test.ts`. Avisa también si alguien cambia en `glsl.ts` los sitios por donde se recortan la piedra y la nieve.
 - Desde dentro se ven trozos de piedra blanca o campanas verdosas de la torre de fuera, o se ve la ciudad a través de los muros.
+- **Dos pintadas que sí se leen**, a petición de Raúl (24-12-2026, `venues/belfryHand.ts`): «Above the Noise», a navaja, en la escalera de caracol, a la espalda de quien está en la campana de la plaza; y «Jesús estuvo en Piscis», a lápiz y pequeña, en la pilastra a la derecha de esa campana. Están dibujadas trazo a trazo, sin tipografía, para que ninguna letra salga dos veces igual y se vean lo mismo en todos los equipos. Van en el canal azul de la mitad de arriba de la lámina de marcas, que estaba libre: ni una textura ni una descarga más. Para cambiarlas o quitarlas, `HANDS`.
 
 ## Afecta a
 

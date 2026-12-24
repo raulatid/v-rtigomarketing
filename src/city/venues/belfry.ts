@@ -39,10 +39,10 @@ const smooth = (t: number): number => { const k = max(0, min(1, t)); return k * 
 const wrap = (a: number): number => atan2(sin(a), cos(a))
 
 interface Stand { x: number; z: number; yaw: number; pitch: number }
-/** Where one stands to ring a bell, and how one looks at it. */
+/** Where one stands to ring a bell, and how one looks at it. Never closer than 0.4 to the stair at one's back: the camera cuts what is at 0.3, and the corners of the picture get there first. */
 export function standAt(k: number, upright: boolean): Stand {
   const { bell, pivot, mouth, shoulder } = HUNG[k]!, { out, right } = FRONTS[bell.front], w0 = pivot[0] * out[0] + pivot[2] * out[1], u0 = pivot[0] * right[0] + pivot[2] * right[1]
-  const [u, w, y] = bell.level === 'great' ? [upright ? -0.12 : -0.5, upright ? 1.62 : 1.78, pivot[1] - mouth + bell.tall * (upright ? 0.5 : 0.36)]
+  const [u, w, y] = bell.level === 'great' ? [upright ? -0.12 : -0.5, upright ? 1.72 : 1.78, pivot[1] - mouth + bell.tall * (upright ? 0.5 : 0.36)]
     : bell.level === 'low' ? [bell.side * 2.5, 2.05, pivot[1] - (mouth + shoulder) * 0.5] : [bell.side * 2.35, -0.35, pivot[1] - (mouth + shoulder) * 0.5 - (upright ? 0.4 : 1)]
   const du = u0 - u, dw = w0 - w, x = right[0] * u + out[0] * w, z = right[1] * u + out[1] * w
   return { x, z, yaw: atan2(right[0] * du + out[0] * dw, right[1] * du + out[1] * dw), pitch: atan2(y - ROOM.floor - EYES, hypot(du, dw)) }
