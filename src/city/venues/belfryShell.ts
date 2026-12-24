@@ -28,10 +28,12 @@ const HOLLOW = /* glsl */ `
     if (w < 5.36 && vP.y > ${f(OPENINGS.high.y0 + 0.01)} && length(light) < ${f(OPENINGS.high.half)}) discard;
   }
 `
-export function hollowStone(shared: Shared): THREE.ShaderMaterial {
+/** `near`: with its pores and its joints, as one comes up to it at arm's length. */
+export function hollowStone(shared: Shared, near: boolean): THREE.ShaderMaterial {
   const fragmentShader = MONUMENT_FRAGMENT.replace('void main() {', `${TURNED}\nvoid main() {\n${HOLLOW}`)
   const dress = (extra: THREE.ShaderMaterialParameters): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: shared, vertexShader: MONUMENT_VERTEX, fragmentShader, ...extra })
-  const stone = dress({ side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } }), railings = dress({ ...LACED, defines: { ...LACED.defines, DISTANT: '' } })
+  const far: Record<string, string> = near ? {} : { DISTANT: '' }
+  const stone = dress({ side: THREE.DoubleSide, defines: { SOLID: '', ...far } }), railings = dress({ ...LACED, defines: { ...LACED.defines, DISTANT: '' } })
   // Whatever hangs from it wears what comes with it (`../landmarks/raise.ts`).
   stone.userData.railings = railings
   stone.addEventListener('dispose', () => railings.dispose())

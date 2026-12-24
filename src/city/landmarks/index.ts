@@ -80,13 +80,15 @@ export const JOINED: Record<string, string> = { delegacion: 'sanjuan', campuzano
 /** `cut`: its triangles already told apart, what is solid from what can be seen through. */
 export interface Landmark { name: string; stone: Stone; cut: Cut }
 
-/** How fine each landmark is carved: 0 what is seen from across the city, 2 down to its last leaf (`least` in `Mason`). */
-export type Fineness = (name: string) => 0 | 1 | 2
+/** How fine each landmark is carved: 0 what is seen from across the city, 2 down to its last leaf (`least` in `Mason`), `null` not at all. */
+export type Fineness = (name: string) => 0 | 1 | 2 | null
 /** Most of a second of arithmetic on a good computer with all its detail, and a fifth of it without: `landmarksWorker.ts` does it while the rest of the city comes down. */
 export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, each?: (landmark: Landmark) => void): Landmark[] {
   const all: Landmark[] = []
   const carve = (name: string, draw: (m: Mason) => void): void => {
-    const mason = new Mason(finest(name))
+    const fineness = finest(name)
+    if (fineness === null) return
+    const mason = new Mason(fineness)
     draw(mason)
     const stone = mason.carve(), landmark = { name, stone, cut: apart(stone) }
     if (each) each(landmark)

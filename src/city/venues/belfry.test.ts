@@ -173,7 +173,7 @@ describe('what it is made of', () => {
   it('finds in the stone and in the snow of the city the places where it cuts them', () => {
     expect(FOUND.stone).toBe(true)
     expect(FOUND.snow(SNOW_VERTEX)).toBe(true)
-    const stone = hollowStone({} as Shared), snow = snowOutside(new THREE.ShaderMaterial({ vertexShader: SNOW_VERTEX }))
+    const stone = hollowStone({} as Shared, true), snow = snowOutside(new THREE.ShaderMaterial({ vertexShader: SNOW_VERTEX }))
     expect(stone.fragmentShader).toContain('discard')
     expect(snow.vertexShader).toContain('indoors(p.xz)')
   })

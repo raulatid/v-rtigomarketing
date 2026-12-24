@@ -107,9 +107,9 @@ export const openBelfry: OpenVenue<never> = async (host) => {
   for (const one of [room, bronze, pigeons, flakes, halos, veil]) { one.matrixAutoUpdate = false; group.add(one) }
 
   // --- What the city gives up meanwhile ----------------------------------------------------------------------------------
-  const tower = scene.getObjectByName('catedral') as THREE.Mesh | undefined, daylight = tower?.material, hollow = tower ? hollowStone(shared) : null
+  const tower = scene.getObjectByName('catedral') as THREE.Mesh | undefined, daylight = tower?.material, hollow = tower ? hollowStone(shared, !small) : null
   const falling = scene.children.filter((one): one is THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> => (one as THREE.Points).isPoints && !!((one as THREE.Points).material as THREE.ShaderMaterial).uniforms?.uDrift)
-  const weather = falling.map((one) => ({ one, before: one.material, inside: snowOutside(one.material) })), lamps = scene.getObjectByName('belfry-door')
+  const weather = falling.map((one) => ({ one, before: one.material, inside: snowOutside(one.material) }))
 
   // Every shader and every piece on the card before anybody sees them.
   const trial = new THREE.Group(), sheet = new THREE.PlaneGeometry(1, 1)
@@ -306,7 +306,8 @@ export const openBelfry: OpenVenue<never> = async (host) => {
     group.visible = on
     if (tower && hollow) tower.material = on ? hollow : daylight!
     for (const { one, before, inside } of weather) one.material = on ? inside : before
-    if (lamps) lamps.visible = !on
+    // The lights that are seen from the city go by this themselves: they may join it with somebody up here already.
+    scene.userData.climbed = on
   }
 
   const hang = (elapsed: number): void => {
@@ -368,6 +369,8 @@ export const openBelfry: OpenVenue<never> = async (host) => {
   let begun = false
   const venue: Venue = {
     indoors: null,
+    // As soon as there is somebody on the way, and not at the gate: from as far as one still is, nobody sees the tower change.
+    approach() { dress(true) },
     step(elapsed) {
       if (!begun) {
         begun = true
@@ -476,8 +479,6 @@ export const openBelfry: OpenVenue<never> = async (host) => {
   /** Where the hand is, for the end of the rope: under the pointer, as deep as the rope hangs. */
   const reachTo = (right: number, up: number): void => { sightTo(right, up); const { rest } = ends[at]!; hand.copy(ray.from).addScaledVector(ray.to, ray.from.distanceTo(rest)) }
   hang(0)
-  // As it is ready, and not at the gate: from as far as one still is, nobody sees the tower change.
-  dress(true)
   return venue
 }
 

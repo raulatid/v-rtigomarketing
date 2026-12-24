@@ -2,8 +2,9 @@
  * Carves the landmarks away from the page, while the rest of the city is still on its way: only their plans are needed,
  * and those are the small file. It asks for that file itself, so it waits for nobody.
  *
- * Twice: first, all at once, what is told of them from across the city, which is what it opens on; and when it is asked for
- * the rest, one by one with their detail, `null` after the last.
+ * Three times: first, all at once, what is told of them from across the city, which is what it opens on; right after, without
+ * being asked, those that one goes into, with all they have, so that whoever goes straight in finds them finished; and when it is
+ * asked for the rest, one by one with their detail, `null` after the last.
  */
 import { type CityIndex, confess, gunzip, packed } from './format'
 import { carveLandmarks, type Landmark } from './landmarks'
@@ -19,6 +20,7 @@ const post = (message: Landmark[] | Landmark | null, landmarks: readonly Landmar
 /** The triangles go in two parts, and there is no need to send them again all together. */
 const NONE = new Uint32Array(0)
 const light = (landmark: Landmark): Landmark => ({ ...landmark, stone: { ...landmark.stone, index: NONE } })
+const one = (landmark: Landmark): void => post(light(landmark), [landmark])
 
 confess()
 let index: Promise<CityIndex> | null = null
@@ -27,8 +29,9 @@ self.onmessage = async ({ data }: MessageEvent<Order>) => {
     index = gunzip(packed(data.base, 'json')).then((json) => JSON.parse(new TextDecoder().decode(json)) as CityIndex)
     const landmarks = carveLandmarks(await index, () => 0).map(light)
     post(landmarks, landmarks)
+    carveLandmarks(await index, (name) => (VISITED.has(name) ? 2 : null), one)
     return
   }
-  carveLandmarks(await index!, (name) => (!data.modest || VISITED.has(name) ? 2 : 1), (landmark) => post(light(landmark), [landmark]))
+  carveLandmarks(await index!, (name) => (VISITED.has(name) ? null : data.modest ? 1 : 2), one)
   post(null, [])
 }

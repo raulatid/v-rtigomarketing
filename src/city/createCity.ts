@@ -30,8 +30,8 @@ import { buildStreet } from './street'
 import { clearTramway } from './tramClear'
 import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
-import type { Items, PlaceId, VenueId } from './venues/venue'
-import { createVisits, venueUnder, type VisitState } from './venues/visits'
+import type { Items, ItemsOf, PlaceId, VenueId } from './venues/venue'
+import { createVisits, NOTHING, venueUnder, type VisitState } from './venues/visits'
 import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
 import { cardOf, type Strength, strengthOf } from './strength'
 
@@ -81,6 +81,8 @@ const TAKE_OFF = 2.4
 const QUIET = 700
 /** And before something joins it; and how long the hand is waited for. */
 const LET_GO = 160, ENOUGH = 1500
+/** With how many pieces in the city, and nothing else to see from its first picture, the places one goes into are begun; and in how many pictures one takes them further with a hand on it. */
+const SOON = 3, SLOWER = 6
 
 /** The second of the flight the home opens on: the tower with the river below and the Fuertes towers behind it. */
 export const ENTRY = 14.9
@@ -127,9 +129,12 @@ export async function createCity(options: CityOptions) {
   const folder = new URL(base, location.href).href
   worker.postMessage({ base: folder, bytes: BIN_BYTES, light: small ? 1024 : 2048 })
   const masons = new Worker(new URL('./landmarksWorker.ts', import.meta.url), { type: 'module' }), order = (what: Order): void => masons.postMessage(what)
+  /** The landmarks in detail, as each is finished, and `null` after the last: those that one goes into come during the load. */
+  const finished: (Landmark | null)[] = []
+  let put = (one: Landmark | null): void => { finished.push(one) }
   const carving = new Promise<Landmark[]>((resolve, reject) => {
     masons.onerror = (event) => reject(new Error(event.message))
-    masons.onmessage = (event: MessageEvent<Landmark[]>) => resolve(event.data)
+    masons.onmessage = ({ data }: MessageEvent<Landmark[] | Landmark | null>) => { if (Array.isArray(data)) resolve(data); else put(data) }
   })
   order({ base: folder })
   const [sheet, above] = picturesFor(base, phone), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
@@ -196,6 +201,10 @@ export async function createCity(options: CityOptions) {
 
   const landmarks = new THREE.Group()
   for (const { name, stone, cut } of carved) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
+  // Each in the place of the plain one it opened with.
+  const place = (one: Landmark | null): void => { if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
+  put = place
+  finished.forEach(place)
   const paths = readPaths(data.index), terrain = new Terrain(data.mask)
   clearTramway(data)
   await breathe()
@@ -212,12 +221,14 @@ export async function createCity(options: CityOptions) {
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
   let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null, belfry: import('./venues/belfryDoor').BelfryDoor | null = null
-  /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. */
+  /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. Nor while somebody is going in somewhere: the card is all theirs. */
   const calm = async (): Promise<void> => {
     const since = performance.now()
-    do await (running ? nextPicture() : breathe()); while (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH)
+    do await (running ? nextPicture() : breathe()); while (visits.coming || (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH))
   }
-  const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
+  let named = (): void => {}
+  const soon = new Promise<void>((done) => { named = done })
+  const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => { extras.push(extra); if (extras.length === SOON) named() } }, [
     () => ({ object: beacons.group }),
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
     async () => (belfry = (await afterwards).buildBelfryDoor(host)),
@@ -229,13 +240,10 @@ export async function createCity(options: CityOptions) {
     () => ({ object: new THREE.Group().add(tiles.rooftops, river.banks()) }),
     function* () { return { object: yield* street.nearby() } },
   ])
-  /** The landmarks again with all their detail, each in the place of the plain one it opened with. */
+  /** The rest of the landmarks again, with all their detail. */
   const polish = (): Promise<void> => new Promise((done, failed) => {
     masons.onerror = (event) => failed(new Error(event.message))
-    masons.onmessage = ({ data: one }: MessageEvent<Landmark | null>) => {
-      if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one)
-      else { masons.terminate(); done() }
-    }
+    put = (one) => { if (one) place(one); else { masons.terminate(); done() } }
     order({ modest: small })
   })
   let gathered: Promise<void> | null = null, whole: Promise<void> | null = null, complete = false
@@ -422,8 +430,10 @@ export async function createCity(options: CityOptions) {
   }
 
   // --- The three buildings that open ----------------------------------------------------
+  let waited = 0
   const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small, warm: arrivals.sendAll }, {
-    quiet: () => complete && still(),
+    // With a hand on the city they go on all the same, only slower: whoever turned it and then went in was kept waiting at the doors.
+    quiet: () => landing >= 1 && (performance.now() - touched > LET_GO || (waited = (waited + 1) % SLOWER) === 0),
     onVisit: (state) => options.onVisit?.(state),
     onChoose: (id, index) => options.onChoose?.(id, index),
     onOut(x, z) {
@@ -619,8 +629,12 @@ export async function createCity(options: CityOptions) {
     prepare,
     nameAt: createNamer(paths),
     resize, step, near, draw, settle, air, enter, toBelfry,
-    /** Has a building made ready while nobody touches anything, so that going in is only flying there. */
-    expect: <K extends VenueId>(id: K, items: Items[K]): Promise<void> => gather().then(() => visits.expect(id, items)),
+    /** Has a building made ready, and the belfry after it, so that going in is only flying there. */
+    expect: async <K extends VenueId>(id: K, items: ItemsOf<K>): Promise<void> => {
+      await Promise.race([soon, gather()])
+      await visits.expect(id, items)
+      await visits.expect('belfry', NOTHING)
+    },
     /** Pixels drawn, for whoever measures. */
     get pixels(): number { return (inside ? room : quality).pixels },
     run(on: boolean): void {

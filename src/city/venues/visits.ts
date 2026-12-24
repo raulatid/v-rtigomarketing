@@ -16,10 +16,13 @@ const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[numbe
   belfry: async () => (await import('./belfry')).openBelfry,
 }
 
+/** What there is to see in the belfry, for whoever makes it ready: always the same nothing. */
+export const NOTHING: readonly never[] = []
+
 export function createVisits(shared: Shared, handlers: Handlers) {
   const { camera, still } = shared
   let id: PlaceId | null = null, venue: Venue | null = null, turn = 0, gate: Gate = GATES.cases
-  let clock = 0, length = 1, leaving = false, next: (() => void) | null = null, state: VisitState | null = null
+  let clock = 0, length = 1, leaving = false, pending = false, next: (() => void) | null = null, state: VisitState | null = null
   const p = [0, 1, 2, 3].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
   const look0 = new THREE.Vector3(), look1 = new THREE.Vector3(), look = new THREE.Vector3()
   const curve = new THREE.CubicBezierCurve3(...p)
@@ -40,13 +43,14 @@ export function createVisits(shared: Shared, handlers: Handlers) {
   const make = <K extends PlaceId>(which: K, items: ItemsOf<K>, visit: { turn: number }): Promise<Venue> => OPENERS[which]().then((opener) => opener({
     ...shared, items,
     rest: async () => { do await nextPicture(); while (!visit.turn && (id || !handlers.quiet())) },
-    // With the camera already at the gate there is nothing left to stop.
-    together: () => (!visit.turn ? 1 : clock < length ? 4 : 16),
+    // With the camera already at the gate there is nothing left to stop, unless there is somebody going in.
+    together: () => (!visit.turn ? 1 : clock < length || venue ? 4 : 16),
     onShow: (index) => { if (visit.turn === turn) say({ index }) },
     onChoose: (index) => { if (visit.turn === turn) handlers.onChoose(which as VenueId, index) },
     onSay: (said) => { if (visit.turn === turn) say({ said }) },
   }))
-  let expected: { id: VenueId; items: unknown; venue: Promise<Venue>; turn: number } | null = null
+  /** Made before anybody asks for them, one of each at most. */
+  const expected = new Map<PlaceId, { items: unknown; venue: Promise<Venue>; turn: number }>()
 
   const open = <K extends PlaceId>(which: K, items: ItemsOf<K>, at: Gate): void => {
     if (id === which && !leaving) return
@@ -65,12 +69,15 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     length = still ? 0.01 : Math.min(4.2, 1.9 + away / 520)
     state = { id: which, index: 0, count: items.length, inside: false }
     handlers.onVisit(state)
-    const early = expected?.id === which && expected.items === items ? expected : null, visit = early ?? { turn: 0 }
+    const ready = expected.get(which), early = ready?.items === items ? ready : null, visit = early ?? { turn: 0 }
     visit.turn = me
-    if (early) expected = null
+    if (early) expected.delete(which)
     void (early?.venue ?? make(which, items, visit)).then((opened) => {
       if (me !== turn) { opened.dispose(); return }
       venue = opened
+      opened.approach?.()
+      pending = true
+      void Promise.resolve(opened.whole).then(() => { if (me === turn) pending = false })
       if (leaving) out()
     }).catch((error: unknown) => {
       console.error('[city] the building did not open', error)
@@ -89,19 +96,19 @@ export function createVisits(shared: Shared, handlers: Handlers) {
   return {
     open<K extends VenueId>(which: K, items: Items[K]): void { open<VenueId>(which, items, GATES[which]) },
     /** To the belfry, by the gate on the side one sees it from (`belfryDoor.ts`). */
-    climb(at: Gate): void { open('belfry', [], at) },
+    climb(at: Gate): void { open('belfry', NOTHING, at) },
     leave,
     /** Makes one before anybody asks for it, in the moments when nobody touches the city. */
-    expect<K extends VenueId>(which: K, items: Items[K]): void {
-      if (expected || id === which) return
-      const visit = { turn: 0 }, venue = make<VenueId>(which, items, visit)
-      expected = Object.assign(visit, { id: which, items, venue })
+    async expect<K extends PlaceId>(which: K, items: ItemsOf<K>): Promise<void> {
+      if (expected.has(which) || id === which) return
+      const visit = { turn: 0 }, venue = make(which, items, visit), one = Object.assign(visit, { items, venue })
+      expected.set(which, one)
       // If it could not be, it is made again when somebody goes.
-      venue.catch(() => { if (expected?.venue === venue) expected = null })
+      await venue.then((made) => made.whole).catch(() => { if (expected.get(which) === one) expected.delete(which) })
     },
     get id(): PlaceId | null { return id },
-    /** On the way to one that is still being made. */
-    get coming(): boolean { return id !== null && !venue },
+    /** On the way to one that is still being made, or in it. */
+    get coming(): boolean { return id !== null && (!venue || pending) },
     /** What to draw instead of the city, once in. */
     get indoors(): THREE.Scene | null { return clock >= length ? (venue?.indoors ?? null) : null },
     go(step: number): void { if (venue && state && !leaving) venue.go(state.index + step) },
@@ -129,7 +136,13 @@ export function createVisits(shared: Shared, handlers: Handlers) {
       if (leaving && venue.left) out()
       return id !== null
     },
-    dispose(): void { turn += 1; venue?.dispose(); void expected?.venue.then((one) => one.dispose(), () => {}); venue = expected = id = null },
+    dispose(): void {
+      turn += 1
+      venue?.dispose()
+      for (const { venue: one } of expected.values()) void one.then((made) => made.dispose(), () => {})
+      expected.clear()
+      venue = id = null
+    },
   }
 }
 export type Visits = ReturnType<typeof createVisits>

@@ -17,7 +17,7 @@
 - **Su código tampoco viaja al principio.** Va en `src/city/afterwards.ts`, un fichero que solo `createCity.ts` pide y siempre con `import()`: lo que hay que bajar para ver Murcia pasó de 710 a 413 KB. Si tarda, el telón no lo espera.
 - **Los sombreadores llegan sin comentarios ni sangrías** (`scripts/inlineShaders.ts`, al compilar). En el código fuente se quedan.
 - **Los sombreadores se piden al principio**, con mallas vacías del mismo material (`announce()`), mientras se descargan los datos.
-- **Los monumentos se tallan dos veces** en `landmarksWorker.ts`: primero `Mason(0)`, todo lo que se distingue de lejos, y después con detalle, uno a uno. `refine()` cambia la geometría dentro de la misma malla: quien la tenga cogida por su nombre la sigue teniendo.
+- **Los monumentos se tallan dos veces** en `landmarksWorker.ts`: primero `Mason(0)`, todo lo que se distingue de lejos, y después con detalle, uno a uno. Los que se visitan, los primeros y durante la carga ([Entrar sin esperar](entrar-sin-esperar.md)). `refine()` cambia la geometría dentro de la misma malla: quien la tenga cogida por su nombre la sigue teniendo.
 - **`Mason` ordena los triángulos en cuatro finuras** (`upTo`) y `trimTo()` dibuja hasta donde llega un píxel.
 - **Los datos viajan por columnas** (`scripts/murcia-city/columns.py` y `src/city/columns.ts`): los mismos bytes, puestos juntos los que se parecen y restados del anterior. De 4,1 MB a 2,3 sin perder nada.
 - **Lo que pesa lleva su sello** (`?v=` con los bytes del fichero, en `format.ts`) y se guarda para siempre en el navegador. `pack.test.ts` comprueba que el sello es el del fichero que hay.

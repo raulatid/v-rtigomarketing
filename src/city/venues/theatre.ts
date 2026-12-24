@@ -25,6 +25,10 @@ import { GATES, type OpenVenue, type Venue } from './venue'
 const IN = 3.25, OUT = 1.15
 /** The plane where the street stops being drawn: just inside the doors. */
 const SILL = DOORS - 0.5
+/** Where one slows down in the lobby, before curtains that stay shut, while the house behind them is not ready. */
+const LINGER = -4.6
+/** Seconds that slowing down takes, and the curtains to part afterwards. */
+const EASE = 0.45, PART = 0.5
 /** How far down and up the hand may look. Round, all the way. */
 const DOWN = 0.62, UP = 1.2
 /** Whoever looks round does it from the middle of the stalls, with more in sight than from the seat before the stage. */
@@ -74,8 +78,13 @@ function leaf(material: THREE.Material, hinge: number, d: number, way: 1 | -1, c
 }
 
 export const openTheatre: OpenVenue<Service> = async (host) => {
-  const { items, scene, camera, renderer, materials, shared, still, small, rest: frame } = host, count = items.length, upright = (): boolean => camera.aspect < 1.1
-  const type = await siteType()
+  const { items, scene, camera, renderer, materials, shared, still, small } = host, count = items.length, upright = (): boolean => camera.aspect < 1.1
+  const typing = siteType()
+  // Asked for now, waited for by the stage.
+  typing.catch(() => {})
+  let gone = false
+  /** Until the next picture. Whoever has left takes with them what was still being made. */
+  const frame = async (): Promise<void> => { await host.rest(); if (gone) throw new Error('nobody waits for it any more') }
   // Nobody crosses in front of whoever goes in: for those on foot, the way to the doors is wall for as long as the visit lasts.
   const { mask } = host.data, taken: [number, number][] = []
   for (let d = 0; d < GATES.services.at[2] - FACADE.z + 1; d += 0.5) for (let u = -2; u <= 2; u += 0.5) {
@@ -96,7 +105,6 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     uRelief: { value: relief as THREE.Texture }, uPainting: { value: pictures as THREE.Texture }, uNoise: shared.uNoise as { value: THREE.Texture },
   }
   const stuff = new THREE.ShaderMaterial({ uniforms, vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide })
-  const hall = await buildHall(stuff, small, breathe)
   const acts = items.map((item): Act => ('set' in item ? item as Act : { ...item, set: 'plain', headline: item.title, lead: item.body, proof: null, wins: [] }))
   const writer: Writer = { renderer, camera, rest: frame, together: host.together }
   /** The same shaders again, for the target where the boards see the stage. */
@@ -109,13 +117,9 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     for (const one of away) from.get(one)!.add(one)
     return writeShaders(writer, all, whose.group, whose.mirror)
   }
-  const mount = (): Stage => buildStage({ items: acts, type, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide, city: { scene, materials } })
-  let tall = upright(), stage = mount()
-  await breathe()
-  await stage.prepare(0, breathe)
+  let tall = upright(), stage: Stage | null = null
   const inside = new THREE.Scene()
   inside.background = new THREE.Color(0x020101)
-  inside.add(hall.group, stage.group)
 
   // The lobby is seen from the street through the doors, and walked through: the same thing in both places.
   const lobby = buildLobby(), street = new THREE.Group(), rooms = [new THREE.Group(), new THREE.Group()] as const, drapes: THREE.Mesh[] = []
@@ -162,45 +166,74 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   }), pane = new THREE.PlaneGeometry(2, 2)
   const veils = [city, inside].map((where) => { const mesh = new THREE.Mesh(pane, veil); mesh.frustumCulled = false; mesh.renderOrder = 99; mesh.visible = false; where.add(mesh); return mesh })
 
-  // Every shader, every texture and every corner on the card before anybody goes in.
-  const trial = stage.trial()
-  stage.group.add(trial)
-  await writeShaders(writer, inside, inside)
-  await writeShaders(writer, city, scene)
-  await forBoards(stage)
-  for (const texture of [relief, pictures, ...stage.prints]) { renderer.initTexture(texture); await frame() }
-  // One triangle of each solid under the pavement, in the city's own frame: the card takes the whole of it, and makes
-  // ready to draw it. Without this the first steps inside stumble.
-  const tastes: THREE.Mesh[] = [], known = new Set<string>()
-  inside.traverse((one) => {
-    const mesh = one as THREE.Mesh, key = `${mesh.geometry?.id} ${(mesh.material as THREE.Material)?.id}`
-    if (!mesh.material || mesh.geometry === pane || known.has(key)) return
-    known.add(key)
-    tastes.push(mesh)
-  })
-  // One shader in each picture: the card finishes it now, the first time it is drawn. Of what it knows already, four.
-  const met = new Set<unknown>()
-  while (tastes.length) {
-    const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one))))
-    const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
-      for (const one of programsOf(renderer, mesh)) met.add(one)
-      const taste = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
-      taste.userData = { start, many }
-      taste.geometry.setDrawRange(0, 3)
-      taste.matrixAutoUpdate = taste.frustumCulled = false
-      taste.matrix.makeTranslation(FACADE.x, -60, FACADE.z)
-      taste.visible = true
-      scene.add(taste)
-      return taste
+  /**
+   * One triangle of each solid under the pavement, in the frame of whatever is being drawn: the card takes the whole of it, and
+   * makes ready to draw it. Without this the first steps inside stumble. One shader in each picture, for the card finishes it now,
+   * the first time it is drawn; of what it knows already, four.
+   */
+  let indoors = false
+  const known = new Set<string>(), met = new Set<unknown>()
+  const taste = async (what: THREE.Object3D): Promise<void> => {
+    const tastes: THREE.Mesh[] = []
+    what.traverse((one) => {
+      const mesh = one as THREE.Mesh, key = `${mesh.geometry?.id} ${(mesh.material as THREE.Material)?.id}`
+      if (!mesh.material || mesh.geometry === pane || known.has(key)) return
+      known.add(key)
+      tastes.push(mesh)
     })
-    await frame()
-    for (const taste of few) { scene.remove(taste); taste.geometry.setDrawRange(taste.userData.start as number, taste.userData.many as number); if (taste instanceof THREE.InstancedMesh) taste.dispose() }
+    while (tastes.length) {
+      const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one)))), where = indoors ? inside : scene
+      const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
+        for (const one of programsOf(renderer, mesh)) met.add(one)
+        const bit = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
+        bit.userData = { start, many }
+        bit.geometry.setDrawRange(0, 3)
+        bit.matrixAutoUpdate = bit.frustumCulled = false
+        bit.matrix.makeTranslation(FACADE.x, -60, FACADE.z)
+        bit.visible = true
+        where.add(bit)
+        return bit
+      })
+      try { await frame() } finally {
+        for (const bit of few) { where.remove(bit); bit.geometry.setDrawRange(bit.userData.start as number, bit.userData.many as number); if (bit instanceof THREE.InstancedMesh) bit.dispose() }
+      }
+    }
   }
-  stage.group.remove(trial)
-  await stage.rehearse(camera, inside, frame)
+
+  // The way in goes first, with nothing of the house: a second's work, and whoever comes flying finds the doors at the end of it.
+  await writeShaders(writer, city, scene)
+  for (const texture of [relief, pictures]) { renderer.initTexture(texture); await frame() }
+  await taste(city)
 
   city.visible = false
   scene.add(city)
+
+  // --- The house, behind the curtains of the lobby: it goes on being made while somebody is already at the doors -------------
+  let hall: Awaited<ReturnType<typeof buildHall>> | null = null
+  const mount = async (): Promise<Stage> => buildStage({ items: acts, type: await typing, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide, city: { scene, materials } })
+  const raiseHouse = async (): Promise<void> => {
+    hall = await buildHall(stuff, small, breathe)
+    tall = upright()
+    // In a scene of its own until all of it is ready: the lobby is being drawn meanwhile.
+    const made = await mount(), aside = new THREE.Scene(), at = index
+    try {
+      await breathe()
+      await made.prepare(at, breathe)
+      const trial = made.trial()
+      made.group.add(trial)
+      aside.add(hall.group, made.group)
+      // Every shader, every texture and every corner on the card before anybody sees them.
+      await writeShaders(writer, aside, aside)
+      await forBoards(made)
+      for (const texture of made.prints) { renderer.initTexture(texture); await frame() }
+      await taste(aside)
+      made.group.remove(trial)
+      await made.rehearse(camera, aside, frame)
+    } catch (error) { made.dispose(); throw error }
+    inside.add(hall.group, made.group)
+    if (at !== index) made.show(index)
+    stage = made
+  }
 
   // --- The light that comes out of the doors ---------------------------------------------------------------------
   let shine = 0
@@ -233,7 +266,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     return { z, y, fov, pitch: Math.atan2(mix('at') - y, z - ARCH) }
   }
   const eye = gate.clone(), aim = new THREE.Euler(0, 0, 0, 'YXZ'), start = new THREE.Vector3(), startAim = { yaw: 0, pitch: 0, fov: 0 }
-  let clock = still ? IN - 0.4 : 0, now = 0, index = 0, indoors = false, left = false, leaving = -1, fov = camera.fov, fromStreet = false
+  let clock = still ? IN - 0.4 : 0, now = 0, index = 0, left = false, leaving = -1, fov = camera.fov, fromStreet = false
   let firstFov = 0
 
   // --- The hand ----------------------------------------------------------------------------------------------------------
@@ -260,9 +293,16 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     shine = doored * 6
   }
 
+  /** How much of the way from the gate to the seat, for so many seconds: slow off the mark while the gates give way, then through, and a long stop down the aisle. */
+  const share = (t: number): number => { const u = Math.min(1, t / IN), a = u ** 2.3, b = (1 - u) ** 2.1; return a / (a + b) }
+  /** How fast time goes on the way in, how far the curtains let one through, and the second at which one would come up to them. */
+  let pace = 1, parted = 0, reach = 0
+  const upToThem = (): number => { const { z } = seat(); let t = 0; while (t < IN && lerp(gate.z, z, share(t)) > LINGER) t += 0.01; return t }
   const walk = (): void => {
     const rest = seat(), t = clock
     if (still) {
+      // From the gate straight to the seat, once there is one.
+      if (!stage) { eye.copy(gate); aim.set(from.pitch, from.yaw, 0); fov = firstFov; return }
       open(1, 1, 1)
       eye.set(0, rest.y, rest.z)
       aim.set(rest.pitch, 0, 0)
@@ -274,23 +314,22 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       stage.curtain.value = 1
       return
     }
-    // Slow off the mark while the gates give way, then through, and a long stop down the aisle.
-    const u = Math.min(1, t / IN), a = u ** 2.3, b = (1 - u) ** 2.1, s = a / (a + b)
-    const z = lerp(gate.z, rest.z, s), into = smooth(gate.z, DOORS, z), hallward = smooth(WAY_IN.z + 1, rest.z, z)
+    const z = lerp(gate.z, rest.z, share(t)), into = smooth(gate.z, DOORS, z), hallward = smooth(WAY_IN.z + 1, rest.z, z)
     eye.set(lerp(gate.x, 0, into), lerp(lerp(gate.y, 1.72, into), rest.y, hallward), z)
     // Level through the doors, up to the great lamp on coming out under the balconies, and down to the stage.
     const wonder = smooth(-6, -11.5, z) * (1 - smooth(2.25, IN, t)) * 0.2
     aim.set(lerp(lerp(from.pitch, 0.05, smooth(gate.z, 1, z)), rest.pitch, smooth(-4, rest.z, z)) + wonder, lerp(from.yaw, 0, into), 0)
     fov = lerp(firstFov, rest.fov, smooth(DOORS, rest.z, z))
-    open(smooth(0.05, 1.05, t), smooth(0.38, 1.3, t), smooth(SILL, WAY_IN.z + 2.6, z))
+    open(smooth(0.05, 1.05, t), smooth(0.38, 1.3, t), smooth(SILL, WAY_IN.z + 2.6, z) * smooth(0, 1, parted))
     indoors = z < SILL
     uniforms.uHouse.value = lerp(1, DUSK, smooth(2.05, 3, t))
+    if (!stage) return
     stage.lights = smooth(2, 2.9, t)
     stage.curtain.value = smooth(2.2, 3.35, t) ** 0.8
     stage.sway.value = smooth(2.05, 2.3, t) * (1 - smooth(2.6, 3.5, t)) * 0.5
   }
 
-  const sit = (elapsed: number): void => {
+  const sit = (stage: Stage, elapsed: number): void => {
     const rest = seat(), k = Math.min(1, elapsed * 5)
     stage.lights += (1 - stage.lights) * k
     stage.curtain.value += (1 - stage.curtain.value) * Math.min(1, elapsed * 8)
@@ -322,13 +361,14 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const goOut = (elapsed: number): void => {
     leaving += elapsed
     const t = leaving
-    stage.point(null)
-    if (fromStreet) {
+    stage?.point(null)
+    if (fromStreet || !stage) {
       // Still on its way in: back the way it came.
       const s = smooth(0, 0.7, t)
       eye.lerpVectors(start, gate, s)
       aim.set(lerp(startAim.pitch, from.pitch, s), lerp(startAim.yaw, from.yaw, s), 0)
       fov = lerp(startAim.fov, firstFov, s)
+      indoors = eye.z < SILL
       open(1 - smooth(0.1, 0.7, t), 1 - smooth(0, 0.6, t), 0)
       left = t >= 0.7
       return
@@ -357,10 +397,10 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   }
 
   /** A telephone turned round shares its stage out the other way: it is mounted again behind the scenes and takes the place of this one. */
-  let turning = false, gone = false
-  const turnRound = async (): Promise<void> => {
+  let turning = false
+  const turnRound = async (before: Stage): Promise<void> => {
     turning = true
-    const next = mount(), at = index, was = upright()
+    const next = await mount(), at = index, was = upright()
     try {
       await next.prepare(at, breathe)
       const samples = next.trial()
@@ -368,26 +408,30 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       await writeShaders(writer, next.group, inside)
       await forBoards(next)
       next.group.remove(samples)
-      if (gone) { next.dispose(); return }
-      next.lights = stage.lights
-      next.curtain.value = stage.curtain.value
-      inside.remove(stage.group)
+      next.lights = before.lights
+      next.curtain.value = before.curtain.value
+      inside.remove(before.group)
       inside.add(next.group)
-      stage.dispose()
+      before.dispose()
       stage = next
       tall = was
-      if (at !== index) stage.show(index)
+      if (at !== index) next.show(index)
+    } catch (error) {
+      next.dispose()
+      if (!gone) console.error('[city] the stage did not turn round', error)
     } finally { turning = false }
   }
 
   const step = (elapsed: number, seconds: number): void => {
     now = seconds
     // It may have been ready for a while: only now is there somebody at the door.
-    if (!city.visible) { city.visible = true; firstFov = fov = camera.fov }
-    if (upright() !== tall && !turning && leaving < 0) void turnRound()
+    if (!city.visible) { city.visible = true; firstFov = fov = camera.fov; parted = stage ? 1 : 0; reach = upToThem() }
+    if (stage && upright() !== tall && !turning && leaving < 0) void turnRound(stage)
+    if (stage) { pace = Math.min(1, pace + elapsed / EASE); parted = Math.min(1, parted + elapsed / PART) }
+    else pace = still ? 0 : Math.max(0, Math.min(1, (reach - clock) / EASE))
     if (leaving >= 0) goOut(elapsed)
-    else if (clock < IN) { clock = Math.min(IN, clock + elapsed); walk() }
-    else { clock += elapsed; sit(elapsed) }
+    else if (clock < IN || !stage) { clock = Math.min(IN, clock + elapsed * pace); walk() }
+    else { clock += elapsed; sit(stage, elapsed) }
     uniforms.uEye.value.copy(eye)
     uniforms.uTime.value = seconds
     camera.position.copy(eye)
@@ -396,12 +440,14 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
     camera.updateMatrixWorld()
     if (indoors) {
-      if (leaving < 0) stage.point(pointer.at > now - 3 && !look.held ? onStage(pointer.x, pointer.y) : null)
-      stage.step(elapsed, seconds)
       // Behind the back there is no stage, and before the eyes no lobby.
-      stage.group.visible = Math.abs(aim.y) < 1.75
       rooms[1].visible = eye.z > -13 || Math.abs(aim.y) > 1.2
-      if (stage.group.visible) stage.reflect(camera, inside)
+      if (stage) {
+        if (leaving < 0) stage.point(pointer.at > now - 3 && !look.held ? onStage(pointer.x, pointer.y) : null)
+        stage.step(elapsed, seconds)
+        stage.group.visible = Math.abs(aim.y) < 1.75
+        if (stage.group.visible) stage.reflect(camera, inside)
+      }
     }
     for (const mesh of veils) mesh.visible = dark.value > 0.002
     // Under the arch there is nothing else to see, and the sheet is behind. Gone before its panes can cross the eye:
@@ -409,7 +455,13 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     if (closed) closed.visible = eye.z > PORCH.out + 0.7
   }
 
+  const whole = raiseHouse().catch((error: unknown) => {
+    if (gone) return
+    console.error('[city] the house is not ready', error)
+    venue.leave()
+  })
   const venue: Venue = {
+    whole,
     get indoors() { return indoors ? inside : null },
     get left() { return left },
     step,
@@ -417,10 +469,10 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       const to = ((wanted % count) + count) % count
       if (leaving >= 0) return
       look.wantYaw = look.wantPitch = 0
-      if (to === index) { stage.poke(); return }
+      if (to === index) { stage?.poke(); return }
       index = to
       cue({ win: 0 })
-      stage.show(to)
+      stage?.show(to)
       host.onShow(to)
     },
     turn(right, down) {
@@ -447,8 +499,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       if (leaving >= 0) return
       const at = onStage(right, up)
       if (!at) { if (indoors) glow = 1.8; return }
-      stage.point(at)
-      stage.poke()
+      stage?.point(at)
+      stage?.poke()
       host.onChoose(index)
     },
     over(right, up) {
@@ -470,9 +522,12 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       scene.onBeforeRender = before
       scene.remove(city)
       if (closed) closed.visible = true
-      stage.dispose()
-      hall.dispose()
-      for (const one of [vault.geometry, seal, stop.material, ...[...gates, ...doors].map(({ mesh }) => mesh.geometry), lobby.solid, ...lobby.curtains, pane, veil, stuff, relief, pictures]) one.dispose()
+      // What was still being made has to let go of it first.
+      void whole.then(() => {
+        stage?.dispose()
+        hall?.dispose()
+        for (const one of [vault.geometry, seal, stop.material, ...[...gates, ...doors].map(({ mesh }) => mesh.geometry), lobby.solid, ...lobby.curtains, pane, veil, stuff, relief, pictures]) one.dispose()
+      })
     },
   }
   return venue

@@ -50,6 +50,10 @@ export interface VenueHost<T> {
 }
 
 export interface Venue {
+  /** If it opens before all of it is made: when the rest is. */
+  readonly whole?: Promise<void>
+  /** There is somebody on the way: it may have been ready long before. */
+  approach?(): void
   /** Drawn instead of the city when it is not null: indoors nobody pays for the streets. */
   readonly indoors: THREE.Scene | null
   /** Once a frame from the moment the camera is at the gate. */

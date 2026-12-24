@@ -133,6 +133,7 @@ export function buildBelfryDoor({ shared, still }: Pick<ExtraHost, 'shared' | 's
     },
     update(_seconds: number, elapsed: number): void {
       const { uHot, uSway } = own
+      object.visible = !object.parent?.userData.climbed
       if (!hot && (since += elapsed) > CALLS) { since = 0; if (!still) speed += 0.5 }
       // With less motion asked for there is only the light, coming and going.
       const call = since < GLOWS ? 0.62 * Math.sin((since / GLOWS) * Math.PI) ** 2 : 0
