@@ -298,7 +298,7 @@ void wept(vec4 pixel, vec2 per, float fade_, inout float dark, float l, float r,
   if (!near_by(l - 0.16, r + 0.16, b - 1.6, b)) return;
   float fall = clamp((fy - b + 1.6) / 1.5, 0.0, 1.0), from = b - 1.6, to = b - 0.09;
   dark *= 1.0 - much * fall * (0.24 * part(l - 0.05, r + 0.05, from, to) + 0.28 * min(part(l - 0.16, l + 0.05, from, to) + part(r - 0.05, r + 0.16, from, to), 1.0));
-  dark *= 1.0 - 0.58 * part(l - 0.05, r + 0.12, b - 0.27, b - 0.09);
+  dark *= 1.0 - 0.58 * part(l - 0.08, r + 0.08, b - 0.34, b - 0.09) * smoothstep(b - 0.33, b - 0.09, fy);
 }
 /** In its recess it is dark under the lintel, and down the side that the last light does not reach. */
 float carved(vec4 pixel, vec2 per, float fade_, float l, float r, float t, float fy, float hole, float side) {
