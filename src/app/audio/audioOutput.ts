@@ -256,14 +256,18 @@ function onVisibilityChange() {
 
 // ── the API ──
 
-/** Earth is ready. Idempotent: the debug seek can replay the intro's phases. */
-export function startSound() {
+/**
+ * Earth is ready. Idempotent: the debug seek can replay the intro's phases.
+ * `fade`: seconds the output takes to open. A bell rung by hand
+ * (city/venues/belfryVoice.ts) cannot wait two: its first blow would be lost.
+ */
+export function startSound(fade = START_FADE_SECONDS) {
   if (state.started) return
   state.started = true
   document.addEventListener('visibilitychange', onVisibilityChange)
   if (document.hidden) state.suppressed.add('hidden')
   notify()
-  apply(START_FADE_SECONDS)
+  apply(fade)
 }
 
 export function setSoundSuppressed(reason: SuppressReason, on: boolean) {

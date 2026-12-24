@@ -227,11 +227,14 @@
 .home-visit__turn[data-way='back'] .home-icon { rotate: 180deg; }
 .home-visit__leave { left: 50%; bottom: max(32px, env(safe-area-inset-bottom)); width: 56px; height: 56px; translate: -50% 0; }
 .home-visit__leave .home-icon { padding: 16px; }
+/* The sound of the bells, by the way out. */
+.home-visit .sound-toggle { left: calc(50% + 64px); bottom: max(32px, env(safe-area-inset-bottom)); display: grid; place-items: center; width: 56px; height: 56px; translate: -50% 0; animation: none; }
+.home-visit .sound-toggle::before { content: none; }
 @media (max-width: 720px) {
   /* Clear of the credits and the cookie preferences, which keep the corner. */
   .home-visit__turn { top: auto; bottom: calc(52px + env(safe-area-inset-bottom)); width: 60px; height: 60px; translate: none; }
   .home-visit__turn .home-icon { padding: 16px; }
-  .home-visit__leave { bottom: calc(54px + env(safe-area-inset-bottom)); }
+  .home-visit__leave, .home-visit .sound-toggle { bottom: calc(54px + env(safe-area-inset-bottom)); }
 }
 /* On its side a phone has no height to spare: everything that is pressed goes to the ends, as in the theatre. */
 @media (min-aspect-ratio: 11/10) and (max-height: 520px) {
@@ -241,6 +244,7 @@
   .home-visit__turn[data-way='back'] { left: max(14px, env(safe-area-inset-left)); }
   .home-visit__leave { left: auto; right: max(14px, env(safe-area-inset-right)); top: calc(50% + 52px); bottom: auto; width: 52px; height: 52px; translate: none; }
   .home-visit__leave .home-icon { padding: 15px; }
+  .home-visit .sound-toggle { left: auto; right: max(14px, env(safe-area-inset-right)); top: calc(50% - 16px); bottom: auto; width: 52px; height: 52px; translate: none; }
 }
 
 /* --- The sheet ------------------------------------------------------------------- */

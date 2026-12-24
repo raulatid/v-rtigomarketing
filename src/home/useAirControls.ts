@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { City } from '../city/createCity'
-import type { VenueId } from '../city/venues/venue'
+import type { PlaceId } from '../city/venues/venue'
 
 const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [0.16, 0], ArrowRight: [-0.16, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }
 /** How far from where it came down, in pixels, a press may stray and still be a tap. A finger rolls as it lifts: it was taken for a drag, and nothing opened. */
@@ -15,11 +15,13 @@ const FLICK = { within: 650, over: 44 }
  * worth seeing in it (`closeups.ts`). Pressed on one of the buildings that open, it opens:
  * from then on the same hand is the building's, until it is left.
  */
-export function useAirControls(city: City | null, surface: HTMLElement | null, active: boolean, onEnter: (id: VenueId) => void): void {
+export function useAirControls(city: City | null, surface: HTMLElement | null, active: boolean, onEnter: (id: PlaceId) => void): void {
   useEffect(() => {
     if (!city || !surface || !active) return
     const { air, visits } = city
     const fingers = new Map<number, { x: number; y: number }>()
+    /** The finger that has something in it, inside: what it holds goes with it, and the view stays. */
+    let held: number | null = null
     let dragging = false, sliding = false, turned = 0, began = { x: 0, y: 0, at: 0 }
     /** Where on the picture, -1 to 1 both ways. */
     const at = (event: PointerEvent): [number, number] => {
@@ -41,6 +43,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       if (!dragging) began = { x: event.clientX, y: event.clientY, at: event.timeStamp }
       sliding = event.button === 2 || event.shiftKey
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (visits.id && !dragging && event.button === 0 && visits.grab?.(...at(event))) held = event.pointerId
     }
     const onMove = (event: PointerEvent): void => {
       const finger = fingers.get(event.pointerId)
@@ -49,9 +52,11 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       if (!dragging) {
         // Nothing moves until it is a drag, and then from where the finger is: the picture does not jump.
         dragging = Math.hypot(event.clientX - began.x, event.clientY - began.y) > (event.pointerType === 'mouse' ? TAP : FINGER_TAP)
+        if (held === event.pointerId) visits.pull(...at(event))
         Object.assign(finger, { x: event.clientX, y: event.clientY })
         return
       }
+      if (held !== null) { if (held === event.pointerId) visits.pull(...at(event)); return }
       if (visits.id) {
         Object.assign(finger, { x: event.clientX, y: event.clientY })
         if (fingers.size === 1) visits.turn(dx / innerHeight, dy / innerHeight)
@@ -73,11 +78,13 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       const alone = fingers.size === 1
       if (!fingers.delete(event.pointerId)) return
       visits.release()
+      const had = held !== null
+      held = null
       if (!alone || event.type !== 'pointerup' || event.button !== 0) return
       if (dragging) {
         // Up and down too, as anybody goes through a page on a telephone. The blog goes with the finger already, and to the sides each building has its own way.
         const down = event.clientY - began.y, across = event.clientX - began.x
-        if (event.pointerType === 'touch' && visits.id && visits.id !== 'blog' && event.timeStamp - began.at < FLICK.within && Math.abs(down) > FLICK.over && Math.abs(down) > Math.abs(across) * 1.4) visits.go(-Math.sign(down))
+        if (event.pointerType === 'touch' && !had && visits.id && visits.id !== 'blog' && event.timeStamp - began.at < FLICK.within && Math.abs(down) > FLICK.over && Math.abs(down) > Math.abs(across) * 1.4) visits.go(-Math.sign(down))
         return
       }
       const [right, up] = at(event)
@@ -103,6 +110,8 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       const target = event.target as HTMLElement
       if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, select, [role="menu"]')) return
       if (visits.id) {
+        // Its own keys first, if it has any; what presses a button goes on pressing it.
+        if (!target.closest('button, a') && visits.key?.(event.key)) { event.preventDefault(); return }
         if (event.key === 'ArrowRight' || event.key === 'ArrowDown') visits.go(1)
         else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') visits.go(-1)
         else if (event.key === 'Escape') visits.leave()

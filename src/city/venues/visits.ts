@@ -1,23 +1,24 @@
 /** Going into a building and coming back: the flight to its gate, the building's own show, and who listens to the hand. */
 import * as THREE from 'three'
 import { nextPicture } from '../shaders'
-import { GATES, type Items, type Venue, type VenueHost, type VenueId } from './venue'
+import { type Gate, GATES, type Items, type ItemsOf, type PlaceId, type Venue, type VenueHost, type VenueId } from './venue'
 
 /** What the page needs to know: where the visitor is, and what is in front of them. */
-export interface VisitState { id: VenueId; index: number; count: number; /** Past the gate, with the show running. */ inside: boolean }
+export interface VisitState { id: PlaceId; index: number; count: number; /** Past the gate, with the show running. */ inside: boolean; /** What is in front, if the place says so itself (`onSay`). */ said?: string }
 
 type Shared = Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' | 'materials' | 'shared' | 'data' | 'still' | 'small' | 'warm'>
 interface Handlers { /** Nobody is touching the city: a good moment to work. */ quiet(): boolean; onVisit(state: VisitState | null): void; onChoose(id: VenueId, index: number): void; /** Back in the air, over this point of the ground. */ onOut(x: number, z: number): void }
 
-const OPENERS: { [K in VenueId]: () => Promise<(host: VenueHost<Items[K][number]>) => Promise<Venue>> } = {
+const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[number]>) => Promise<Venue>> } = {
   cases: async () => (await import('./arena')).openArena,
   services: async () => (await import('./theatre')).openTheatre,
   blog: async () => (await import('./towers')).openTowers,
+  belfry: async () => (await import('./belfry')).openBelfry,
 }
 
 export function createVisits(shared: Shared, handlers: Handlers) {
   const { camera, still } = shared
-  let id: VenueId | null = null, venue: Venue | null = null, turn = 0
+  let id: PlaceId | null = null, venue: Venue | null = null, turn = 0, gate: Gate = GATES.cases
   let clock = 0, length = 1, leaving = false, next: (() => void) | null = null, state: VisitState | null = null
   const p = [0, 1, 2, 3].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
   const look0 = new THREE.Vector3(), look1 = new THREE.Vector3(), look = new THREE.Vector3()
@@ -25,7 +26,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
   const say = (change: Partial<VisitState>): void => { if (state) handlers.onVisit((state = { ...state, ...change })) }
 
   const out = (): void => {
-    const [x, , z] = GATES[id!].look
+    const [x, , z] = gate.look
     turn += 1
     venue?.dispose()
     venue = null
@@ -36,20 +37,22 @@ export function createVisits(shared: Shared, handlers: Handlers) {
   }
 
   /** `visit`: the one it is made for, or 0 while there is none. */
-  const make = <K extends VenueId>(which: K, items: Items[K], visit: { turn: number }): Promise<Venue> => OPENERS[which]().then((opener) => opener({
+  const make = <K extends PlaceId>(which: K, items: ItemsOf<K>, visit: { turn: number }): Promise<Venue> => OPENERS[which]().then((opener) => opener({
     ...shared, items,
     rest: async () => { do await nextPicture(); while (!visit.turn && (id || !handlers.quiet())) },
     // With the camera already at the gate there is nothing left to stop.
     together: () => (!visit.turn ? 1 : clock < length ? 4 : 16),
     onShow: (index) => { if (visit.turn === turn) say({ index }) },
-    onChoose: (index) => { if (visit.turn === turn) handlers.onChoose(which, index) },
+    onChoose: (index) => { if (visit.turn === turn) handlers.onChoose(which as VenueId, index) },
+    onSay: (said) => { if (visit.turn === turn) say({ said }) },
   }))
   let expected: { id: VenueId; items: unknown; venue: Promise<Venue>; turn: number } | null = null
 
-  const open = <K extends VenueId>(which: K, items: Items[K]): void => {
+  const open = <K extends PlaceId>(which: K, items: ItemsOf<K>, at: Gate): void => {
     if (id === which && !leaving) return
-    if (id) { next = () => open(which, items); leave(); return }
-    const gate = GATES[which], me = (turn += 1)
+    if (id) { next = () => open(which, items, at); leave(); return }
+    const me = (turn += 1)
+    gate = at
     id = which
     clock = 0
     p[0].copy(camera.position)
@@ -84,16 +87,19 @@ export function createVisits(shared: Shared, handlers: Handlers) {
   }
 
   return {
-    open, leave,
+    open<K extends VenueId>(which: K, items: Items[K]): void { open<VenueId>(which, items, GATES[which]) },
+    /** To the belfry, by the gate on the side one sees it from (`belfryDoor.ts`). */
+    climb(at: Gate): void { open('belfry', [], at) },
+    leave,
     /** Makes one before anybody asks for it, in the moments when nobody touches the city. */
     expect<K extends VenueId>(which: K, items: Items[K]): void {
       if (expected || id === which) return
-      const visit = { turn: 0 }, venue = make(which, items, visit)
+      const visit = { turn: 0 }, venue = make<VenueId>(which, items, visit)
       expected = Object.assign(visit, { id: which, items, venue })
       // If it could not be, it is made again when somebody goes.
       venue.catch(() => { if (expected?.venue === venue) expected = null })
     },
-    get id(): VenueId | null { return id },
+    get id(): PlaceId | null { return id },
     /** On the way to one that is still being made. */
     get coming(): boolean { return id !== null && !venue },
     /** What to draw instead of the city, once in. */
@@ -103,6 +109,9 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     release(): void { venue?.release() },
     press(right: number, up: number): void { if (!leaving && clock >= length) venue?.press(right, up) },
     over(right: number, up: number): boolean { return !leaving && clock >= length && !!venue?.over(right, up) },
+    grab(right: number, up: number): boolean { return !leaving && clock >= length && !!venue?.grab?.(right, up) },
+    pull(right: number, up: number): void { if (!leaving) venue?.pull?.(right, up) },
+    key(key: string): boolean { return !leaving && clock >= length && !!venue?.key?.(key) },
     /** Moves the camera. Answers whether it is being visited at all. */
     step(elapsed: number, seconds: number): boolean {
       if (!id) return false

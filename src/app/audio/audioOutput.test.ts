@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   SOUND_VERSION,
   isActivationKey,
@@ -87,5 +87,30 @@ describe('the keys that may start the sound', () => {
       expect(isActivationKey(key(k)), k).toBe(false)
     }
     expect(isActivationKey(key('Enter', { ctrlKey: true }))).toBe(false)
+  })
+})
+
+describe('how long the first entrance takes', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules() })
+
+  /** The ramps asked of every gain: the first one made is the master. */
+  async function started(...fade: [number?]): Promise<number[]> {
+    const ends: number[] = []
+    const gain = () => ({ gain: { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime(_: number, at: number) { ends.push(at) } }, connect() {} })
+    class Context { currentTime = 0; state = 'running'; destination = {}; createGain = gain; resume = async () => {} }
+    vi.stubGlobal('window', { AudioContext: Context, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {} })
+    vi.stubGlobal('AudioContext', Context)
+    vi.stubGlobal('document', { hidden: false, addEventListener() {} })
+    vi.resetModules()
+    const { startSound } = await import('./audioOutput')
+    startSound(...fade)
+    // Asked again, it is open already.
+    startSound(9)
+    return ends
+  }
+
+  it('is two seconds, unless whoever starts it cannot wait', async () => {
+    expect(await started()).toEqual([2])
+    expect(await started(0.04)).toEqual([0.04])
   })
 })

@@ -3,6 +3,10 @@
  * Romea with the services and the Fuertes towers with the blog. The city flies
  * the camera to a building's gate (`visits.ts`); from there on the building
  * owns it, until it is asked to leave and brings it back to the gate.
+ *
+ * And the belfry of the cathedral, that opens the same way and is none of them:
+ * there is nothing to read in it, so it is in no menu and has no sign over it,
+ * and its gate is not in `GATES` but on the side one comes from (`belfryDoor.ts`).
  */
 import type * as THREE from 'three'
 import type { BlogPost, CaseStudy, Service } from '../../content/types'
@@ -10,8 +14,12 @@ import type { CityData } from '../cityWorker'
 import type { Materials, Shared } from '../materials'
 
 export type VenueId = 'cases' | 'services' | 'blog'
+/** Everywhere one can go into. */
+export type PlaceId = VenueId | 'belfry'
 export type Post = Pick<BlogPost, 'id' | 'title' | 'excerpt' | 'cover' | 'publishedAt'>
 export interface Items { cases: readonly CaseStudy[]; services: readonly Service[]; blog: readonly Post[] }
+/** What there is to see in each: nothing, in the belfry. */
+export type ItemsOf<K extends PlaceId> = K extends VenueId ? Items[K] : readonly never[]
 
 export interface VenueHost<T> {
   items: readonly T[]
@@ -37,6 +45,8 @@ export interface VenueHost<T> {
   onShow(index: number): void
   /** The one in front was pressed. */
   onChoose(index: number): void
+  /** What is in front, told to whoever does not see it: for a place whose things are not in the page. */
+  onSay?(text: string): void
 }
 
 export interface Venue {
@@ -54,6 +64,11 @@ export interface Venue {
   press(right: number, up: number): void
   /** Whether that point answers to a press. */
   over(right: number, up: number): boolean
+  /** The hand comes down on a point: whether it closes on something there. From then on it is that what the hand moves (`pull`), and not the view. */
+  grab?(right: number, up: number): boolean
+  pull?(right: number, up: number): void
+  /** A key, before anybody else has it: whether it was of any use here. */
+  key?(key: string): boolean
   /** Starts the way out, short. */
   leave(): void
   /** The camera is back at the gate. */
@@ -62,7 +77,7 @@ export interface Venue {
 }
 export type OpenVenue<T> = (host: VenueHost<T>) => Promise<Venue>
 
-interface Gate {
+export interface Gate {
   /** Where the camera arrives and what it looks at. */
   at: readonly [number, number, number]
   look: readonly [number, number, number]

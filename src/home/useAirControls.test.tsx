@@ -64,4 +64,21 @@ describe('Murcia under a finger', () => {
     expect(visits.go).toHaveBeenCalledTimes(times as number)
     if (times) expect(visits.go).toHaveBeenCalledWith(1)
   })
+  it('holds what it takes inside a building, and the view stays', () => {
+    const grab = vi.fn(() => true), pull = vi.fn(), key = vi.fn((name: string) => name === ' ')
+    Object.assign(visits, { id: 'belfry', grab, pull, key })
+    send('pointerdown', 100, 100, 0)
+    send('pointermove', 140, 100, 40)
+    send('pointermove', 180, 100, 60)
+    expect(pull).toHaveBeenCalledTimes(2)
+    expect(visits.turn).not.toHaveBeenCalled()
+    send('pointerup', 180, 100, 90)
+    expect(visits.release).toHaveBeenCalled()
+    expect(visits.press).not.toHaveBeenCalled()
+    // Its own keys, and the way out that all of them have.
+    for (const name of [' ', 'Escape']) window.dispatchEvent(Object.defineProperty(new KeyboardEvent('keydown', { key: name }), 'target', { value: document.body }))
+    expect(key).toHaveBeenCalledTimes(2)
+    expect(visits.leave).toHaveBeenCalledTimes(1)
+    for (const name of ['grab', 'pull', 'key']) delete (visits as Record<string, unknown>)[name]
+  })
 })

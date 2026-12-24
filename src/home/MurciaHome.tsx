@@ -1,7 +1,7 @@
-import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { City } from '../city/createCity'
-import type { Items, VenueId } from '../city/venues/venue'
+import type { Items, PlaceId, VenueId } from '../city/venues/venue'
 import type { VisitState } from '../city/venues/visits'
 import { isPlainClick } from '../app/plainClick'
 import { usePhone } from '../platform/usePhone'
@@ -34,6 +34,9 @@ import { Sheet } from './Sheet'
 import { useAirControls } from './useAirControls'
 import { useRideControls } from './useRideControls'
 import './home.css'
+
+/** Only the belfry sounds (`venues/belfryVoice.ts`), and its button comes with it. */
+const SoundToggle = lazy(() => import('../components/SoundToggle').then((module) => ({ default: module.SoundToggle })))
 
 type Open = 'services' | 'cases' | 'credits' | 'places' | null
 /** Milliseconds: a graphics card that lets go comes back at once, or when the browser forgives the page, which takes it two minutes. */
@@ -208,7 +211,13 @@ export function MurciaHome() {
     else if (id !== 'blog') setOpen(id)
     else nav.openBlogIndex()
   }, [city, canvas, content, nav])
-  useAirControls(city, canvas, !riding && !busy && !blogOpen, goInto)
+  /** What is pressed in the city itself: also the belfry of the cathedral, that is in no menu. */
+  const goTo = useCallback((id: PlaceId): void => {
+    if (id !== 'belfry') { goInto(id); return }
+    city?.toBelfry()
+    canvas?.focus()
+  }, [city, canvas, goInto])
+  useAirControls(city, canvas, !riding && !busy && !blogOpen, goTo)
   onChoose.current = (id, index) => {
     // The clients say it all on their own stage, and the services on theirs.
     const post = id === 'blog' && content.blog[index]
@@ -238,9 +247,9 @@ export function MurciaHome() {
   const ask = useCallback(() => { setOpen(null); setContactRequest((n) => n + 1) }, [])
   const onContactOpen = useCallback((value: boolean) => { setContactOpen(value); if (value) setOpen(null) }, [])
   const shortcut = (which: Exclude<Open, null>) => (): void => setOpen(which)
-  const before = visit && content[visit.id][visit.index]
+  const belfry = visit?.id === 'belfry', before = visit && visit.id !== 'belfry' && content[visit.id][visit.index]
   const sections = (
-    <SiteNav current={visit?.id} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
+    <SiteNav current={visit?.id === 'belfry' ? null : visit?.id} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
   )
 
   return (
@@ -318,6 +327,10 @@ export function MurciaHome() {
           {visit?.id === 'services' && content.services[visit.index] && (
             <ServiceAct act={content.services[visit.index]!} busy={busy || !visit.inside} onAsk={ask} onTurn={(way) => city?.visits.go(way)} />
           )}
+          {/* The way up for whoever comes by keyboard: what shows that it has the focus is the belfry itself, that lights up. */}
+          {loaded && !visit && !riding && (
+            <button type="button" className="home-said" onFocus={() => city?.air.point('belfry')} onBlur={() => city?.air.point(null)} onClick={() => goTo('belfry')}>Subir al campanario de la catedral</button>
+          )}
           {near && !visit && (
             <div className="home-visit" data-away={busy}>
               <button type="button" className="home-visit__leave" aria-label="Volver a la ciudad" title="Esc" onClick={() => city?.air.back()}><CloseIcon /></button>
@@ -325,11 +338,13 @@ export function MurciaHome() {
           )}
           {visit && (
             <div className="home-visit" data-show={visit.id} data-away={busy || !visit.inside}>
-              <button type="button" className="home-visit__turn" data-way="back" aria-label="Anterior" onClick={() => city?.visits.go(-1)}><ArrowIcon /></button>
-              <button type="button" className="home-visit__turn" data-way="on" aria-label="Siguiente" onClick={() => city?.visits.go(1)}><ArrowIcon /></button>
+              {!belfry && <button type="button" className="home-visit__turn" data-way="back" aria-label="Anterior" onClick={() => city?.visits.go(-1)}><ArrowIcon /></button>}
+              {!belfry && <button type="button" className="home-visit__turn" data-way="on" aria-label="Siguiente" onClick={() => city?.visits.go(1)}><ArrowIcon /></button>}
               <button type="button" className="home-visit__leave" aria-label="Salir a la ciudad" title="Esc" onClick={() => city?.visits.leave()}><CloseIcon /></button>
+              {belfry && <Kept onMissing={() => {}}><Suspense><SoundToggle /></Suspense></Kept>}
               {/* What the building shows, for whoever hears it instead. */}
               <div className="home-said" aria-live="polite">
+                {visit.inside && belfry && <p>{visit.said}</p>}
                 {visit.inside && before && visit.id !== 'services' && <><p>{`${visit.index + 1} de ${visit.count}`}</p><h2>{'title' in before ? before.title : before.name}</h2><p>{'excerpt' in before ? before.excerpt : 'summary' in before ? before.summary : before.body}</p></>}
               </div>
             </div>

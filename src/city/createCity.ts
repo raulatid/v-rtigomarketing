@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three'
 import { createArrivals, createVanguard } from './arrivals'
-import { buildChristmas } from './christmas'
 import { createCloseups } from './closeups'
+import { buildChristmas } from './christmas'
 import type { CityData } from './cityWorker'
 import type { Extra, ExtraHost } from './extra'
 import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
@@ -30,7 +30,7 @@ import { buildStreet } from './street'
 import { clearTramway } from './tramClear'
 import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
-import type { Items, VenueId } from './venues/venue'
+import type { Items, PlaceId, VenueId } from './venues/venue'
 import { createVisits, venueUnder, type VisitState } from './venues/visits'
 import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
 import { cardOf, type Strength, strengthOf } from './strength'
@@ -211,7 +211,7 @@ export async function createCity(options: CityOptions) {
   // --- What joins it later -------------------------------------------------------------------
   const host: ExtraHost = { data, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
-  let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
+  let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null, belfry: import('./venues/belfryDoor').BelfryDoor | null = null
   /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. */
   const calm = async (): Promise<void> => {
     const since = performance.now()
@@ -220,6 +220,7 @@ export async function createCity(options: CityOptions) {
   const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => extras.push(extra) }, [
     () => ({ object: beacons.group }),
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
+    async () => (belfry = (await afterwards).buildBelfryDoor(host)),
     ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer'] as const).map((build) => async () => (await afterwards)[build](host)),
     async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials)) } })() },
     async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
@@ -372,15 +373,16 @@ export async function createCity(options: CityOptions) {
   }
   /** The same, for whoever goes on to somewhere else. */
   const forget = (): void => { if (closeups.on) { closeups.drop(); options.onNear?.(false) } }
-  let pointed: VenueId | null = null
+  let pointed: PlaceId | null = null
   const air = {
     turn: (right: number, down: number): void => { if (closeups.on) closeups.lean(right, down); else hold().turn(right, down) },
     zoom: (times: number): void => { if (!closeups.on) hold().zoom(times); else if (!closeups.zoom(times)) back() },
     pan: (right: number, down: number): void => { if (!closeups.on) hold().pan(right, down) },
     /** The building that opens, if there is one under that point of the picture (-1 to 1 both ways). Its searchlights answer. */
-    over(right: number, up: number): VenueId | null {
+    over(right: number, up: number): PlaceId | null {
       if (closeups.on) return (pointed = null)
-      return (pointed = beacons.under(right, up, canvas.clientHeight, camera.aspect) ?? venueUnder(camera.position, sight.set(right, up, 0.5).unproject(camera).sub(camera.position)))
+      return (pointed = beacons.under(right, up, canvas.clientHeight, camera.aspect) ?? venueUnder(camera.position, sight.set(right, up, 0.5).unproject(camera).sub(camera.position))
+        ?? (belfry?.under(right, up, camera, canvas.clientHeight, small) ? 'belfry' : null))
     },
     /** Whether a press there goes up to a window. */
     worth: (right: number, up: number): boolean => closeups.under(right, up, canvas.clientHeight, small) !== null,
@@ -388,7 +390,7 @@ export async function createCity(options: CityOptions) {
     back,
     away(): void { pointed = null },
     /** Named somewhere else, as in the header: its searchlights answer the same. */
-    point(id: VenueId | null): void { pointed = id },
+    point(id: PlaceId | null): void { pointed = id },
     /** Goes to the ground under a point of the picture, and somewhat closer to it. */
     visit(right: number, up: number): void {
       // Up at a window, a press is the way out; on the way there, the second half of a double one.
@@ -455,6 +457,9 @@ export async function createCity(options: CityOptions) {
     visits.open(id, items)
   }
 
+  /** Up to the belfry of the cathedral, by the side one is looking at it from. */
+  const toBelfry = (): void => { if (belfry) { pointed = null; forget(); visits.climb(belfry.gate(camera.position)) } }
+
   let before = 0
   /** What only exists round the eye: balconies, lamps, trees, benches. */
   const near = (): void => {
@@ -470,7 +475,7 @@ export async function createCity(options: CityOptions) {
   }
   const step = (seconds: number, elapsed: number): void => {
     shared.uTime.value = seconds
-    let under: VenueId | null = null
+    let under: PlaceId | null = null
     if (visits.step(elapsed, seconds)) {
       shared.uBeam.value.w = 0
     } else if (riding && ground) {
@@ -509,7 +514,8 @@ export async function createCity(options: CityOptions) {
       }
       shared.uBeam.value.w = 0
     }
-    beacons.update(elapsed, !riding && visits.id === null && !closeups.on, under, camera)
+    belfry?.point(under === 'belfry')
+    beacons.update(elapsed, !riding && visits.id === null && !closeups.on, under === 'belfry' ? null : under, camera)
     camera.updateMatrixWorld()
     if (visits.indoors) return
     inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()
@@ -609,7 +615,7 @@ export async function createCity(options: CityOptions) {
     get rider(): Ground['rider'] | null { return ground?.rider ?? null },
     prepare,
     nameAt: createNamer(paths),
-    resize, step, near, draw, settle, air, enter,
+    resize, step, near, draw, settle, air, enter, toBelfry,
     /** Has a building made ready while nobody touches anything, so that going in is only flying there. */
     expect: <K extends VenueId>(id: K, items: Items[K]): Promise<void> => gather().then(() => visits.expect(id, items)),
     /** Pixels drawn, for whoever measures. */
