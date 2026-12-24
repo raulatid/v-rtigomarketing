@@ -22,8 +22,7 @@ export function buildTiles(data: CityData, materials: Materials, small: boolean)
   const group = new THREE.Group(), rooftops = new THREE.Group(), street: Street = { wanted: false, asked: false, ready: false, plain: false }
   for (const tile of data.tiles) {
     const from = group.children.length
-    // Both of the programs seen from the air have to be on the card from the start.
-    if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, group.children.length ? materials.distantWall : materials.farWall), materials, street), () => WHOLE))
+    if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, materials.distantWall), materials, street), () => WHOLE))
     if (tile.roofs) group.add(onlySeen(meshOf(tile.roofs, materials.roof), () => WHOLE))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
     if (tile.roofs) rooftops.add(buildRooftops(tile.roofs, materials.rooftop, !small))
@@ -56,7 +55,8 @@ const ROOFS = 20
  */
 export interface Street { wanted: boolean; asked: boolean; ready: boolean; plain: boolean }
 /** Each tile looks where it is seen from as it is drawn, and the next picture has it right. */
-function shared(mesh: THREE.Mesh, { wall, farWall, distantWall }: Materials, street: Street): THREE.Mesh {
+function shared(mesh: THREE.Mesh, { wall, farWall, distantWall, sparing }: Materials, street: Street): THREE.Mesh {
+  sparing.begin(mesh, distantWall, farWall)
   const { min, max } = mesh.geometry.boundingBox!, height = wall.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
   mesh.onBeforeRender = (renderer, scene, camera) => {
     // The river's own eye takes them as they are.
@@ -69,7 +69,7 @@ function shared(mesh: THREE.Mesh, { wall, farWall, distantWall }: Materials, str
       street.asked = true
       setTimeout(() => void renderer.compileAsync(new THREE.Mesh(mesh.geometry, wall), camera, scene as THREE.Scene).then(() => { street.ready = true }))
     }
-    mesh.material = street.wanted && px < BESIDE && street.ready ? wall : px < AFAR && !street.plain ? farWall : distantWall
+    mesh.material = street.wanted && px < BESIDE && street.ready ? wall : (px < AFAR && !street.plain) || !sparing.ready ? farWall : distantWall
   }
   return mesh
 }

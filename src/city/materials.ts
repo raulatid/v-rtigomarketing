@@ -8,6 +8,7 @@ import { paintFolk } from './folk'
 import { MAP_MIN } from './format'
 import { rooftopMaterial } from './rooftops'
 import { VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './vehicleShader'
+import { Sparing } from './sparing'
 
 /** One set of uniforms for the whole city: written once a frame, read by every material. */
 export function createShared() {
@@ -90,6 +91,8 @@ export function createMaterials(shared: Shared, lite = false) {
     monument, monumentFar, lace: laced({}), laceFar: laced({ DISTANT: '' }),
     /** Whether what is for close by can be used (`ground`, `monument`, `lace`): a phone's city never does. */
     beside: { ready: false },
+    /** Whether what only spares work can be used (`distantWall`, `monumentFar`), and who waits for it. */
+    sparing: new Sparing(),
     sky: make(SKY_VERTEX, SKY_FRAGMENT, {
       uniforms: { uInverse: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth,
     }),

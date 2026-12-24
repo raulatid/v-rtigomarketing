@@ -127,12 +127,14 @@ export function floorsKept(index: CityIndex, bin: ArrayBuffer): Uint8Array {
       if (z < north) north = z
       if (z > south) south = z
     }
-    if (!REMADE.some(([x, z]) => x >= west && x <= east && z >= north && z <= south)) continue
+    // Only those are asked about, roof by roof: the list grows with every building made anew, and all of it against every roof was a quarter of a second.
+    const here = REMADE.filter(([x, z]) => x >= west && x <= east && z >= north && z <= south)
+    if (!here.length) continue
     const corner = (i: number, k: number): number => view.getInt16(tile[4]! + i * 8 + k * 2, true) / 10
     const roof = new Uint16Array(bin, tile[6]!, tile[7]!)
     for (let i = 0; i < roof.length; i += 3) {
       const a = roof[i]!, b = roof[i + 1]!, c = roof[i + 2]!, ax = corner(a, 0), az = corner(a, 1)
-      for (const [x, z, floors] of REMADE) {
+      for (const [x, z, floors] of here) {
         if (Math.abs(x - ax) > 90 || Math.abs(z - az) > 90 || !covers(ax, az, corner(b, 0), corner(b, 1), corner(c, 0), corner(c, 1), x, z)) continue
         kept[view.getUint16(tile[4]! + a * 8 + 4, true)] = floors
       }

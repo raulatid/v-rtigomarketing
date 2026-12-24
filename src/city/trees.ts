@@ -203,24 +203,27 @@ class Grove {
   }
 }
 
-/** One tree of each kind and the leaves of all of them: it needs nothing of the city, and is done while that comes down. */
-export const plant = (small: boolean) => ({ painted: paintBoughs(small ? 256 : 512, small ? 192 : 384), grown: grow() })
-export type Planted = ReturnType<typeof plant>
-
-/** `nearby`: the ones with leaves, and the grass; nobody sees them from the air. */
-export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown }: Planted): { group: THREE.Group; nearby: THREE.Group; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
-  const group = new THREE.Group(), nearby = new THREE.Group()
+/** One tree of each kind, the leaves of all of them and what they are drawn with: it needs nothing of the city, and is done while that comes down. */
+export function plant(materials: Materials, shared: Shared, small: boolean) {
+  const painted = paintBoughs(small ? 256 : 512, small ? 192 : 384), grown = grow()
   shared.uLeaves.value = painted.flat
   const zoom = { value: 1700 }, uniforms = { ...materials.leaf.uniforms, ...kindsOf(grown), uBoughs: { value: painted.boughs }, uZoom: zoom }
   // Leaves are cut by the samples of each pixel instead of all or nothing. The canvas must stay
   // opaque: its alpha adds up, and it is full already.
   const cut: THREE.ShaderMaterialParameters = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }
+  return { painted, grown, zoom, uniforms, cut, far: farMaterial(grown, uniforms, small, cut) }
+}
+export type Planted = ReturnType<typeof plant>
+
+/** `nearby`: the ones with leaves, and the grass; nobody sees them from the air. */
+export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown, zoom, uniforms, cut, far }: Planted): { group: THREE.Group; nearby: THREE.Group; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
+  const group = new THREE.Group(), nearby = new THREE.Group()
   const variant = (defines: Record<string, string>): THREE.ShaderMaterial => {
     const material = new THREE.ShaderMaterial({ ...('SOLID' in defines ? {} : cut), side: THREE.DoubleSide, vertexShader: CROWN_VERTEX, fragmentShader: CROWN_FRAGMENT, defines })
     material.uniforms = uniforms
     return material
   }
-  const close = variant({}), middle = variant({ MID: '' }), closeSolid = variant({ SOLID: '' }), middleSolid = variant({ MID: '', SOLID: '' }), far = farMaterial(grown, uniforms, small, cut), { rim, middle: core } = card()
+  const close = variant({}), middle = variant({ MID: '' }), closeSolid = variant({ SOLID: '' }), middleSolid = variant({ MID: '', SOLID: '' }), { rim, middle: core } = card()
   close.addEventListener('dispose', () => painted.boughs.dispose())
   const rows = survey(data), total = rows.length / FIELDS
   const near = grown.map(({ near: whole, solid }) => new Grove(whole, close, 160, { material: closeSolid, part: solid[0] })), mid = grown.map(({ mid: some, solid }) => new Grove(some, middle, 420, { material: middleSolid, part: solid[1] }))
@@ -228,6 +231,7 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
   const pictures = new Grove(rim, far.material, total, { material: far.solid, part: core }), poles = new Grove(pole(), variant({ MID: '', POLE: '' }), total)
   // The camera has them taken before it first draws one.
   pictures.mesh.onBeforeRender = pictures.solid!.onBeforeRender = (renderer) => far.develop(renderer)
+  materials.sparing.begin(pictures.solid!, far.solid, far.material)
   const all = [...near, ...mid, ...lights.filter((one) => one !== null), poles, pictures]
   for (const grove of all) (grove === pictures ? group : nearby).add(grove.mesh, ...(grove.solid ? [grove.solid] : []))
   const lawn = buildLawn(data, uniforms)

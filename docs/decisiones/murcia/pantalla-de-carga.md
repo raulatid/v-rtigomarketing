@@ -9,7 +9,7 @@ Mientras se construye la ciudad se ve Murcia a oscuras bajo la nieve. De la luna
 - **El tanto por ciento, en grande y dentro de la escena**, con «Cargando Murcia» debajo. La nieve y las luces le pasan por delante y por detrás.
 - **La cifra es la carga real, suavizada** (`rise.ts`): nunca retrocede y, si la carga se atasca, sigue subiendo cada vez más despacio. Las luces siguen a la cifra, así que no pueden decir otra cosa.
 - **Dura lo que dure la carga** (`timeline.ts`). Vale igual para segundo y medio que para doce: las luces tienen su propio reloj, que se acelera al final.
-- **No alarga la espera.** Con la ciudad lista quedan 0,92 s de remate (`SETTLED`; 1,15 s como mucho, `AT_MOST`) y la ciudad entra encima en 0,34 s.
+- **No alarga la espera.** El remate empieza en cuanto la tarjeta tiene los programas, y mientras dura recibe lo que falta (25-12-2026): quedan 0,92 s de remate (`SETTLED`; 1,15 s como mucho, `AT_MOST`) y la ciudad entra encima en 0,34 s.
 - **Se dibuja en un worker** (`lightsWorker.ts`), con WebGL 2 y sin three. El hilo de la página se para mientras se monta la ciudad, y esto sigue.
 - **Suelta la gráfica antes de que la ciudad dibuje.** Deja en la página una foto de su último fotograma, pierde el contexto y se cierra.
 - **Antes del código ya hay algo que ver**: `vite.config.ts` escribe en la cabecera la ciudad a oscuras, el rótulo y una cifra que cuenta sola con CSS hasta el 8 % (`plates.ts`). El dibujo sigue desde ahí.

@@ -34,7 +34,7 @@ export function card(): { rim: THREE.BufferGeometry; middle: THREE.BufferGeometr
 }
 
 /** `opaque`: how the cards are cut, by the samples of each pixel. */
-export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; develop: (renderer: THREE.WebGLRenderer) => void } {
+export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; ask: (renderer: THREE.WebGLRenderer) => void; develop: (renderer: THREE.WebGLRenderer) => void } {
   const side = small ? 96 : 160
   const album = new THREE.WebGLArrayRenderTarget(side, side, PICTURES * grown.length, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false })
   const material = new THREE.ShaderMaterial({ ...opaque, vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT })
@@ -42,10 +42,8 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
   material.uniforms = solid.uniforms = { ...uniforms, uPictures: { value: album.texture } }
   material.addEventListener('dispose', () => album.dispose())
 
-  let taken = false
-  const develop = (renderer: THREE.WebGLRenderer): void => {
-    if (taken) return
-    taken = true
+  /** What the pictures are taken with, until they are. */
+  const studio = () => {
     const atlas = new THREE.WebGLRenderTarget(side * 2 * ROUND, side * 2 * STOREYS, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
     const bake = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: CROWN_VERTEX, fragmentShader: CROWN_FRAGMENT, defines: { BAKE: '' } })
     const box = { value: new THREE.Vector4() }, size = { value: new THREE.Vector3() }, frame = { value: 0 }
@@ -54,6 +52,26 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
     const sitter = new THREE.InstancedBufferGeometry(), stage = new THREE.Mesh(sitter, bake), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), cut), eye = new THREE.Camera()
     stage.frustumCulled = sheet.frustumCulled = false
     sitter.instanceCount = PICTURES
+    return { atlas, bake, box, size, frame, cut, sitter, stage, sheet, eye }
+  }
+  let taken = false, open: ReturnType<typeof studio> | null = null
+  /** Has its shaders written, for whoever has something else to do meanwhile. */
+  const ask = (renderer: THREE.WebGLRenderer): void => {
+    open ??= studio()
+    const before = renderer.getRenderTarget(), mapping = renderer.toneMapping
+    renderer.toneMapping = THREE.NoToneMapping
+    for (const [one, target] of [[open.stage, open.atlas], [open.sheet, album]] as const) {
+      renderer.setRenderTarget(target)
+      renderer.compile(one, open.eye)
+    }
+    renderer.toneMapping = mapping
+    renderer.setRenderTarget(before)
+  }
+  const develop = (renderer: THREE.WebGLRenderer): void => {
+    if (taken) return
+    taken = true
+    const { atlas, bake, box, size, frame, cut, sitter, stage, sheet, eye } = open ?? studio()
+    open = null
     // This may well be in the middle of another picture: everything is left as it was.
     const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), mapping = renderer.toneMapping
     renderer.toneMapping = THREE.NoToneMapping
@@ -82,5 +100,5 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
     cut.dispose()
     sheet.geometry.dispose()
   }
-  return { material, solid, develop }
+  return { material, solid, ask, develop }
 }

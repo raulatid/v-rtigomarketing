@@ -6,10 +6,9 @@ import * as THREE from 'three'
 import { createArrivals, createVanguard } from './arrivals'
 import type { Closeups } from './closeups'
 import { buildChristmas } from './christmas'
-import type { CityData } from './cityWorker'
+import type { CityData, Reply } from './cityWorker'
 import type { Door, Extra, ExtraHost } from './extra'
 import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
-import { acrossOf } from './spill'
 import type { Landmark } from './landmarks'
 import { refine, stand, trimTo } from './landmarks/raise'
 import type { Order, Seen } from './landmarksWorker'
@@ -27,6 +26,7 @@ import { buildHorizon } from './horizon'
 import { hangMoon } from './moon'
 import { facesSierra } from './sierra'
 import { buildStreet } from './street'
+import { traceMaterial } from './trace'
 import { clearTramway } from './tramClear'
 import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
@@ -87,6 +87,8 @@ const QUIET = 700
 const LET_GO = 160, ENOUGH = 1500
 /** With how many pieces in the city, and nothing else to see from its first picture, the places one goes into are begun; and in how many pictures one takes them further with a hand on it. */
 const SOON = 3, SLOWER = 6
+/** What a picture costs once `relieve` has done its part, of what it costs when the city opens: measured on an M1. */
+const RELIEVED = 0.86
 
 /** The second of the flight the home opens on: the tower with the river below and the Fuertes towers behind it. */
 export const ENTRY = 14.9
@@ -123,15 +125,20 @@ export async function createCity(options: CityOptions) {
 
   // --- What has to come down --------------------------------------------------------------
   const worker = new Worker(new URL('./cityWorker.ts', import.meta.url), { type: 'module' })
+  let painted!: (light: Uint8Array) => void, unpainted!: (error: Error) => void
+  /** The light of its streets is painted while the rest is put in its place. */
+  const painting = new Promise<Uint8Array>((resolve, reject) => { painted = resolve; unpainted = reject })
+  painting.then(() => worker.terminate(), () => {})
   const reading = new Promise<CityData>((resolve, reject) => {
-    worker.onerror = (event) => reject(new Error(event.message))
-    worker.onmessage = (event: MessageEvent<{ type: 'progress'; share: number } | { type: 'city'; data: CityData }>) => {
-      if (event.data.type === 'progress') options.onProgress(event.data.share * 0.6)
-      else resolve(event.data.data)
+    worker.onerror = (event) => { const error = new Error(event.message); reject(error); unpainted(error) }
+    worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+      if (data.type === 'progress') options.onProgress(data.share * 0.6)
+      else if (data.type === 'light') painted(data.light)
+      else resolve(data.data)
     }
   })
-  const folder = new URL(base, location.href).href
-  worker.postMessage({ base: folder, bytes: BIN_BYTES, light: small ? 1024 : 2048 })
+  const folder = new URL(base, location.href).href, lightAcross = small ? 1024 : 2048
+  worker.postMessage({ base: folder, bytes: BIN_BYTES, light: lightAcross })
   const masons = new Worker(new URL('./landmarksWorker.ts', import.meta.url), { type: 'module' }), order = (what: Order): void => masons.postMessage(what)
   /** The landmarks in detail, as each is finished, and `null` after the last: those that one goes into come during the load. */
   const finished: (Landmark | null)[] = []
@@ -142,20 +149,24 @@ export async function createCity(options: CityOptions) {
   })
   order({ base: folder })
   const [sheet, above] = picturesFor(base, phone), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
-  const everything = Promise.all([reading, carving, pictures])
   // Whoever is still building when one of them fails is told of it further down.
-  everything.catch(() => {})
+  for (const one of [reading, carving, pictures]) one.catch(() => {})
 
   // --- What needs nothing of it, meanwhile ----------------------------------------------------
-  /** Has the card write the shaders of what is there already, and of whatever is going to be made of these materials. */
-  const announce = (...soon: THREE.Material[]): Promise<unknown> => {
-    const staff = new THREE.Group(), empty = new THREE.BufferGeometry()
+  const empty = new THREE.BufferGeometry()
+  /**
+   * Has the card write the shaders of what is there already, and of whatever is going to be made of these: a crowd of something
+   * needs one of its own. Without asking how it goes: in Safari they are written one after another, and whoever asks for anything
+   * waits for all of them.
+   */
+  const announce = (...soon: (THREE.Material | THREE.Mesh)[]): void => {
+    const staff = new THREE.Group()
     // Not `add`: they are in the city, and stay there.
-    staff.children.push(...scene.children, ...soon.map((material) => new THREE.Mesh(empty, material)))
-    return renderer.compileAsync(staff, camera, scene)
+    staff.children.push(...scene.children, ...soon.map((one) => (one instanceof THREE.Material ? new THREE.Mesh(empty, one) : one)))
+    renderer.compile(staff, camera, scene)
   }
   await breathe()
-  void announce(materials.distantWall, materials.farWall, materials.roof, materials.farGround, materials.monumentFar, materials.water, materials.bulb)
+  announce(materials.farWall, materials.roof, materials.farGround, materials.laceFar, materials.water, materials.bulb)
   await breathe()
   const horizon = buildHorizon(shared)
   scene.add(buildSky(materials), horizon.group)
@@ -163,24 +174,23 @@ export async function createCity(options: CityOptions) {
   shared.uSnow.value = options.festive ? 1 : 0
   const snowfall = options.festive ? [buildSnowfall(materials, 34, small ? 3500 : 7000), buildSnowfall(materials, 150, small ? 2500 : 7000)] : []
   scene.add(...snowfall)
-  void announce()
+  announce()
   await breathe()
   shared.uSigns.value = paintSigns()
   shared.uNoise.value = paintNoise()
   await breathe()
-  const planted = plant(small)
+  const planted = plant(materials, shared, small)
+  announce(planted.far.material, ...(options.festive ? [new THREE.InstancedMesh(empty, materials.prop, 1), traceMaterial(materials.bulb.uniforms)] : []))
+  planted.far.ask(renderer)
   await breathe()
-
-  let data: CityData, carved: Seen, surfaces: THREE.DataArrayTexture, aerial: HTMLImageElement
-  try {
-    ;[data, carved, [surfaces, aerial]] = await everything
-  } catch (error) {
+  const giveUp = (error: unknown): never => {
+    worker.terminate()
     masons.terminate()
     renderer.dispose()
     throw error
-  } finally {
-    worker.terminate()
   }
+
+  const [data, [surfaces, aerial]] = await Promise.all([reading, pictures]).catch(giveUp)
   options.onProgress(0.65)
   const afterwards = import('./afterwards')
   let arrived = false
@@ -188,11 +198,18 @@ export async function createCity(options: CityOptions) {
   afterwards.then(() => { arrived = true }, () => {})
 
   // --- What the city opens on ---------------------------------------------------------------
-  const lightAcross = acrossOf(data.light), light = new THREE.DataTexture(data.light, lightAcross, lightAcross)
+  const light = new THREE.DataTexture(null, lightAcross, lightAcross)
   light.magFilter = THREE.LinearFilter
   light.minFilter = THREE.LinearMipmapLinearFilter
   light.generateMipmaps = true
-  light.needsUpdate = true
+  let lit = false
+  // Those that bring lamps of their own add them to it: none is built before.
+  const lighting = painting.then((map) => {
+    data.light = map
+    light.image = { data: map, width: lightAcross, height: lightAcross }
+    light.needsUpdate = lit = true
+  })
+  lighting.catch(() => {})
   const photo = new THREE.Texture(aerial)
   photo.flipY = false
   photo.anisotropy = 4
@@ -203,24 +220,25 @@ export async function createCity(options: CityOptions) {
   shared.uAerial.value = photo
   shared.uFacade.value = facadeTexture(data.facades)
 
-  const landmarks = new THREE.Group()
-  for (const { name, stone, cut } of carved.landmarks) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
-  // Each in the place of the plain one it opened with.
-  const place = (one: Landmark | null): void => { if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
-  put = place
-  finished.forEach(place)
   const paths = readPaths(data.index), terrain = new Terrain(data.mask)
   clearTramway(data)
   if (options.festive) clearWheel(data)
   await breathe()
   const street = buildStreet(data, materials, shared, small, planted)
   await breathe()
-  const river = buildRiver(data.index, carved.river, materials)
-  await breathe()
   const christmas = buildChristmas(data, paths, terrain, materials, options.festive)
   await breathe()
   const tiles = buildTiles(data, materials, small)
-  scene.add(tiles.group, landmarks, river.group, street.group, christmas)
+  scene.add(tiles.group, street.group, christmas)
+  announce()
+  // The stone takes longer than all that.
+  const carved = await carving.catch(giveUp), river = buildRiver(data.index, carved.river, materials), landmarks = new THREE.Group()
+  for (const { name, stone, cut } of carved.landmarks) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
+  // Each in the place of the plain one it opened with.
+  const place = (one: Landmark | null): void => { if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
+  put = place
+  finished.forEach(place)
+  scene.add(landmarks, river.group)
 
   // --- What joins it later -------------------------------------------------------------------
   const host: ExtraHost = { data, lamps: carved.river.lamps, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
@@ -257,9 +275,22 @@ export async function createCity(options: CityOptions) {
   /** Nobody has a hand on the city, nor is anybody on the way to anywhere. */
   const still = (): boolean => landing >= 1 && visits.id === null && performance.now() - touched > QUIET
   const unhurried = async (): Promise<void> => { do await nextPicture(); while (!still()) }
+  /** What was left out of the opening because something else does the same with more work. */
+  const relieve = async (): Promise<void> => {
+    for (const { geometry, own } of materials.sparing.kinds) {
+      const one = new THREE.Mesh(geometry, own)
+      await writeShaders({ renderer, camera, rest: nextPicture }, one, scene)
+      await arrivals.sendAll(one)
+    }
+    materials.sparing.end()
+  }
   /** Every piece in its place. */
   const gather = (): Promise<void> => (gathered ??= (async () => {
-    await arrivals.all()
+    const all = arrivals.all()
+    // The names of the places first; then what makes all the rest lighter.
+    await Promise.race([soon, all])
+    await relieve()
+    await all
     // Some brought their own lamps, at Christmas and out of it: the map of the light goes to the card again.
     light.needsUpdate = true
     await polish()
@@ -593,16 +624,20 @@ export async function createCity(options: CityOptions) {
   // Every shader ready before the curtain goes up; and while the card writes them, the page gets on with what comes after,
   // if its code is here: the curtain does not wait for that.
   let written = false
-  const writing = announce().then(() => { written = true })
+  const writing = renderer.compileAsync(scene, camera).then(() => { written = true })
   const vanguard = createVanguard(renderer, camera, scene)
   while (!written) {
     const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]
     options.onProgress(0.7 + 0.29 * (programs.filter((one) => one.isReady()).length / Math.max(1, programs.length)))
-    await (vanguard() || (arrived && await arrivals.ahead()) ? breathe() : new Promise((done) => setTimeout(done, 25)))
+    await (arrived && lit && await arrivals.ahead() ? breathe() : new Promise((done) => setTimeout(done, 25)))
   }
   await writing
-  while (vanguard()) await breathe()
+  await lighting
+  // Nothing is left to wait for: the curtain may begin to go up while the card gets the last of it.
   options.onProgress(1)
+  await breathe()
+  planted.far.develop(renderer)
+  while (vanguard()) await breathe()
 
   /**
    * The first picture sends the whole city to the graphics card, and the ones after it say what this computer can do:
@@ -629,7 +664,7 @@ export async function createCity(options: CityOptions) {
     renderer.setScissorTest(false)
     for (const object of culled) object.frustumCulled = true
     picture()
-    if (quality.measured(Math.min(picture(), picture(), picture()))) resize()
+    if (quality.measured(Math.min(picture(), picture(), picture()) * RELIEVED)) resize()
   }
 
   return {

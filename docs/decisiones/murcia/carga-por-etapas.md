@@ -81,3 +81,28 @@ hasta un segundo parado por programa. `send` pone una copia de lo que no tenga n
 pasan sus piezas por la misma cola (`host.warm`), y las que llegan tarde entran en la ciudad ya enviadas. Medido en el
 motor de Safari con programas nunca vistos y tamaño de móvil: los primeros trazos al entrar en el Romea bajan de unos 4,5 s a
 0,7, y entrar, de 4,5-5,4 s a 3,7-3,9. La carga no cambia.
+
+## Todo a la vez, y nada de preguntar (25-12-2026)
+
+Raúl volvió a notarla lentísima. Medido en este Mac, en el motor de Safari y con programas nunca vistos: casi todo eran
+esperas puestas en fila.
+
+| Apple M1, 1440x900 | Antes | Ahora |
+| --- | --- | --- |
+| Primera visita | 4,4 a 5 s | 3,5 s |
+| Segunda visita | 3,6 s | 2,3 s |
+| Los datos de la ciudad, listos | 1,85 s | 0,85 s |
+| La animación de carga, congelada | dos veces, 0,6 s cada una | nunca más de 0,16 s |
+
+- **En Safari los programas se escriben de uno en uno**, 2,9 s los que se pedían al abrir. Se piden todos en el primer medio segundo (`announce`) y, mientras, se monta la ciudad.
+- **Nadie pregunta a la tarjeta ni dibuja con ella hasta que están todos.** El primer dibujo con un programa espera a toda la cola, y con él se paraba la página y también la animación de carga, que comparte tarjeta.
+- **Se abre sin los programas que solo ahorran trabajo** (`sparing.ts`): el muro sin toldos, la piedra maciza y el corazón macizo de los árboles se dibujan con el programa largo, que hace falta igual y se ve lo mismo. Los cortos se escriben después de los rótulos (`relieve`) y cada pieza cambia al suyo. `RELIEVED` descuenta ese trabajo de más al elegir los píxeles.
+- **Las luces de las calles se pintan mientras se monta lo demás**: `cityWorker.ts` manda primero la ciudad y luego la luz. Nada que añada farolas propias (`spill`) puede construirse antes de que llegue (`lit`).
+- **La lista de edificios rehechos (`REMADE`) crece cada día** y se comparaba entera con cada tejado: 0,27 s. Ahora, solo los que caen en ese cuadro.
+- **Las fotos de los árboles de lejos** se piden con `ask` y se hacen con `develop` cuando todo está escrito, y no dentro de la primera imagen.
+- **El remate del telón (0,9 s) empieza cuando están los programas**, y no después de la última prueba.
+
+Se descartó calentar los programas mientras llegan los datos: el primer dibujo se quedaba 1,9 s esperando a los demás.
+
+**Se ha roto si** la cifra de carga se queda quieta con la ciudad a medias (alguien ha llamado a `compileAsync`, `isReady` o
+`render` antes de tiempo) o si pasados unos segundos sigue habiendo muros con `farWall` lejos de la cámara (`relieve` no ha acabado).

@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { onlySeen } from '../seen'
 import { handOver } from '../shape'
+import type { Sparing } from '../sparing'
 import type { Landmark } from '.'
 import { apart, type Cut, type Part } from './cut'
 import type { Stone } from './mason'
@@ -23,10 +24,13 @@ export function raise({ position, face, paint, wash, index, upTo }: Stone, mater
 /** The four ways the city has of drawing them (`materials.ts`). */
 export interface Stones { monument: THREE.ShaderMaterial; monumentFar: THREE.ShaderMaterial; lace: THREE.ShaderMaterial; laceFar: THREE.ShaderMaterial
   /** Whether the long programs are on the card yet: they come after the city is open, and nobody waits for them. */
-  beside: { ready: boolean } }
+  beside: { ready: boolean }
+  /** And whether the short one of what has no holes is: until then the one for what has them does for all of it. */
+  sparing?: Sparing }
 /** One that stands in the city: its stone, and as a child of it whatever can be seen through. */
-export function stand(stone: Stone, { monument, monumentFar, lace, laceFar, beside }: Stones, cut: Cut = apart(stone)): THREE.Mesh {
-  const [solid, holed] = cut, mesh = onlySeen(farther(raise({ ...stone, ...solid }, monumentFar), monument, monumentFar, beside), reachOf)
+export function stand(stone: Stone, { monument, monumentFar, lace, laceFar, beside, sparing }: Stones, cut: Cut = apart(stone)): THREE.Mesh {
+  const [solid, holed] = cut, mesh = onlySeen(farther(raise({ ...stone, ...solid }, monumentFar), monument, monumentFar, beside, undefined, sparing && { sparing, first: laceFar }), reachOf)
+  sparing?.begin(mesh, monumentFar, laceFar)
   mesh.userData.blocks = solid.blocks
   const railings = onlySeen(farther(new THREE.Mesh(handOver(openwork(mesh.geometry, holed)), laceFar), lace, laceFar, beside, mesh), reachOf)
   railings.userData.blocks = holed.blocks
@@ -88,13 +92,13 @@ const AFAR = 0.075
  * Each looks where it is seen from as it is drawn, and the next picture has it right. What a visit has put on one is not
  * for the city to take off (`venues/arena.ts`): its railings, that hang from `stone`, wear what comes with it.
  */
-function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.ShaderMaterial, beside: { ready: boolean }, stone?: THREE.Mesh): THREE.Mesh {
+function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.ShaderMaterial, beside: { ready: boolean }, stone?: THREE.Mesh, until?: { sparing: Sparing; first: THREE.ShaderMaterial }): THREE.Mesh {
   const { center, radius } = mesh.geometry.boundingSphere!, height = near.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     // The river's own eye takes them as they are.
     if (!camera.layers.isEnabled(0)) return
-    const worn = stone ? (stone.material as THREE.Material).userData.railings as THREE.Material | undefined : mesh.material !== near && mesh.material !== far ? mesh.material : undefined
-    mesh.material = worn ?? (!beside.ready || (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 > AFAR * height.value * camera.projectionMatrix.elements[5]! ? far : near)
+    const worn = stone ? (stone.material as THREE.Material).userData.railings as THREE.Material | undefined : ![near, far, until?.first].includes(mesh.material as THREE.ShaderMaterial) ? mesh.material : undefined
+    mesh.material = worn ?? (!beside.ready || (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 > AFAR * height.value * camera.projectionMatrix.elements[5]! ? (until && !until.sparing.ready ? until.first : far) : near)
   }
   return mesh
 }

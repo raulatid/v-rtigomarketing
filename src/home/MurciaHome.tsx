@@ -128,7 +128,7 @@ export function MurciaHome() {
         const festive = season.isChristmas(new Date())
         city = await engine.createCity({
           canvas, base: '/city/', still: prefersReducedMotion(), festive,
-          onProgress: (value) => { curtain.progress(value); if (SCOOTER && !gone) setShare(value) },
+          onProgress: (value) => { curtain.progress(value); if (value === 1) void curtain.lift(); if (SCOOTER && !gone) setShare(value) },
           onRide: ({ x, z, yaw }) => onRide.current?.(x, z, yaw),
           onVisit: (state) => { if (!gone) setVisit(state) },
           onNear: (is) => { if (!gone) setNear(is) },

@@ -41,7 +41,7 @@ export interface CityData {
   crossings: Float32Array
   /** Front of every kind, `FACADE_BYTES` each: see facades.ts. */
   facades: Uint8Array
-  /** RGBA, square, as many cells across as was asked for: lamplight in RGB, open sky in A. */
+  /** RGBA, square, as many cells across as was asked for: lamplight in RGB, open sky in A. It comes by itself, a little after the rest: nothing is built with it. */
   light: Uint8Array
   /** 1 m per cell: 0 free, 1 wall, 2 water, 3 roadway. */
   mask: Uint8Array
@@ -56,7 +56,7 @@ const SIDE = 80
 /** Packed tiles merged per side into one drawn tile. */
 const MERGE = 3
 
-type Reply = { type: 'progress'; share: number } | { type: 'city'; data: CityData }
+export type Reply = { type: 'progress'; share: number } | { type: 'city'; data: CityData } | { type: 'light'; light: Uint8Array }
 
 const post = (message: Reply, transfer: Transferable[] = []): void =>
   (self as unknown as Worker).postMessage(message, transfer)
@@ -69,8 +69,10 @@ self.onmessage = async (event: MessageEvent<{ base: string; bytes: number; light
     gunzip(packed(base, 'bin'), (seen) => post({ type: 'progress', share: Math.min(1, seen / bytes) })),
   ])
   const index = JSON.parse(new TextDecoder().decode(json)) as CityIndex
-  const data = build(index, putBack(bin, index), light)
+  const { data, paint } = build(index, putBack(bin, index), light)
   post({ type: 'city', data }, transfers(data))
+  const painted = paint()
+  post({ type: 'light', light: painted }, [painted.buffer])
 }
 
 function transfers(data: CityData): Transferable[] {
@@ -81,11 +83,12 @@ function transfers(data: CityData): Transferable[] {
       if (mesh) [mesh.position, mesh.run, mesh.info, mesh.tint, mesh.normal, mesh.index].forEach(add)
     }
   }
-  ;[data.trees, data.crowns, data.lamps, data.crossings, data.facades, data.light, data.mask, data.wallList].forEach(add)
+  ;[data.trees, data.crowns, data.lamps, data.crossings, data.facades, data.mask, data.wallList].forEach(add)
   return [...buffers] as ArrayBuffer[]
 }
 
-function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): CityData {
+/** The city, and what paints the light of its streets: with lists of its own, for the city is gone by then. */
+function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): { data: CityData; paint: () => Uint8Array<ArrayBuffer> } {
   const view = new DataView(bin)
   const [buildingsAt] = index.sections.buildings
   const buildings = new Uint8Array(bin, buildingsAt, index.sections.buildings[1] * 8)
@@ -294,13 +297,14 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): CityData 
     for (const polygon of polygons) fillPolygon(mask, polygon, value)
   }
   standLandmarks(index, mask)
-  const standing = wallList.slice(0, listed * WALL_FIELDS)
+  const standing = wallList.subarray(0, listed * WALL_FIELDS), own = lamps.slice()
 
-  return {
-    index, tiles, trees, crowns, lamps, crossings, mask, wallList: standing,
+  const data: CityData = {
+    index, tiles, trees, crowns, lamps, crossings, mask, wallList: standing.slice(),
     facades: new Uint8Array(bin.slice(index.sections.facades[0], index.sections.facades[0] + index.sections.facades[1] * FACADE_BYTES)),
-    light: paintLight(index, lamps, standing, heights, lightSize),
+    light: new Uint8Array(0),
   }
+  return { data, paint: () => paintLight(index, own, standing, heights, lightSize) }
 }
 
 /** The map's lamps, less those that would stand where a square has been set out by hand, and its own. */
@@ -351,7 +355,7 @@ function fillPolygon(mask: Uint8Array, polygon: [number, number][], value: numbe
  * it; and in A how much sky a point sees, which is what tells an alley from a
  * square before any lamp is lit.
  */
-function paintLight(index: CityIndex, lamps: Float32Array, walls: Float32Array, heights: Float32Array, S: number): Uint8Array {
+function paintLight(index: CityIndex, lamps: Float32Array, walls: Float32Array, heights: Float32Array, S: number): Uint8Array<ArrayBuffer> {
   const metre = S / MAP_SIZE
   const rgb = new Float32Array(S * S * 3)
   const pool = (x: number, z: number, radius: number, r: number, g: number, b: number): void => {
@@ -398,20 +402,30 @@ function paintLight(index: CityIndex, lamps: Float32Array, walls: Float32Array, 
   // Sky seen: one over the height that stands within some ten metres.
   const near = blur(blur(heights, SKY_SIZE, 2), SKY_SIZE, 3), finer = S / SKY_SIZE
   const light = new Uint8Array(S * S * 4)
+  // Where each cell falls between those of the heights: the same for every row.
+  const cell = new Int32Array(S), part = new Float64Array(S)
+  for (let k = 0; k < S; k += 1) {
+    const x = Math.max(0, Math.min(SKY_SIZE - 1.001, (k + 0.5) / finer - 0.5))
+    cell[k] = Math.floor(x)
+    part[k] = x - cell[k]!
+  }
   let seed = 1
-  for (let j = 0, i = 0; j < S; j += 1) {
-    const y = Math.max(0, Math.min(SKY_SIZE - 1.001, (j + 0.5) / finer - 0.5)), y0 = Math.floor(y), fy = y - y0, row = y0 * SKY_SIZE
-    for (let k = 0; k < S; k += 1, i += 1) {
-      for (let c = 0; c < 3; c += 1) {
-        const value = rgb[i * 3 + c]!
+  for (let j = 0, i = 0, at = 0, from = 0; j < S; j += 1) {
+    const y0 = cell[j]!, fy = part[j]!, row = y0 * SKY_SIZE
+    for (let k = 0; k < S; k += 1, i += 4) {
+      for (const end = i + 3; from < end; from += 1, at += 1) {
+        const value = rgb[at]!
         if (!value) continue
-        // Rounded up or down by chance: a wall has no other way to a smooth fall of light.
-        seed = (seed * 16807) % 2147483647
-        light[i * 4 + c] = Math.min(255, 255 * Math.sqrt(Math.min(1, (value / (1 + value)) * 1.25)) + seed / 2147483647)
+        // Rounded up or down by chance: a wall has no other way to a smooth fall of light. What is left over 2^31 - 1, without dividing.
+        const next = seed * 16807, high = Math.floor(next / 2147483648)
+        seed = next - high * 2147483648 + high
+        if (seed >= 2147483647) seed -= 2147483647
+        light[from] = Math.min(255, 255 * Math.sqrt(Math.min(1, (value / (1 + value)) * 1.25)) + seed / 2147483647)
       }
-      const x = Math.max(0, Math.min(SKY_SIZE - 1.001, (k + 0.5) / finer - 0.5)), x0 = Math.floor(x), fx = x - x0, at = row + x0
-      const height = (near[at]! * (1 - fx) + near[at + 1]! * fx) * (1 - fy) + (near[at + SKY_SIZE]! * (1 - fx) + near[at + SKY_SIZE + 1]! * fx) * fy
-      light[i * 4 + 3] = Math.round(255 / (1 + height * 0.11))
+      from += 1
+      const fx = part[k]!, x = row + cell[k]!
+      const height = (near[x]! * (1 - fx) + near[x + 1]! * fx) * (1 - fy) + (near[x + SKY_SIZE]! * (1 - fx) + near[x + SKY_SIZE + 1]! * fx) * fy
+      light[i + 3] = Math.round(255 / (1 + height * 0.11))
     }
   }
   return light
