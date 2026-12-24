@@ -66,6 +66,15 @@ class City:
         open(f'{self.folder}/murcia.bin', 'wb').write(blob); json.dump(self.index, open(f'{self.folder}/murcia.json', 'w'), ensure_ascii=False, separators=(',', ':'))
         print('bin', len(blob))
 
+    def roofs(self, near):
+        """Of the buildings that touch `near`: number -> its outline and its floors."""
+        out = {}
+        for i in self.under(near):
+            t = self.tiles[i]; v = [struct.unpack('<2hH2B', r) for r in t['roof']]; f = [struct.unpack('<H', r)[0] for r in t['tops']]
+            for k in range(0, len(f), 3):
+                q = [v[j] for j in f[k:k + 3]]; out.setdefault(q[0][2], (q[0][3], []))[1].append(Polygon([(a[0] / 10, a[1] / 10) for a in q]).buffer(0.02, join_style=2))
+        return {b: (floors, unary_union(g).simplify(0.1)) for b, (floors, g) in out.items() if any(p.intersects(near) for p in g)}
+
     def triangles(self, i, kind):
         """The triangles of that ground in a square: where each starts in its list, and its outline."""
         t = self.tiles[i]; v = [struct.unpack('<2h2B', r) for r in t['ground']]; f = [struct.unpack('<H', r)[0] for r in t['floor']]
@@ -172,7 +181,9 @@ def wall(city, gaps):
             return tuple(map(round, best if math.hypot(best[0] - x, best[1] - z) < 3 + by else (x, z)))
         a, b = snap(x0, z0), snap(x1, z1); long = math.hypot(b[0] - a[0], b[1] - a[1]) / 10
         if long < 0.4: continue
-        city.tiles[city.at((a[0] + b[0]) / 20, (a[1] + b[1]) / 20)]['wall'].append(struct.pack('<4h2HH3B', *a, *b, 0, min(65535, round(long * 100)), g['body'], g['low'], g['top'], 1)); n += 1
+        # As in `build_city.py`: with its balconies, unless something as tall stands before it.
+        before = Point((a[0] + b[0]) / 20 + out[0] * 2.2, (a[1] + b[1]) / 20 + out[1] * 2.2); blind = any(f >= g['top'] and p.contains(before) for f, p in city.roofs(before.buffer(0.1)).values())
+        city.tiles[city.at((a[0] + b[0]) / 20, (a[1] + b[1]) / 20)]['wall'].append(struct.pack('<4h2HH3B', *a, *b, 0, min(65535, round(long * 100)), g['body'], g['low'], g['top'], int(blind))); n += 1
     print('paredes que faltaban', n)
 
 if __name__ == '__main__':
