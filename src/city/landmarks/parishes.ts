@@ -107,7 +107,8 @@ function fins(g: Ground, at: readonly number[], u0: (b: number) => number, u1: n
   for (const b of at) {
     const from = u0(b), [l, r] = from < u1 ? [from, u1] : [u1, from], [yl, yr] = from < u1 ? [low, high] : [high, low]
     front(g, b)
-    for (const d of [0, -thick]) g.m.quad([l, y0, d], [r, y0, d], [r, yr, d], [l, yl, d], wall, 0.5, 1, d ? [[0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1]] : undefined)
+    g.m.quad([l, y0, 0], [r, y0, 0], [r, yr, 0], [l, yl, 0], wall)
+    g.m.quad([r, y0, -thick], [l, y0, -thick], [l, yl, -thick], [r, yr, -thick], wall)
     g.m.at(...(from < u1 ? [g.put(from, b + thick), g.put(from, b)] as const : [g.put(from, b), g.put(from, b + thick)] as const))
     g.m.panel(0, thick, y0, low, 0, wall)
     eaves(g.m, 0, thick, low, wall, TILE, 0.22)
@@ -552,7 +553,7 @@ export function sanBartolome(m: Mason, plan: readonly Point[]): void {
   front(g)
   // The plain wings: the tower's foot on the left, two round lights on the right.
   m.wall(0, 5.1, 0, 14.4, 0, lilac)
-  m.wall(16.9, L, 0, 15.2, 0, lilac)
+  m.wall(16.9, L, 0, 15.2, 0, lilac); m.back(16.9, L, 9, 15.2, -0.35, lilac)
   m.at(g.put(L, 0), g.put(L - 0.4, 8))
   m.wall(0, 8, 9.4, 15.2, 0, lilac)
   front(g)

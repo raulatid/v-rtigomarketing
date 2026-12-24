@@ -51,7 +51,10 @@ import { inacua } from './inacua'
 import { barracks } from './barracks'
 import { agua } from './agua'
 import { digs } from './digs'
+import { chamber } from './chamber'
 import { europa } from './europa'
+import { gaya } from './gaya'
+import { rex } from './rex'
 import { centrofama } from './centrofama'
 import { jesusMaria } from './jesusMaria'
 import { rincon } from './rincon'
@@ -117,7 +120,9 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
       if (name === 'arqueologico') moralesMeseguer(m)
-      if (name === 'sanlorenzo') europa(m)
+      if (name === 'sanlorenzo') { europa(m); rex(m) }
+      if (name === 'sanbartolome') chamber(m)
+      if (name === 'catalina') gaya(m)
       if (name === 'santaana') { jesusMaria(m); centrofama(m) }
       if (name === 'sanjuan') rincon(m)
       if (name === 'palaciosanesteban') digs(m)

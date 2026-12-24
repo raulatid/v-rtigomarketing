@@ -118,7 +118,8 @@ function fins(g: Ground, at: readonly number[], u0: number, u1: number, y0: numb
   for (const b of at) {
     const [l, r] = u0 < u1 ? [u0, u1] : [u1, u0], [yl, yr] = u0 < u1 ? [lowest, highest] : [highest, lowest]
     front(g, b)
-    for (const d of [0, -thick]) g.m.quad([l, y0, d], [r, y0, d], [r, yr, d], [l, yl, d], wall, 0.5, 1, d ? [[0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1]] : undefined)
+    g.m.quad([l, y0, 0], [r, y0, 0], [r, yr, 0], [l, yl, 0], wall)
+    g.m.quad([r, y0, -thick], [l, y0, -thick], [l, yl, -thick], [r, yr, -thick], wall)
     g.m.at(...(u0 < u1 ? [g.put(u0, b + thick), g.put(u0, b)] as const : [g.put(u0, b), g.put(u0, b + thick)] as const))
     g.m.panel(0, thick, y0, lowest, 0, wall)
     eaves(g.m, 0, thick, lowest, wall, TILE, 0.22)
