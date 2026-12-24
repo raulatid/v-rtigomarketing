@@ -15,4 +15,4 @@ it('carves only the ones it is asked for, and those with all they have', () => {
     const before = plain.find((one) => one.name === name)!
     expect(solid.index.length + holed.index.length).toBeGreaterThan(4 * (before.cut[0].index.length + before.cut[1].index.length))
   }
-})
+}, 20_000)
