@@ -104,6 +104,20 @@ FELLED = (
 )
 DRY = 1.2  # metres from a wall or a court to the nearest trunk
 
+#: The cuttings and the holes of the underpass of Atalayas (`outline` and `WELLS` in `landmarks/underpassPlan.ts`), and how its four lines change: those points, and what they become.
+DUG = (
+    [(587.6, -747.8), (715.5, -712), (711.4, -697), (583.4, -732.9)],
+    [(1120.4, -396.1), (1115.5, -422), (1106.4, -453.6), (1098.9, -471.9), (1090.2, -491.3), (1075, -516.7), (1088.2, -524.7), (1103.8, -498.7), (1113.1, -478.1), (1121.2, -458.4), (1130.5, -425.6), (1135.6, -398.9)],
+    [(771.8, -680), (772, -683.5), (773.5, -688), (777, -691.8), (780.5, -692.8), (785, -692), (788, -690.5), (791, -687), (792.2, -683), (791.5, -679), (789.2, -675.5)],
+    [(977, -629.7), (974.5, -624.7), (966, -625), (961.5, -627.5), (958.5, -631), (957.5, -635), (958.5, -638)],
+    [(1071.3, -545.8), (1070.8, -543.7), (1069.2, -542.2), (1067.2, -541.7), (1065.1, -542.2), (1063.6, -543.8), (1063.1, -545.8), (1063.6, -547.9), (1065.2, -549.4), (1067.2, -549.9), (1069.3, -549.4), (1070.8, -547.8)],
+)
+BENT = (
+    ([712.7, -700.0], [712.7, -700.0, 722.3, -697.3]), ([715.1, -707.5], [724.7, -704.8, 715.1, -707.5]),
+    ([1079.3, -518.2], [1074.2, -526.8, 1079.3, -518.2]), ([1085.3, -521.7], [1085.3, -521.7, 1080.2, -530.3]),
+    ([1122.1, -407.1, 1124.3, -390.9], [1122.1, -407.1, 1123.4, -397.6, 1124.3, -390.9]), ([1131.9, -396.5, 1128.1, -418.0], [1131.9, -396.5, 1131.6, -398.3, 1128.1, -418.0]),
+)
+
 def body_at(city, x, z):
     p = Point(x, z)
     for t in city.tiles:
@@ -252,6 +266,33 @@ def trees(city, orto, region, courts_, rng):
         city.sections['trees'].append(struct.pack('<2hBB', q10(x), q10(z), kind | min(31, round(r * 4)) << 3, int(rng.integers(256)))); n += 1
     return n
 
+def dig(city):
+    """No ground nor kerbs over the underpass of Atalayas; its lanes go on for a few metres under the lid, and have a corner where the ramp starts."""
+    for ring in DUG:
+        hole = Polygon(ring)
+        for i in city.under(hole):
+            t = city.tiles[i]
+            for kind in range(4):
+                rows = [(k, p) for k, p in city.triangles(i, kind) if p.intersection(hole).area > 0.01]; gone = {k + j for k, _ in rows for j in range(3)}
+                if not rows: continue
+                t['floor'] = [r for k, r in enumerate(t['floor']) if k not in gone]; city.lay(i, unary_union([p.buffer(0) for _, p in rows]).difference(hole).simplify(0.03), kind)
+            used = sorted({struct.unpack('<H', r)[0] for r in t['floor']}); at = {k: n for n, k in enumerate(used)}
+            t['ground'] = [t['ground'][k] for k in used]; t['floor'] = [struct.pack('<H', at[struct.unpack('<H', r)[0]]) for r in t['floor']]
+            kerbs = []
+            for r in t['kerb']:
+                v = struct.unpack('<4h', r); line = LineString([(v[0] / 10, v[1] / 10), (v[2] / 10, v[3] / 10)])
+                if not line.intersects(wide := hole.buffer(0.35)): kerbs.append(r); continue
+                kerbs += [struct.pack('<4h', *(q10(v) for p in (l.coords[0], l.coords[-1]) for v in p)) for l in lines(line.difference(wide)) if l.length > 0.15]
+            t['kerb'] = kerbs
+        # What stood there stands behind the wall.
+        edge = hole.buffer(1.1)
+        for k, r in enumerate(city.sections['lamps']):
+            x, z, *rest = struct.unpack('<2h2bBx', r); p = Point(x / 10, z / 10)
+            if hole.buffer(0.6).contains(p): q = edge.exterior.interpolate(edge.exterior.project(p)); city.sections['lamps'][k] = struct.pack('<2h2bBx', q10(q.x), q10(q.y), *rest)
+    for before, after in BENT:
+        way = next(s[4] for s in city.index['streets'] if any(s[4][k:k + len(before)] == before for k in range(0, len(s[4]), 2)))
+        k = next(k for k in range(0, len(way), 2) if way[k:k + len(before)] == before); way[k:k + len(before)] = after
+
 def mend(city, osm, orto, phantoms=PHANTOMS, lopped=LOPPED, missing=MISSING, felled=FELLED, lawns=LAWNS, earth=EARTH):
     rng = np.random.default_rng(30002); found = []
     for (x, z), ground in phantoms:
@@ -267,6 +308,7 @@ def mend(city, osm, orto, phantoms=PHANTOMS, lopped=LOPPED, missing=MISSING, fel
     risen = unary_union([*(stand(city, orto, *row) for row in missing), *(Point(p).buffer(0.2) for p in felled), *map(Polygon, lawns)]); T = city.sections['trees']; gone = {i for i, r in enumerate(T) if risen.dwithin(Point(*(v / 10 for v in struct.unpack_from('<2h', r))), 0.4)}
     city.sections['trees'] = [r for i, r in enumerate(T) if i not in gone]; city.index['mapped'] -= sum(i < city.index['mapped'] for i in gone); print('árboles que estaban en un tejado, en una estatua o en un césped', len(gone))
     for region, ground in found: print('árboles', trees(city, orto, region, courts(city, osm, orto, region), rng))
+    dig(city)
 
 if __name__ == '__main__':
     folder, osm, orto = sys.argv[1:4]; city = City(folder); osm = json.load(open(osm)); mend(city, osm['elements'] if isinstance(osm, dict) else osm, Image.open(orto)); city.save()

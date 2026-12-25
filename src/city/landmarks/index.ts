@@ -4,6 +4,7 @@ import { cathedral } from './cathedral'
 import { santoDomingo } from './churches'
 import { bishopsPalace, bullring, moneo, townHall, victoria } from './civic'
 import { alfonsoX } from './alfonsoX'
+import { arrays } from './arrays'
 import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
@@ -77,6 +78,7 @@ import { reinaSofia } from './reinaSofia'
 import { tornel } from './tornel'
 import { twinTowers } from './twinTowers'
 import { yellowHouse } from './yellowHouse'
+import { underpass } from './underpass'
 import { works } from './works'
 import { zaraiche } from './zaraiche'
 
@@ -155,7 +157,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   // Each with the roofs of tile of the houses round it.
   carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES); besideVictoria(m) })
   carve('constancia', constancia)
-  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m) })
+  carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m); underpass(m); arrays(m) })
   carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m); reinaSofia(m); sevenCrowns(m); diocesan(m) })
   carve('zaraiche', (m) => { zaraiche(m); oldPrison(m); postOffice(m); laVega(m) })
   carve('santaclara', santaClara)

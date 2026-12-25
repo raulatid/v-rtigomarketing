@@ -1,24 +1,12 @@
 /** The two museums, the government's palace in San Esteban and the law school in the Merced, measured on their photographs, the cadastre and the aerial. */
-import { type Flood, IRON, type Mason, type Opening, paint, type Paint, type Point, RAIL, sides } from './mason'
-
-const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
-const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
-  ({ colour: [colour[0] * power, colour[1] * power, colour[2] * power], from, reach })
-const UNLIT = flood(WHITE, 0)
+import { IRON, type Mason, type Opening, paint, type Paint, type Point, RAIL, sides } from './mason'
+import { facing, flood, type Four, lengthOf, lift, mid, plane, roof, type Side, type Spot, UNLIT, VOID, WARM, WHITE } from './palaceKit'
+import { halfway } from './publicKit'
 
 const FLAT = paint(0x8d8578), METAL = paint(0xb9bcb8, 'plaster'), TILE = paint(0x9a5a3e, 'tile'), PALE_TILE = paint(0xa67c5c, 'tile')
-const PANE = paint(0x10161c, 'glass'), VOID = paint(0x0b0a0a, 'plaster')
+const PANE = paint(0x10161c, 'glass')
 
-type Spot = readonly [number, number, number]
-type Side = readonly [Point, Point]
-/** Corners from the north-west round by the east. */
-type Four = readonly [Point, Point, Point, Point]
 type Courts = readonly (readonly Point[])[]
-const mid = (a: Point, b: Point, t = 0.5): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-const lift = (p: Point, y: number): Spot => [p[0], y, p[1]]
-const lengthOf = ([a, b]: Side): number => Math.hypot(b[0] - a[0], b[1] - a[1])
-/** Where a side looks: its unit normal towards the street. */
-const facing = ([a, b]: Side): Point => { const l = lengthOf([a, b]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] }
 const evenly = (n: number, from: number, to: number): number[] => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n)
 
 function corners(ring: readonly Point[]): Four {
@@ -35,24 +23,6 @@ function grow([a, b, c, d]: Four, by: number): Four {
 }
 
 // --- Roofs, said in the city's own axes ------------------------------------------------------------
-/** One plane, turned to face the sky. Under snow every slope is the same white: a little more sky to the south-west tells them apart. */
-function plane(m: Mason, a: Spot, b: Spot, c: Spot, d: Spot, p: Paint): void {
-  const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const
-  const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]] as const
-  const shade = 0.68 + (0.42 * Math.sign(n[1]) * (n[2] * 0.75 - n[0] * 0.66)) / (Math.hypot(...n) || 1)
-  if (n[1] >= 0) m.quad(a, b, c, d, p, 0.5, shade)
-  else m.quad(b, a, d, c, p, 0.5, shade)
-}
-/** Four slopes to a ridge that runs from the middle of `ab` to the middle of `cd`. */
-function hip(m: Mason, [a, b, c, d]: Four, y: number, rise: number, p: Paint, cut = 0.24): void {
-  m.at([0, 0], [1, 0])
-  m.flood = UNLIT
-  const e = mid(a, b), f = mid(c, d), r0 = lift(mid(e, f, cut), y + rise), r1 = lift(mid(e, f, 1 - cut), y + rise)
-  plane(m, lift(b, y), lift(c, y), r1, r0, p)
-  plane(m, lift(d, y), lift(a, y), r0, r1, p)
-  plane(m, lift(a, y), lift(b, y), r0, r0, p)
-  plane(m, lift(c, y), lift(d, y), r1, r1, p)
-}
 /** Tile round a court: every side climbs to its ridge and falls to the yard. */
 function cloister(m: Mason, outer: Four, inner: Four, y: number, rise: number, p: Paint, skip: readonly number[] = []): void {
   m.at([0, 0], [1, 0])
@@ -230,7 +200,7 @@ export function mubam(m: Mason, plan: readonly Point[]): void {
   m.slab(plan, 13.7, FLAT)
   // Zinc over the picture rooms, a strip of machines behind the loggia and a terrace with its two light wells to the south.
   const [nw, ne, se, sw] = [plan[7]!, plan[2]!, plan[1]!, plan[0]!], from = (t: number, k: number): Point => mid(mid(nw, ne, t), mid(sw, se, t), k)
-  hip(m, [from(0.03, 0.68), from(0.03, 0), from(0.97, 0), from(0.97, 0.68)], 13.9, 2.5, paint(0x8fa39b, 'plaster'), 0.12)
+  roof(m, [from(0.03, 0.68), from(0.03, 0), from(0.97, 0), from(0.97, 0.68)], 13.9, 2.5, paint(0x8fa39b, 'plaster'), 0.12)
   for (const t of [0.12, 0.8]) { crate(m, [from(t, 0.76), from(t + 0.1, 0.76), from(t + 0.1, 0.9), from(t, 0.9)], 13.7, 14.05, FLAT); m.slab([from(t + 0.01, 0.78), from(t + 0.09, 0.78), from(t + 0.09, 0.88), from(t + 0.01, 0.88)], 14.08, PANE) }
   for (const t of [0.28, 0.4, 0.5, 0.68, 0.76]) crate(m, [from(t, -0.2), from(t + 0.05, -0.2), from(t + 0.05, -0.1), from(t, -0.1)], 13.7, 14.9, METAL)
 }
@@ -410,16 +380,16 @@ export function arqueologico(m: Mason, plan: readonly Point[], courts: Courts): 
 function roofsOfCulture(m: Mason, plan: readonly Point[], court: readonly Point[] | undefined): void {
   const at = (i: number): Point => plan[i]!, y = 14.9
   // The block on the avenue, a hand higher than the rest.
-  hip(m, grow([at(17), at(16), at(11), at(10)], 1.05), 15.76, 2.9, TILE, 0.2)
+  roof(m, grow([at(17), at(16), at(11), at(10)], 1.05), 15.76, 2.9, TILE, 0.2)
   // The wing round the patio; between the two, a light well and a pyramid over the hall.
   const north = mid(at(26), at(1), 0.1), south = mid(at(7), at(6), 0.11), ring: Four = [at(1), north, south, at(6)]
   const inner = court ? corners(court) : grow(ring, -11), out = grow(ring, 1.05)
   cloister(m, [out[0], [north[0], out[1][1]], [south[0], out[2][1]], out[3]], grow(inner, -0.5), y, 2.5, TILE)
   m.slab([[-195, -596.6], [-181, -598.4], [-178.6, -577.4], [-192, -576]], 14.2, FLAT)
-  hip(m, [[-192.6, -591], [-180.4, -592.6], [-178.6, -579.4], [-190.8, -577.7]], 14.4, 3.4, TILE, 0.44)
-  hip(m, [[-196.4, -601.7], [-191.7, -602.35], [-190.3, -592.4], [-195, -591.7]], y, 2, TILE, 0.3)
-  hip(m, [[-193.4, -579.4], [-187.3, -580.3], [-187.1, -570.2], [-192, -569.6]], y, 2, TILE, 0.3)
-  hip(m, [[-189, -573.6], [-190, -580.2], [-179.8, -581.6], [-178.9, -575]], y, 1.8, TILE, 0.3)
+  roof(m, [[-192.6, -591], [-180.4, -592.6], [-178.6, -579.4], [-190.8, -577.7]], 14.4, 3.4, TILE, 0.44)
+  roof(m, [[-196.4, -601.7], [-191.7, -602.35], [-190.3, -592.4], [-195, -591.7]], y, 2, TILE, 0.3)
+  roof(m, [[-193.4, -579.4], [-187.3, -580.3], [-187.1, -570.2], [-192, -569.6]], y, 2, TILE, 0.3)
+  roof(m, [[-189, -573.6], [-190, -580.2], [-179.8, -581.6], [-178.9, -575]], y, 1.8, TILE, 0.3)
   // From the turret's cap up to the hall.
   m.at([0, 0], [1, 0])
   plane(m, [-192.6, y, -598.7], [-183.2, y, -599.8], [-180.4, y + 1.1, -592.4], [-192.6, y + 1.1, -590.8], TILE)
@@ -431,7 +401,7 @@ function roofsOfCulture(m: Mason, plan: readonly Point[], court: readonly Point[
     m.at([0, 0], [1, 0])
     plane(m, lift(reach(at(i)), y + 0.1), lift(reach(at(i + 1)), y + 0.1), lift(heart, y + 1.9), lift(heart, y + 1.9), TILE)
   }
-  hip(m, grow([at(3), [-222, -586], [-220.8, -577.9], at(4)], 1.05), y + 0.02, 1.9, TILE, 0.44)
+  roof(m, grow([at(3), [-222, -586], [-220.8, -577.9], at(4)], 1.05), y + 0.02, 1.9, TILE, 0.44)
   if (!court) return
   m.slab(court, 0.05, paint(0x9b8f7c))
   within(m, court, (L) => {
@@ -706,8 +676,8 @@ export function derecho(m: Mason, plan: readonly Point[], courts: Courts): void 
   const wn = edge(corner, south, anw), ws = edge(corner, south, asw), en = edge(north, plan[3]!, ane), nn = edge(corner, north, ane)
   m.slab([corner, north, en, ane, anw, wn], CROWN + 0.1, terrace)
   m.slab([nn, north, en, ane], CROWN + 0.16, FLAT)
-  hip(m, [mid(wn, anw, 0.09), anw, asw, mid(ws, asw, 0.09)], CROWN + 0.15, 2, PALE_TILE, 0.06)
-  hip(m, [ane, mid(en, ane, 0.05), mid(plan[3]!, plan[2]!, 0.2), [153.6, -365.6]], CROWN + 0.15, 3.6, PALE_TILE, 0.2)
+  roof(m, [mid(wn, anw, 0.09), anw, asw, mid(ws, asw, 0.09)], CROWN + 0.15, 2, PALE_TILE, 0.06)
+  roof(m, [ane, mid(en, ane, 0.05), mid(plan[3]!, plan[2]!, 0.2), [153.6, -365.6]], CROWN + 0.15, 3.6, PALE_TILE, 0.2)
   // To the south, low roofs lean on the church.
   m.slab([ws, asw, ase, plan[1]!, south], 10.6, TILE)
   m.at([0, 0], [1, 0])
@@ -926,10 +896,10 @@ function patio(m: Mason, court: readonly Point[], around: Four): void {
       for (const u of evenly(n, 0, L)) { m.panel(u - 0.7, u + 0.7, y0 + 0.6, y0 + 3.1, deep + 0.03, PANE, m.random()); m.panel(u - 0.06, u + 0.06, y0 + 0.6, y0 + 3.1, deep + 0.05, OAK) }
     }
     m.quad([0, floor, 0], [L, floor, 0], [L - deep, floor, deep], [deep, floor, deep], IVORY, 0.5, 0.6)
-    arcade(m, L, n, 0.95, 3.3, 1.35, floor - 0.1, IVORY, marble)
+    halfway(m, () => arcade(m, L, n, 0.95, 3.3, 1.35, floor - 0.1, IVORY, marble))
     m.mould(0, L, floor - 0.2, [[0, 0], [0.14, 0.1], [0.14, 0.26], [0, 0.3]], IVORY)
     m.panel(0, L, floor, floor + 0.95, -0.03, RAIL)
-    arcade(m, L, n, floor, 8.1, 1.35, 9.9, IVORY, marble)
+    halfway(m, () => arcade(m, L, n, floor, 8.1, 1.35, 9.9, IVORY, marble))
     m.mould(0, L, 9.8, [[0, 0], [0.26, 0.16], [0.3, 0.38], [0, 0.42]], IVORY)
     // The balustrade, both faces: from the air it is the inner one that shows.
     m.box(0, L, terrace + 0.72, terrace + 0.9, -0.3, 0, IVORY)

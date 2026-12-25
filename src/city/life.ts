@@ -78,7 +78,7 @@ export function* buildLife(paths: Path[], terrain: Terrain, materials: Materials
       if (path.width < 6) lined.add(path)
     }
   }
-  for (const [x, z, yaw] of yardCars()) { parkedList.push(x, z, yaw, standing.length); standing.push(anyVehicle(random, false)) }
+  for (const [x, z, yaw] of yardCars(small)) { parkedList.push(x, z, yaw, standing.length); standing.push(anyVehicle(random, false)) }
   const parkedPlaces = new Places(new Float32Array(parkedList), 4)
   for (let i = 0; i < parkedList.length; i += 4) {
     if (i % 64 === 0) yield

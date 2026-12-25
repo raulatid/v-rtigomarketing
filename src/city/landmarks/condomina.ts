@@ -6,6 +6,7 @@
  * Its own canvases carry the names of others: here they are plain.
  */
 import { type Flood, GLASS, type Mason, paint, type Paint, type Point, RAIL } from './mason'
+import { halfway } from './publicKit'
 
 type Local = readonly [number, number, number]
 
@@ -125,7 +126,7 @@ function greatStand(m: Mason, length: number): void {
   const n = Math.round((u1 - u0) / bay), step = (u1 - u0) / n
   for (let i = 0; i <= n; i += 1) {
     const u = u0 + i * step
-    truss(m, u, over - 0.2, tail, slope)
+    halfway(m, () => truss(m, u, over - 0.2, tail, slope))
     if (i < n) for (let k = 0; k < 2; k += 1) lampRow(m, u + step * (0.3 + 0.4 * k), eaves - 2.35, over - 0.1)
   }
 

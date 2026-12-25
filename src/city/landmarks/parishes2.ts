@@ -5,69 +5,21 @@
  * their own axes: `u` along the front from its left end, `b` back from it.
  */
 import { type Flood, GLASS, IRON, type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
+import { axes, bell, bow, cap, cross, eaves, ellipse, faces, front, type Ground, lamp as warm, LEAD, light, type Local, mirror, nave, type Rect, ribbon, sheet, TILE, turns, under, urn, vault, VOID, WOOD } from './parishKit'
 
-type Rect = readonly [u0: number, u1: number, b0: number, b1: number]
-type Local = readonly [number, number, number]
-
-const TILE = paint(0x9c7350, 'tile'), VOID = paint(0x0b0a0a, 'plaster'), WOOD = paint(0x4a2a1a, 'wood'), OAK = paint(0x56351f, 'wood')
-const BRONZE = paint(0x5b4a2c, 'plaster'), LEAD = paint(0x8d9296, 'plaster'), WHITE = paint(0xe6e1d5, 'plaster')
+const OAK = paint(0x56351f, 'wood'), WHITE = paint(0xe6e1d5, 'plaster')
 
 /** Glass with a lamp behind it, of the warm kind. */
 const LIT = 0.706
-const lamp = (power: number, from: readonly number[] = [0], reach = 9, white = 0.2): Flood =>
-  ({ colour: [power, power * (0.73 + 0.14 * white), power * (0.44 + 0.27 * white)], from, reach })
+const lamp = (power: number, from?: readonly number[], reach?: number, white = 0.2): Flood => warm(power, from, reach, white)
 
 /** The same stone without its joints: a figure is cut from one block. */
 const carved = (p: Paint): Paint => ({ rgb: p.rgb, kind: WHITE.kind })
 
-// --- The ground a church stands on -----------------------------------------------------------------
-interface Ground { m: Mason; length: number; put: (u: number, b: number) => Point; local: (p: Point) => Point }
-
-function axes(m: Mason, a: Point, z: Point): Ground {
-  const length = Math.hypot(z[0] - a[0], z[1] - a[1]), ux = (z[0] - a[0]) / length, uz = (z[1] - a[1]) / length
-  return {
-    m, length,
-    put: (u, b) => [a[0] + ux * u + uz * b, a[1] + uz * u - ux * b],
-    local: (p) => [(p[0] - a[0]) * ux + (p[1] - a[1]) * uz, (p[0] - a[0]) * uz - (p[1] - a[1]) * ux],
-  }
-}
-const front = (g: Ground, b = 0): number => g.m.at(g.put(0, b), g.put(g.length, b))
 /** Before a wall that is not the front, from its left end to its right one. */
 const facing = (g: Ground, a: Point, z: Point): number => g.m.at(g.put(...a), g.put(...z))
 
 // --- Pieces ---------------------------------------------------------------------------------------
-/** The four walls of a block: front, right, back and left. */
-function faces(g: Ground, [u0, u1, b0, b1]: Rect, draw: (length: number, side: number) => void): void {
-  const c = [g.put(u0, b0), g.put(u1, b0), g.put(u1, b1), g.put(u0, b1)] as const
-  for (let i = 0; i < 4; i += 1) draw(g.m.at(c[i]!, c[(i + 1) % 4]!), i)
-}
-/** The same for a many-sided one, with a side to the street. */
-function turns(g: Ground, u: number, b: number, r: number, n: number, draw: (length: number, side: number) => void): void {
-  const at = (k: number): Point => { const a = (k / n) * Math.PI * 2; return g.put(u + Math.sin(a) * r, b - Math.cos(a) * r) }
-  for (let i = 0; i < n; i += 1) draw(g.m.at(at(i - 0.5), at(i + 0.5)), i)
-}
-/** Any slope of a roof, by its corners in (u, b, y). */
-function sheet(g: Ground, corners: readonly [Local, Local, Local, Local], p: Paint): void {
-  front(g)
-  const [a, b, c, d] = corners.map(([u, back, y]): Local => [u, y, -back]) as [Local, Local, Local, Local]
-  const up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]) > 0
-  // A slope that ends in a point repeats its last corner, so the first three must be the good ones.
-  if (up) g.m.quad(a, b, c, d, p)
-  else g.m.quad(b, a, d, c, p)
-}
-/** A round-headed light too high up to be worth hollowing out of its wall. */
-function light(m: Mason, u: number, y0: number, y1: number, w: number, p: Paint, tone = 0.4, d = 0.03, rise = w / 2): void {
-  const h = w / 2, at = (i: number): Local => { const a = (i / 8) * Math.PI; return [u + Math.cos(a) * h, y1 - rise + Math.sin(a) * rise, d] }
-  m.panel(u - h, u + h, y0, y1 - rise, d, p, tone)
-  for (let i = 0; i < 8; i += 2) m.quad([u, y1 - rise, d], at(i), at(i + 1), at(i + 2), p, tone)
-}
-/** Brick corbels and a lip of tiles. */
-function eaves(m: Mason, u0: number, u1: number, y: number, trim: Paint, tile = TILE, out = 0.5): void {
-  m.mould(u0, u1, y - 0.36, [[0, 0], [out * 0.35, 0.14], [out * 0.7, 0.24], [out * 0.7, 0.36]], trim)
-  m.quad([u0 - 0.1, y, 0], [u1 + 0.1, y, 0], [u1 + 0.1, y, out], [u0 - 0.1, y, out], trim, 0.5, 0.7)
-  m.panel(u0 - 0.1, u1 + 0.1, y, y + 0.17, out, tile)
-  m.quad([u0 - 0.1, y + 0.17, out], [u1 + 0.1, y + 0.17, out], [u1 + 0.1, y + 0.42, 0], [u0 - 0.1, y + 0.42, 0], tile)
-}
 /** Plain windows every so often: what a side wall has when nobody has drawn it otherwise. */
 const plain = (l: number, y0: number, y1: number, every = 6, w = 0.95): Opening[] => {
   const n = Math.max(1, Math.round(l / every))
@@ -84,93 +36,11 @@ function skirt(g: Ground, ring: readonly Point[], y: number, wall: Paint, trim: 
   }
   g.m.slab(ring, y + 0.35, TILE)
 }
-/** A nave or a transept: walls from the low roofs up, and two slopes of tile. */
-function nave(g: Ground, r: Rect, y0: number, eave: number, ridge: number, wall: Paint, trim: Paint, across = false): void {
-  const [u0, u1, b0, b1] = r, m = g.m, o = 0.35
-  faces(g, r, (l, side) => {
-    m.panel(0, l, y0, eave, 0, wall)
-    if ((side % 2 === 0) !== across) m.quad([0, eave, 0], [l, eave, 0], [l / 2, ridge, 0], [l / 2, ridge, 0], wall)
-    else eaves(m, 0, l, eave, trim)
-  })
-  if (across) {
-    const b = (b0 + b1) / 2
-    for (const e of [b0, b1]) sheet(g, [[u0 - o, e, eave + 0.4], [u1 + o, e, eave + 0.4], [u1 + o, b, ridge + 0.1], [u0 - o, b, ridge + 0.1]], TILE)
-  } else {
-    const u = (u0 + u1) / 2
-    for (const e of [u0, u1]) sheet(g, [[e, b0 - o, eave + 0.4], [u, b0 - o, ridge + 0.1], [u, b1 + o, ridge + 0.1], [e, b1 + o, eave + 0.4]], TILE)
-  }
-}
 /** A buttress that rises through the low roofs, with its own cap of tiles. */
 function pier(g: Ground, r: Rect, y0: number, y1: number, wall: Paint, trim: Paint, ends = wall): void {
   faces(g, r, (l, side) => { g.m.panel(0, l, y0, y1, 0, l < 1.6 ? ends : wall); if (side !== 2 || l > 1.6) eaves(g.m, -0.3, l + 0.3, y1, trim, TILE, 0.32) })
   g.m.slab([g.put(r[0], r[2]), g.put(r[1], r[2]), g.put(r[1], r[3]), g.put(r[0], r[3])], y1 + 0.42, TILE)
 }
-/** A four-sided roof by steps of (inwards, up). */
-function cap(g: Ground, r: Rect, y: number, steps: readonly Point[], tile: Paint, trim: Paint): void {
-  faces(g, r, (l) => {
-    for (let i = 0; i + 1 < steps.length; i += 1) {
-      const [a, h0] = steps[i]!, [z, h1] = steps[i + 1]!, end = Math.min(z, l / 2)
-      g.m.quad([a, y + h0, -a], [l - a, y + h0, -a], [l - end, y + h1, -z], [end, y + h1, -z], tile)
-    }
-    const [a, h] = steps[0]!
-    g.m.panel(a, l - a, y + h - 0.16, y + h, -a, trim)
-    g.m.quad([0, y + h - 0.16, 0], [l, y + h - 0.16, 0], [l - a, y + h - 0.16, -a], [a, y + h - 0.16, -a], trim, 0.5, 0.7)
-  })
-}
-/** A many-sided dome: a profile of (radius, up), with ribs on its edges. */
-function vault(g: Ground, u: number, b: number, n: number, y: number, profile: readonly Point[], tile: Paint, rib?: Paint): void {
-  const half = Math.PI / n, s = Math.sin(half), k = Math.cos(half), r0 = profile[0]![0]
-  turns(g, u, b, r0, n, (l) => {
-    for (let j = 0; j + 1 < profile.length; j += 1) {
-      const low = profile[j]!, high = profile[j + 1]!
-      const at = ([r, h]: Point, side: number, lift = 0): Local => [l / 2 + side * r * s, y + h + lift, -(r0 - r) * k + lift]
-      g.m.quad(at(low, -1), at(low, 1), at(high, 1), at(high, -1), tile)
-      if (!rib) continue
-      for (const side of [-1, 1]) {
-        const inner = ([r, h]: Point): Local => { const p = at([r, h], side, 0.1); return [p[0] - side * Math.min(0.2, r * s), p[1], p[2]] }
-        if (side < 0) g.m.quad(at(low, -1, 0.1), inner(low), inner(high), at(high, -1, 0.1), rib)
-        else g.m.quad(inner(low), at(low, 1, 0.1), at(high, 1, 0.1), inner(high), rib)
-      }
-    }
-  })
-}
-function bell(m: Mason, u: number, d: number, y: number, r: number): void {
-  m.turned(u, d, y, [[r, 0], [r * 0.9, r * 0.3], [r * 0.66, r * 1.1], [r * 0.5, r * 1.8], [0, r * 2.1]], BRONZE, 8)
-  m.box(u - r * 1.1, u + r * 1.1, y + r * 2.1, y + r * 2.6, d - 0.12, d + 0.12, WOOD)
-}
-/** An iron cross on its ball. */
-function cross(g: Ground, u: number, b: number, y: number, h: number, p = IRON): void {
-  front(g, b)
-  g.m.turned(u, 0, y - 0.1, [[0, 0], [h * 0.13, h * 0.1], [h * 0.13, h * 0.2], [0, h * 0.3]], p, 6)
-  g.m.box(u - h * 0.035, u + h * 0.035, y, y + h, -h * 0.035, h * 0.035, p)
-  g.m.box(u - h * 0.26, u + h * 0.26, y + h * 0.62, y + h * 0.7, -h * 0.03, h * 0.03, p)
-}
-/** The wall under a line of points, from left to right. */
-function under(m: Mason, line: readonly Point[], y0: number, d: number, p: Paint): void {
-  for (let i = 0; i + 1 < line.length; i += 1) { const a = line[i]!, z = line[i + 1]!; m.quad([a[0], y0, d], [z[0], y0, d], [z[0], z[1], d], [a[0], a[1], d], p) }
-}
-/** A moulding that follows it. */
-function ribbon(m: Mason, line: readonly Point[], h: number, d0: number, d1: number, p: Paint): void {
-  for (let i = 0; i + 1 < line.length; i += 1) {
-    const [ua, ya] = line[i]!, [uz, yz] = line[i + 1]!
-    m.quad([ua, ya - h, d1], [uz, yz - h, d1], [uz, yz, d1], [ua, ya, d1], p)
-    m.quad([ua, ya, d1], [uz, yz, d1], [uz, yz, d0], [ua, ya, d0], p)
-    m.quad([ua, ya - h, d0], [uz, yz - h, d0], [uz, yz - h, d1], [ua, ya - h, d1], p)
-  }
-  const a = line[0]!, z = line[line.length - 1]!
-  m.quad([a[0], a[1] - h, d0], [a[0], a[1] - h, d1], [a[0], a[1], d1], [a[0], a[1], d0], p)
-  m.quad([z[0], z[1] - h, d1], [z[0], z[1] - h, d0], [z[0], z[1], d0], [z[0], z[1], d1], p)
-}
-const mirror = (c: number, line: readonly Point[]): Point[] => line.map(([u, y]): Point => [2 * c - u, y]).reverse()
-/** A quarter of an ellipse, from `a` to `z`; `sag` hangs it like a chain. */
-function bow(a: Point, z: Point, sag: boolean, steps = 7): Point[] {
-  return Array.from({ length: steps + 1 }, (_, i): Point => {
-    const t = ((i / steps) * Math.PI) / 2, [p, q] = sag ? [Math.sin(t), 1 - Math.cos(t)] : [1 - Math.cos(t), Math.sin(t)]
-    return [a[0] + (z[0] - a[0]) * p, a[1] + (z[1] - a[1]) * q]
-  })
-}
-const ellipse = (u: number, y: number, rx: number, ry: number, steps: number): Point[] =>
-  Array.from({ length: steps + 1 }, (_, i): Point => { const a = Math.PI - (i / steps) * Math.PI * 2; return [u + Math.cos(a) * rx, y + Math.sin(a) * ry] })
 /** An oval, or round, light in its frame. */
 function oval(m: Mason, u: number, y: number, rx: number, ry: number, d: number, back: Paint, frame: Paint, width = 0.2, out = 0.1, n = 16): void {
   const inner = ellipse(u, y, rx, ry, n), outer = ellipse(u, y, rx + width, ry + width, n)
@@ -199,9 +69,6 @@ function carving(m: Mason, u: number, y: number, w: number, h: number, d: number
     const a = i * 2.4 + 0.5, s = Math.sqrt((i + 0.3) / lobes) * 0.44, r = Math.sqrt((w * h) / lobes) * (0.4 + 0.22 * m.random())
     boss(u + Math.cos(a) * w * s, y + Math.sin(a) * h * s, r * (0.7 + 0.6 * m.random()), r * (0.7 + 0.6 * m.random()))
   }
-}
-function urn(m: Mason, u: number, d: number, y: number, h: number, p: Paint): void {
-  m.turned(u, d, y, [[h * 0.2, 0], [h * 0.1, h * 0.14], [h * 0.26, h * 0.4], [h * 0.22, h * 0.62], [h * 0.08, h * 0.74], [h * 0.11, h * 0.86], [0, h]], carved(p), 7)
 }
 const figure = (m: Mason, u: number, y: number, d: number, h: number, p: Paint): void => m.statue(u, y, d, h, carved(p))
 /** A square post with its ledge, and a ball or a spike on it. */
@@ -275,7 +142,7 @@ export function santaEulalia(m: Mason, plan: readonly Point[], _courts: readonly
     light(m, l / 2, 15.4, 17, 1.25, GLASS, LIT, 0.03, 0.2)
     eaves(m, 0, l, 17.6, brick, glaze)
   })
-  vault(g, 14.1, 25.3, 8, 17.8, [[6.7, 0], [6.1, 1.15], [5, 2.4], [3.4, 3.6], [1.5, 4.4], [0.7, 4.55]], glaze, rib)
+  vault(g, 14.1, 25.3, 8, 17.8, [[6.7, 0], [6.1, 1.15], [5, 2.4], [3.4, 3.6], [1.5, 4.4], [0.7, 4.55]], glaze, rib, 0.1)
   front(g, 25.3)
   m.turned(14.1, 0, 22.2, [[0.72, 0], [0.72, 0.85], [0.85, 0.95], [0.5, 1.15], [0, 1.25]], LEAD, 8)
 
@@ -376,7 +243,7 @@ function tall(g: Ground, c: number, half: number, stone: Paint, pale: Paint, doo
     ribbon(m, run, 0.34, d, d + 0.95, pale)
     for (let i = 1; i < 6; i += 1) { const [e, y] = run[i]!; m.box(e - 0.12, e + 0.12, y - 0.62, y - 0.34, d + 0.2, d + 0.8, pale) }
     m.box(c + k * 2.35 - 0.42, c + k * 2.35 + 0.42, 11.4, 11.95, d, d + 0.6, pale)
-    urn(m, c + k * 2.35, d + 0.32, 11.95, 1.35, pale)
+    urn(m, c + k * 2.35, d + 0.32, 11.95, 1.35, carved(pale))
   }
   m.surround({ u: c, y0: 0.55, y1: 5.9, w: 2.85, arch: 1.42 }, 0.62, d, 0.26, pale, false)
   for (const k of [-1, 1]) m.box(c + k * 1.75 - 0.42, c + k * 1.75 + 0.42, 4.2, 4.55, d, d + 0.4, pale)
@@ -472,7 +339,7 @@ export function sanMiguel(m: Mason, plan: readonly Point[], _courts: readonly (r
   // Drum, dome of speckled tile and its odd black-and-white lantern.
   m.flood = lamp(0.6, [13], 7, 0.7)
   turns(g, 8.4, 20.6, 5.7, 8, (l) => { m.panel(0, l, 12, 17.3, 0, cream); light(m, l / 2, 15, 16.5, 1.1, GLASS, LIT); m.cornice(-0.2, l + 0.2, 16.9, 0.6, 0.45, WHITE) })
-  vault(g, 8.4, 20.6, 8, 17.4, [[6.1, 0], [5.6, 1.1], [4.5, 2.5], [2.9, 3.8], [1.5, 4.5]], speckle, speckle)
+  vault(g, 8.4, 20.6, 8, 17.4, [[6.1, 0], [5.6, 1.1], [4.5, 2.5], [2.9, 3.8], [1.5, 4.5]], speckle, speckle, 0.1)
   const coal = paint(0x23272c, 'plaster')
   front(g, 20.6)
   m.turned(8.4, 0, 21.7, [[1.2, 0], [1.75, 0.35], [1.75, 0.6], [0.95, 0.95]], coal, 8)
@@ -757,7 +624,7 @@ export function santaAna(m: Mason, plan: readonly Point[], _courts: readonly (re
     }
     eaves(m, 0, l, 19.9, brick)
   })
-  vault(g, du, db, 8, 20.1, [[6.75, 0], [6.1, 1.3], [4.9, 2.7], [3.2, 3.9], [1.3, 4.6], [0.6, 4.7]], sand, azure)
+  vault(g, du, db, 8, 20.1, [[6.75, 0], [6.1, 1.3], [4.9, 2.7], [3.2, 3.9], [1.3, 4.6], [0.6, 4.7]], sand, azure, 0.1)
   front(g, db)
   m.turned(du, 0, 24.7, [[0.75, 0], [0.55, 0.3], [0.16, 2.2], [0.42, 2.4], [0.42, 2.75], [0, 3]], stone, 8)
   cross(g, du, db, 27.6, 1.7)

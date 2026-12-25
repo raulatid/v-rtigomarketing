@@ -142,7 +142,8 @@ function back(m: Mason): void {
   for (let k = 0; k + 1 < BACK.length; k += 1) {
     const l = m.at(BACK[k]!, BACK[k + 1]!), n = Math.max(1, Math.round(l / 8.4))
     m.panel(0, l, 0, TOP, 0, STONE)
-    closer(m, 1, () => { for (let i = 0; i < n; i += 1) for (let j = 0; j < 6; j += 1) pane(m, ((i + 0.5) * l) / n, (l / n) * 0.8, { y0: 9.2 + j * FLOOR, y1: 10.3 + j * FLOOR }, 0.05, late(m, 3)) })
+    // It is what looks to the centre, from a kilometre: without them, a blank wall sixty metres long.
+    for (let i = 0; i < n; i += 1) for (let j = 0; j < 6; j += 1) pane(m, ((i + 0.5) * l) / n, (l / n) * 0.8, { y0: 9.2 + j * FLOOR, y1: 10.3 + j * FLOOR }, 0.05, late(m, 3))
     closer(m, 2, () => { for (let i = 0; i < n; i += 1) for (const o of [0.3, 0.5, 0.7]) m.panel(((i + o) * l) / n - 0.15, ((i + o) * l) / n + 0.15, 9.2, 10.3 + 5 * FLOOR, 0.1, WHITE) })
   }
 }

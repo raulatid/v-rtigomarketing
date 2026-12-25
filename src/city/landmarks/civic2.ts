@@ -1,23 +1,10 @@
 /** The Banco de España, the González Campuzano and Vinader palaces and the Delegación del Gobierno, measured on their photographs, the cadastre and the aerial. */
-import { type Flood, GLASS, IRON, type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
+import { GLASS, IRON, type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
+import { carve, DARK_WOOD, facing, flood, type Four, leaf, lengthOf, lift, mid, plane, roof, type Spot, UNLIT, VOID, WARM, WHITE } from './palaceKit'
 import { closer } from './santoDomingoKit'
 
-const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
-const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
-  ({ colour: [colour[0] * power, colour[1] * power, colour[2] * power], from, reach })
-const UNLIT = flood(WHITE, 0)
-
-const TILE = paint(0x9a5238, 'tile'), DARK_WOOD = paint(0x3a2618, 'wood'), VOID = paint(0x0b0a0a, 'plaster'), SHAFT = paint(0x0c0f14, 'glow')
+const TILE = paint(0x9a5238, 'tile'), SHAFT = paint(0x0c0f14, 'glow')
 const CREAM_LINE = paint(0xe9e4d8, 'plaster'), GOLD = paint(0xc9a14a, 'plaster')
-
-type Spot = readonly [number, number, number]
-type Four = readonly [Point, Point, Point, Point]
-type Side = readonly [Point, Point]
-const mid = (a: Point, b: Point, t = 0.5): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-const lift = (p: Point, y: number): Spot => [p[0], y, p[1]]
-const lengthOf = ([a, b]: Side): number => Math.hypot(b[0] - a[0], b[1] - a[1])
-/** Where a side looks: its unit normal towards the street. */
-const facing = ([a, b]: Side): Point => { const l = lengthOf([a, b]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] }
 
 /** How far each side has to run on, per metre a moulding stands out, to meet its neighbours at the corner. */
 function corners(ring: readonly Point[]): (readonly [number, number])[] {
@@ -53,26 +40,6 @@ function cage(m: Mason, l: number, r: number, y: number, h: number, out: number,
 }
 
 // --- Roofs, said in the city's own axes ------------------------------------------------------------
-/** One plane, turned to face the sky, or away from `inside` when it stands upright. */
-function plane(m: Mason, a: Spot, b: Spot, c: Spot, d: Spot, p: Paint, inside?: Point): void {
-  const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const
-  const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]] as const
-  const good = inside ? n[0] * (a[0] - inside[0]) + n[2] * (a[2] - inside[1]) : n[1]
-  // Under snow every slope is the same white: a little more sky to the south-west tells them apart.
-  const shade = inside ? 0.9 : 0.68 + (0.42 * Math.sign(good) * (n[2] * 0.75 - n[0] * 0.66)) / (Math.hypot(...n) || 1)
-  if (good >= 0) m.quad(a, b, c, d, p, 0.5, shade)
-  else m.quad(b, a, d, c, p, 0.5, shade)
-}
-/** Two slopes, or four when `cut` pulls the ridge in. Its short ends are ab and cd. */
-function roof(m: Mason, [a, b, c, d]: Four, y: number, rise: number, p: Paint, cut = 0, end = p): void {
-  m.at([0, 0], [1, 0])
-  m.flood = UNLIT
-  const e = mid(a, b), f = mid(c, d), r0 = lift(mid(e, f, cut), y + rise), r1 = lift(mid(e, f, 1 - cut), y + rise), heart = mid(e, f)
-  plane(m, lift(b, y), lift(c, y), r1, r0, p)
-  plane(m, lift(d, y), lift(a, y), r0, r1, p)
-  plane(m, lift(a, y), lift(b, y), r0, r0, cut ? p : end, cut ? undefined : heart)
-  plane(m, lift(c, y), lift(d, y), r1, r1, cut ? p : end, cut ? undefined : heart)
-}
 function hut(m: Mason, ring: readonly Point[], y0: number, y1: number, p: Paint, top = p): void {
   m.flood = UNLIT
   for (const [a, b] of sides(ring)) m.panel(0, m.at(a, b), y0, y1, 0, p)
@@ -155,24 +122,6 @@ function drum(m: Mason, u: number, y: number, r: number, d0: number, d1: number,
   const at = (k: number, d: number): Spot => { const a = (k / n) * Math.PI * 2; return [u + Math.cos(a) * r, y + Math.sin(a) * r, d] }
   for (let k = 0; k < n; k += 1) m.quad(at(k, d0), at(k + 1, d0), at(k + 1, d1), at(k, d1), p)
   m.disc(u, y, r, d1, p, 0.5, n)
-}
-/** A leaf in low relief: two slopes from a raised rib, dark round the edge. */
-function leaf(m: Mason, u: number, y: number, turn: number, long: number, wide: number, d: number, out: number, p: Paint): void {
-  const c = Math.cos(turn), s = Math.sin(turn), at = (a: number, b: number, h: number): Spot => [u + c * a - s * b, y + s * a + c * b, d + h]
-  const foot = at(-long / 2, 0, 0.005), tip = at(long / 2, 0, 0.005), rib = at(-long * 0.08, 0, out)
-  for (const k of [-1, 1]) {
-    const edge = at(-long * 0.1, (k * wide) / 2, 0.005), n: Spot = [-s * k * 0.62, c * k * 0.36, 0.7], shades = [0.7, 0.42, 0.7, 1] as const
-    if (k < 0) m.quad(foot, edge, tip, rib, p, 0.5, shades, [n, n, n, n])
-    else m.quad(tip, edge, foot, rib, p, 0.5, shades, [n, n, n, n])
-  }
-}
-/** Foliage along a field: leaves at both sides of a stem that waves. */
-function carve(m: Mason, u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, n: number, out = 0.08): void {
-  const step = (u1 - u0) / n, across = y1 - y0, long = Math.min(across * 0.85, step * 1.5)
-  for (let i = 0; i < n; i += 1) for (const k of [-1, 1]) {
-    const off = k * across * 0.22 + (i % 2 ? 1 : -1) * across * 0.07
-    leaf(m, u0 + (i + 0.5) * step, (y0 + y1) / 2 + off, k * (0.75 + 0.5 * m.random()), long * (0.85 + 0.3 * m.random()), long * 0.5, d, out * (0.7 + 0.6 * m.random()), p)
-  }
 }
 /** Leaves round a shield. */
 function wreath(m: Mason, u: number, y: number, rx: number, ry: number, n: number, d: number, p: Paint, out = 0.16, size = 0.42): void {
@@ -296,7 +245,7 @@ function bankFlank(m: Mason, L: number, bays: readonly number[], end: number, tu
   m.panel(0, end, B.order, B.beam, 0, ASHLAR)
   m.panel(L - end, L, B.order, B.beam, 0, ASHLAR)
   m.panel(end, L - end, B.order, B.beam, inner, ASHLAR)
-  for (const [u0, u1] of [[0, end], [L - end, L]] as const) if (end > 2) { m.box(u0, u1, 13.62, 13.7, 0, 0.05, CUT); carve(m, u0 + 0.1, u1 - 0.1, 13.74, 14.24, 0.01, CUT, 7, 0.1) }
+  for (const [u0, u1] of [[0, end], [L - end, L]] as const) if (end > 2) { m.box(u0, u1, 13.62, 13.7, 0, 0.05, CUT); carve(m, u0 + 0.1, u1 - 0.1, 13.74, 14.24, 0.01, CUT, 7, 0.1, 0.85) }
   const strips = [end + 0.32, ...bays.slice(1).map((u, i) => (u + bays[i]!) / 2), L - end - 0.32]
   for (const [i, u] of strips.entries()) {
     const w = i === 0 || i === strips.length - 1 ? 0.3 : 0.44, scroll = end > 2 && (i < 2 || i > strips.length - 3)
@@ -351,7 +300,7 @@ function bankFront(m: Mason, L: number, [e0, e1]: Ends): void {
     courses(m, u0, u1, B.base, B.band, 7, -0.05, 0.07, CUT, [], 0.03, turn)
     m.panel(u0, u1, B.order, B.beam, 0, ASHLAR)
     m.box(u0, u1, 13.62, 13.7, 0, 0.05, CUT)
-    carve(m, u0 + 0.05, u1 - 0.05, 13.74, 14.24, 0.01, CUT, 3, 0.1)
+    carve(m, u0 + 0.05, u1 - 0.05, 13.74, 14.24, 0.01, CUT, 3, 0.1, 0.85)
     bankBands(m, u0, u1, 0, turn)
     m.panel(u0 + turn[0] * 0.3, u1 - turn[1] * 0.3, B.attic, B.crown, -0.3, ASHLAR)
     parapet(m, u0 + turn[0] * 0.4, u1 - turn[1] * 0.4, B.roof, 19.65, -0.85, -0.4, ASHLAR)
@@ -404,7 +353,7 @@ function bankFront(m: Mason, L: number, [e0, e1]: Ends): void {
     m.box(l - 0.04, r + 0.04, B.order, B.order + 0.35, deep, d + 0.08, CUT)
     m.box(l, r, 13.62, B.beam, deep, d, CUT)
     m.box(l, r, 13.62, 13.7, d, d + 0.05, CUT)
-    carve(m, l + 0.1, r - 0.1, 13.72, 14.26, d + 0.01, CUT, 5, 0.13)
+    carve(m, l + 0.1, r - 0.1, 13.72, 14.26, d + 0.01, CUT, 5, 0.13, 0.85)
     // The attic repeats the pier, with a sunk panel and a carved lantern on top.
     m.box(l, r, B.attic, B.crown, -0.3, 0.45, ASHLAR)
     m.box(w - 0.5, w + 0.5, 17.05, 17.95, 0.45, 0.5, CUT)
@@ -577,7 +526,7 @@ function campuzanoFront(m: Mason, L: number, turn: Ends): void {
 function campuzanoArms(m: Mason, c: number): void {
   const y = 9.66, p = paint(0xe9d5a0, 'plaster')
   m.box(c - 0.62, c + 0.62, y, y + 0.22, 0.05, 0.36, p)
-  carve(m, c - 0.75, c + 0.75, y + 0.02, y + 0.42, 0.34, p, 5, 0.14)
+  carve(m, c - 0.75, c + 0.75, y + 0.02, y + 0.42, 0.34, p, 5, 0.14, 0.85)
   m.box(c - 0.4, c + 0.4, y + 0.2, y + 1.55, 0, 0.16, p)
   shield(m, c, y + 0.3, 0.84, 1.15, 0.14, 0.22, p)
   wreath(m, c, y + 0.92, 0.56, 0.7, 12, 0.14, p, 0.26, 0.4)
@@ -636,8 +585,8 @@ function campuzanoRoofs(m: Mason, brick: Paint, party: Paint): void {
   m.flood = UNLIT
   m.slab([[-189.9, -257.2], [-211.2, -261.5], [-211.2, -253], [-207.6, -253.1], [-206.6, -242.8], [-188.6, -242.8]], C.strip - 0.05, pale)
   // Tiles on the wing over the square and, narrower, on the one along Calle Alfaro.
-  roof(m, [[-188.9, -257.9], [-188.3, -249.6], [-211.2, -254], [-211.05, -262.3]], y + 0.02, 1.7, TILE, 0.12, party)
-  roof(m, [[-194.9, -252.4], [-188.5, -251.6], [-187.6, -242.6], [-193.8, -243.1]], y + 0.01, 1.2, TILE, 0, party)
+  roof(m, [[-188.9, -257.9], [-188.3, -249.6], [-211.2, -254], [-211.05, -262.3]], y + 0.02, 1.7, TILE, 0.12, party, 0.9)
+  roof(m, [[-194.9, -252.4], [-188.5, -251.6], [-187.6, -242.6], [-193.8, -243.1]], y + 0.01, 1.2, TILE, 0, party, 0.9)
   // The glazed court and the terrace of machines behind it.
   hut(m, [[-199.8, -252.3], [-194.9, -251.4], [-195.3, -247.6], [-200.4, -248.6]], C.strip, y - 0.2, party, SHAFT)
   // Two panes that lean on a ridge, with the light of the stairs under them.
@@ -874,13 +823,13 @@ function vinaderRoofs(m: Mason, plan: readonly Point[], party: Paint): void {
   plane(m, lift(s, y), lift(n, y), lift([n[0] - back, n[1]], y + rise), lift(r0, y + rise), old)
   plane(m, lift(e, y), lift(s, y), lift(r0, y + rise), lift(r0, y + rise), old)
   plane(m, [-231.2, y - 0.45, -293.9], [-230.4, y - 0.45, -297.7], [r1[0], y + rise - 0.3, r1[1]], [n[0] - back, y + rise - 0.3, n[1]], old)
-  plane(m, lift(e, y), lift(r0, y + rise), lift(r0, y), lift(e, y), party, [-232, -280])
-  plane(m, lift(r0, y), lift([n[0] - back, n[1]], y), lift([n[0] - back, n[1]], y + rise), lift(r0, y + rise), party, [-232, -285])
-  plane(m, lift([n[0] - back, n[1]], y), lift(r1, y), lift(r1, y + rise - 0.3), lift([n[0] - back, n[1]], y + rise - 0.3), party, [-232, -295])
+  plane(m, lift(e, y), lift(r0, y + rise), lift(r0, y), lift(e, y), party, [-232, -280], 0.9)
+  plane(m, lift(r0, y), lift([n[0] - back, n[1]], y), lift([n[0] - back, n[1]], y + rise), lift(r0, y + rise), party, [-232, -285], 0.9)
+  plane(m, lift([n[0] - back, n[1]], y), lift(r1, y), lift(r1, y + rise - 0.3), lift([n[0] - back, n[1]], y + rise - 0.3), party, [-232, -295], 0.9)
   // Lower and redder roofs round the court, a terrace at the far end, a skylight between the two.
-  roof(m, [[-240, -273.9], [-241.7, -281], [-253.2, -283.8], [-254.6, -277.4]], y, 1.25, TILE, 0, party)
-  roof(m, [[-253.3, -283.6], [-248.8, -282.9], [-250.4, -290.2], [-252.4, -290.2]], y, 0.9, TILE, 0, party)
-  roof(m, [[-251.6, -294.3], [-250.2, -290], [-242.9, -288.6], [-243.2, -293.8]], y, 1.1, TILE, 0, party)
+  roof(m, [[-240, -273.9], [-241.7, -281], [-253.2, -283.8], [-254.6, -277.4]], y, 1.25, TILE, 0, party, 0.9)
+  roof(m, [[-253.3, -283.6], [-248.8, -282.9], [-250.4, -290.2], [-252.4, -290.2]], y, 0.9, TILE, 0, party, 0.9)
+  roof(m, [[-251.6, -294.3], [-250.2, -290], [-242.9, -288.6], [-243.2, -293.8]], y, 1.1, TILE, 0, party, 0.9)
   hut(m, [[-248.7, -289.5], [-243.5, -288], [-242.6, -283.6], [-248, -284.6]], V.eaves, y + 0.25, pale, SHAFT)
   hut(m, [[-241.6, -288], [-240, -287.8], [-239.5, -281.6], [-241, -281.8]], V.eaves, y + 0.8, paint(0xd8d8d2, 'plaster'), paint(0x453c30, 'glow'))
   for (const [x, z, h] of [[-247.6, -278.6, 2.4], [-251.4, -292.2, 2.1], [-238.6, -300, 2]] as const) hut(m, block(x, z, 0.9, 0.7), V.eaves, y + h, pale)

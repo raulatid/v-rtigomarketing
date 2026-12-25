@@ -5,48 +5,13 @@
  * in their own axes: `u` along the front from its left end as seen from the
  * street, `b` back from it.
  */
-import { type Flood, GLASS, IRON, type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
+import { GLASS, IRON, type Mason, type Opening, paint, type Paint, type Point, sides } from './mason'
+import { axes, bell, bow, carving, cross, faces, front, ground, type Ground, lamp, light, type Local, mirror, type Rect, ribbon, shaft, TILE, turns, under, urn, VOID } from './parishKit'
 
-type Rect = readonly [u0: number, u1: number, b0: number, b1: number]
-type Local = readonly [number, number, number]
-
-const TILE = paint(0x9c7350, 'tile'), ORANGE = paint(0xb8794f, 'tile')
-const VOID = paint(0x0b0a0a, 'plaster'), WOOD = paint(0x43251f, 'wood'), BRONZE = paint(0x5b4a2c, 'plaster'), GREEN = paint(0x4f7a6c, 'wood'), GILT = paint(0xd8b25a)
+const ORANGE = paint(0xb8794f, 'tile'), WOOD = paint(0x43251f, 'wood'), GREEN = paint(0x4f7a6c, 'wood'), GILT = paint(0xd8b25a)
 const GREY = paint(0x8f8d88, 'plaster'), LATTICE = paint(0x2f5650, 'wood')
 
-/** Warm sodium at 0, close to daylight at 1.5. */
-const lamp = (power: number, from: readonly number[] = [0], reach = 9, white = 0): Flood =>
-  ({ colour: [power, power * (0.73 + 0.14 * white), power * (0.44 + 0.27 * white)], from, reach })
-
-// --- The ground a church stands on -----------------------------------------------------------------
-interface Ground { m: Mason; length: number; put: (u: number, b: number) => Point; local: (p: Point) => Point }
-
-function axes(m: Mason, a: Point, z: Point): Ground {
-  const length = Math.hypot(z[0] - a[0], z[1] - a[1]), ux = (z[0] - a[0]) / length, uz = (z[1] - a[1]) / length
-  return {
-    m, length,
-    put: (u, b) => [a[0] + ux * u + uz * b, a[1] + uz * u - ux * b],
-    local: (p) => [(p[0] - a[0]) * ux + (p[1] - a[1]) * uz, (p[0] - a[0]) * uz - (p[1] - a[1]) * ux],
-  }
-}
-/** Its front is the side of the plan that runs from `a` to `z`, more or less. */
-function ground(m: Mason, plan: readonly Point[], a: Point, z: Point): Ground {
-  const off = ([p, q]: readonly [Point, Point]): number => Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(q[0] - z[0], q[1] - z[1])
-  return axes(m, ...sides(plan).reduce((best, side) => (off(side) < off(best) ? side : best)))
-}
-const front = (g: Ground, b = 0): number => g.m.at(g.put(0, b), g.put(g.length, b))
-
 // --- Pieces ---------------------------------------------------------------------------------------
-/** The four walls of a block: front, right, back and left. */
-function faces(g: Ground, [u0, u1, b0, b1]: Rect, draw: (length: number, side: number) => void): void {
-  const c = [g.put(u0, b0), g.put(u1, b0), g.put(u1, b1), g.put(u0, b1)] as const
-  for (let i = 0; i < 4; i += 1) draw(g.m.at(c[i]!, c[(i + 1) % 4]!), i)
-}
-/** The same for a round or many-sided one, with a side to the street. */
-function turns(g: Ground, u: number, b: number, r: number, n: number, draw: (length: number, side: number) => void): void {
-  const at = (k: number): Point => { const a = (k / n) * Math.PI * 2; return g.put(u + Math.sin(a) * r, b - Math.cos(a) * r) }
-  for (let i = 0; i < n; i += 1) draw(g.m.at(at(i - 0.5), at(i + 0.5)), i)
-}
 /** Tiles shed part of their snow: a slope says it is steeper than it is, and shows through in patches. */
 const shed = ([x, y, z]: Local): Local => { const flat = Math.hypot(x, z); if (y < 0.67 || flat < 0.02) return [x, y, z]; const k = 0.742 / flat; return [x * k, 0.67, z * k] }
 const four = (n: Local): [Local, Local, Local, Local] => [n, n, n, n]
@@ -58,12 +23,6 @@ function sheet(g: Ground, corners: readonly [Local, Local, Local, Local], p: Pai
   const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]] as const, size = Math.hypot(...n) * Math.sign(n[1]), normals = four(shed([n[0] / size, n[1] / size, n[2] / size]))
   if (n[1] > 0) g.m.quad(a, b, c, d, p, 0.5, 1, normals)
   else g.m.quad(d, c, b, a, p, 0.5, 1, normals)
-}
-/** A round-headed light too high up to be worth hollowing out of its wall. */
-function light(m: Mason, u: number, y0: number, y1: number, w: number, p: Paint, tone = 0.4, d = 0.03): void {
-  const h = w / 2, at = (i: number): Local => { const a = (i / 8) * Math.PI; return [u + Math.cos(a) * h, y1 - h + Math.sin(a) * h, d] }
-  m.panel(u - h, u + h, y0, y1 - h, d, p, tone)
-  for (let i = 0; i < 8; i += 2) m.quad([u, y1 - h, d], at(i), at(i + 1), at(i + 2), p, tone)
 }
 /** A painted band round a window, flush with the wall. */
 function border(m: Mason, u: number, y0: number, y1: number, w: number, band: number, p: Paint, d = 0.03): void {
@@ -144,73 +103,15 @@ function vault(g: Ground, u: number, b: number, n: number, y: number, profile: r
     }
   })
 }
-function bell(m: Mason, u: number, d: number, y: number, r: number): void {
-  m.turned(u, d, y, [[r, 0], [r * 0.9, r * 0.3], [r * 0.66, r * 1.1], [r * 0.5, r * 1.8], [0, r * 2.1]], BRONZE, 8)
-  m.box(u - r * 1.1, u + r * 1.1, y + r * 2.1, y + r * 2.6, d - 0.12, d + 0.12, WOOD)
-}
-/** An iron cross on its ball. */
-function cross(g: Ground, u: number, b: number, y: number, h: number, p = IRON): void {
-  front(g, b)
-  g.m.turned(u, 0, y - 0.1, [[0, 0], [h * 0.13, h * 0.1], [h * 0.13, h * 0.2], [0, h * 0.3]], p, 6)
-  g.m.box(u - h * 0.035, u + h * 0.035, y, y + h, -h * 0.035, h * 0.035, p)
-  g.m.box(u - h * 0.26, u + h * 0.26, y + h * 0.62, y + h * 0.7, -h * 0.03, h * 0.03, p)
-}
-/** The wall under a line of points, from left to right. */
-function under(m: Mason, line: readonly Point[], y0: number, d: number, p: Paint): void {
-  for (let i = 0; i + 1 < line.length; i += 1) { const a = line[i]!, z = line[i + 1]!; m.quad([a[0], y0, d], [z[0], y0, d], [z[0], z[1], d], [a[0], a[1], d], p) }
-}
-/** A moulding that follows it. */
-function ribbon(m: Mason, line: readonly Point[], h: number, d0: number, d1: number, p: Paint): void {
-  for (let i = 0; i + 1 < line.length; i += 1) {
-    const [ua, ya] = line[i]!, [uz, yz] = line[i + 1]!
-    m.quad([ua, ya - h, d1], [uz, yz - h, d1], [uz, yz, d1], [ua, ya, d1], p)
-    m.quad([ua, ya, d1], [uz, yz, d1], [uz, yz, d0], [ua, ya, d0], p)
-    m.quad([ua, ya - h, d0], [uz, yz - h, d0], [uz, yz - h, d1], [ua, ya - h, d1], p)
-  }
-  const a = line[0]!, z = line[line.length - 1]!
-  m.quad([a[0], a[1] - h, d0], [a[0], a[1] - h, d1], [a[0], a[1], d1], [a[0], a[1], d0], p)
-  m.quad([z[0], z[1] - h, d1], [z[0], z[1] - h, d0], [z[0], z[1], d0], [z[0], z[1], d1], p)
-}
-const mirror = (c: number, line: readonly Point[]): Point[] => line.map(([u, y]): Point => [2 * c - u, y]).reverse()
-/** A quarter of an ellipse, from `a` to `z`; `sag` hangs it like a chain. */
-function bow(a: Point, z: Point, sag: boolean, steps = 7): Point[] {
-  return Array.from({ length: steps + 1 }, (_, i): Point => {
-    const t = ((i / steps) * Math.PI) / 2, [p, q] = sag ? [Math.sin(t), 1 - Math.cos(t)] : [1 - Math.cos(t), Math.sin(t)]
-    return [a[0] + (z[0] - a[0]) * p, a[1] + (z[1] - a[1]) * q]
-  })
-}
 /** A segment of a circle from side to side, `rise` high. */
 function crown(c: number, half: number, y: number, rise: number, steps = 10): Point[] {
   const r = (half * half + rise * rise) / (2 * rise), end = Math.asin(Math.min(1, half / r))
   return Array.from({ length: steps + 1 }, (_, i): Point => { const a = -end + (2 * end * i) / steps; return [c + Math.sin(a) * r, y + rise - r + Math.cos(a) * r] })
 }
-/** Carving seen from the street: a crowd of smooth bosses. */
-function carving(m: Mason, u: number, y: number, w: number, h: number, d: number, p: Paint, lobes = 14): void {
-  const boss = (cu: number, cy: number, rx: number, ry: number): void => {
-    const out = Math.min(rx, ry) * 0.65
-    const rim = (k: number): Local => { const a = (k / 6) * Math.PI * 2; return [cu + Math.cos(a) * rx, cy + Math.sin(a) * ry, d] }
-    const bend = (k: number): Local => { const a = (k / 6) * Math.PI * 2; return [Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0.5] }
-    for (let k = 0; k < 6; k += 2) m.quad([cu, cy, d + out], rim(k), rim(k + 1), rim(k + 2), p, 0.5, 1, [[0, 0, 1], bend(k), bend(k + 1), bend(k + 2)])
-  }
-  boss(u, y, w * 0.2, h * 0.24)
-  for (let i = 0; i < lobes; i += 1) {
-    const a = (i / lobes) * Math.PI * 2, s = 0.6 + 0.4 * m.random(), r = Math.min(w, h) * (0.09 + 0.08 * m.random())
-    boss(u + Math.cos(a) * w * 0.42 * s, y + Math.sin(a) * h * 0.42 * s, r, r * (0.8 + 0.7 * m.random()))
-  }
-}
 /** Half a scallop: a fan of ridges and furrows. */
 function scallop(m: Mason, u: number, y: number, rx: number, ry: number, d: number, p: Paint, ribs = 7): void {
   const n = ribs * 2, rim = (i: number): Local => { const a = Math.PI * (i / n); return [u + Math.cos(a) * rx, y + Math.sin(a) * ry, d + (i % 2 ? 0.16 : 0.02)] }
   for (let i = 0; i < n; i += 1) m.quad(rim(i), rim(i + 1), [u, y, d], [u, y, d], p)
-}
-function urn(m: Mason, u: number, d: number, y: number, h: number, p: Paint): void {
-  m.turned(u, d, y, [[h * 0.2, 0], [h * 0.1, h * 0.14], [h * 0.26, h * 0.4], [h * 0.22, h * 0.62], [h * 0.08, h * 0.74], [h * 0.11, h * 0.86], [0, h]], p, 7)
-}
-/** A thin shaft with its base and its capital. */
-function shaft(m: Mason, u: number, d: number, y0: number, y1: number, r: number, p: Paint, body = p): void {
-  m.turned(u, d, y0, [[r, 0], [r * 0.9, y1 - y0]], body, 7)
-  m.box(u - r * 1.6, u + r * 1.6, y0, y0 + r * 1.2, d - r * 1.6, d + r * 1.6, p)
-  m.box(u - r * 1.8, u + r * 1.8, y1 - r * 1.8, y1, d - r * 1.8, d + r * 1.8, p)
 }
 /** A plain arch over a small opening. */
 function brow(m: Mason, u: number, y: number, half: number, rise: number, width: number, out: number, p: Paint, steps = 6): void {
@@ -351,7 +252,7 @@ export function sanAndres(m: Mason, plan: readonly Point[]): void {
   for (const k of [-1, 1]) {
     const u = c + k * 1.12
     m.box(u - 0.26, u + 0.26, 8.3, 11.5, d, d + 0.12, stone)
-    shaft(m, u, d + 0.3, 8.3, 11.4, 0.14, pale, marble)
+    shaft(m, u, d + 0.3, 8.3, 11.4, 0.14, pale, marble, 7)
     m.box(u - 0.27, u + 0.27, 11.4, 11.9, d, d + 0.5, stone)
     m.ring(c + k * 1.95, 8.6, 0.2, 0.16, d, d + 0.16, pale)
     ribbon(m, k < 0 ? bow([c - 1.75, 9], [c - 1.38, 10.4], true, 4) : mirror(c, bow([c - 1.75, 9], [c - 1.38, 10.4], true, 4)), 0.2, d, d + 0.14, pale)
@@ -396,7 +297,7 @@ export function sanAndres(m: Mason, plan: readonly Point[]): void {
   for (const [a, z] of [[f0, f1], [f1, f0]] as const) m.quad([a, 18.4, 0], [a, 18.55, 0], [z, 21.6, 0], [z, 21.45, 0], steel)
   m.least = 0
   front(g, 2.2)
-  bell(m, c - 8.85, 0, 18.9, 0.55)
+  bell(m, c - 8.85, 0, 18.9, 0.55, WOOD)
   m.box(f0, f1, 20.1, 20.35, -0.12, 0.12, steel)
 }
 
@@ -464,7 +365,7 @@ export function museoSalzillo(m: Mason, plan: readonly Point[]): void {
   sheet(g, [[box[0], box[2], 14], [box[1], box[2], 14], [box[1], box[3], 14], [box[0], box[3], 14]], modern)
   front(g, 4.6)
   for (const [u0, u1, y0, y1] of [[30.6, 30.95, 14, 16.2], [32.05, 32.35, 14, 16.2], [33.45, 33.8, 14, 16.2], [30.6, 33.8, 16.2, 16.6]] as const) m.box(u0, u1, y0, y1, -0.4, 0.05, modern)
-  for (const u of [31.5, 32.9]) bell(m, u, -0.18, 14.5, 0.36)
+  for (const u of [31.5, 32.9]) bell(m, u, -0.18, 14.5, 0.36, WOOD)
 
   // The long wall on the square.
   m.flood = lamp(0.95, [0], 10, 1.1)
@@ -603,14 +504,14 @@ function riquelme(m: Mason, s0: number, s1: number): void {
     m.statue(u, 7.1, 0.5, 3.7, carved)
     m.turned(u + k * 0.62, 0.55, 8.4, [[0.07, 0], [0.09, 1.6], [0.24, 2.4], [0.2, 2.9], [0, 3.1]], carved, 6)
     carving(m, c + k * 1.65, 8.6, 1.1, 2, 0.1, stone, 9)
-    shaft(m, c + k * 1.42, 0.25, 10.1, 14.2, 0.16, pale)
+    shaft(m, c + k * 1.42, 0.25, 10.1, 14.2, 0.16, pale, pale, 7)
     m.box(c + k * 1.42 - 0.3, c + k * 1.42 + 0.3, 9.7, 10.1, 0, 0.55, pale)
   }
   m.cornice(c - 3, c + 3, 6.4, 0.7, 0.4, pale, 0.3)
   m.ring(c, 8.7, 0.85, 0.28, 0.06, 0.4, pale)
   carving(m, c, 8.7, 1.5, 1.6, 0.12, pale, 14)
   m.box(c - 1.5, c + 1.5, 9.95, 10.25, 0, 0.35, pale)
-  for (const o of [-0.38, 0.38]) shaft(m, c + o, -0.05, 10.3, 13.6, 0.08, pale)
+  for (const o of [-0.38, 0.38]) shaft(m, c + o, -0.05, 10.3, 13.6, 0.08, pale, pale, 7)
   m.railing(c - 1.15, c + 1.15, 10.3, 3.3, -0.3, -0.25)
   m.cornice(c - 1.75, c + 1.75, 14.1, 0.45, 0.4, pale, 0.06)
   carving(m, c, 15, 1, 0.9, 0.08, pale, 8)
@@ -621,7 +522,7 @@ function riquelme(m: Mason, s0: number, s1: number): void {
   ribbon(m, hood, 0.2, 0.06, 0.45, pale)
   carving(m, r, 7.35, 0.5, 0.6, 0.35, pale, 5)
   m.surround({ u: r, y0: 10.2, y1: 12.5, w: 1.3 }, 0.24, 0.06, 0.16, pale)
-  shaft(m, r, -0.05, 10.2, 12.5, 0.08, pale)
+  shaft(m, r, -0.05, 10.2, 12.5, 0.08, pale, pale, 7)
   m.pediment(r - 1.15, r + 1.15, 12.8, 0.7, 0.06, 0.32, pale, pale)
   carving(m, r, 9.6, 0.9, 0.6, 0.06, pale, 7)
   carving(m, s1 - 0.7, 11.2, 0.7, 1.4, 0.06, pale, 8)
@@ -735,7 +636,7 @@ export function sanAntolin(m: Mason, plan: readonly Point[]): void {
     const e = l / 2, arcs = [-1.4, 0, 1.4].map((o): Opening => ({ u: e + o, y0: 23.7, y1: 26.8, w: 0.95, arch: 0.47, depth: 0.4, back: paint(0x9a8255, 'glow'), joinery: null }))
     m.wall(0, l, 21, 32.6, 0, white, arcs)
     for (const o of arcs) { brow(m, o.u, 26.33, 0.47, 0.47, 0.12, 0.07, cream); m.box(o.u - 0.6, o.u + 0.6, 23.55, 23.7, 0, 0.12, cream) }
-    bell(m, e, 0.02, 24.7, 0.33)
+    bell(m, e, 0.02, 24.7, 0.33, WOOD)
     m.disc(e, 29.8, 0.62, 0.03, paint(0x9a8255, 'glow'), 0.5, 16)
     m.ring(e, 29.8, 0.62, 0.16, 0, 0.08, cream)
     m.panel(-0.25, l + 0.25, 32.6, 32.78, 0.28, ORANGE)
@@ -919,7 +820,7 @@ function agustinasFront(g: Ground, c: number, brick: Paint, pale: Paint, lime: P
   m.wall(e - 1.85, e + 1.85, 11, 13.8, 0, lime, bells)
   m.box(e - 1.85, e + 1.85, 11, 13.8, -0.75, -0.7, lime)
   for (const u of [e - 1.85, e + 1.85]) m.box(u - 0.02, u + 0.02, 11, 13.8, -0.75, 0, lime)
-  for (const o of bells) bell(m, o.u, -0.2, 11.9, 0.3)
+  for (const o of bells) bell(m, o.u, -0.2, 11.9, 0.3, WOOD)
   for (const o of [-1.65, 0, 1.65]) m.box(e + o - 0.2, e + o + 0.2, 11, 13.8, 0, 0.12, pale)
   m.cornice(e - 1.95, e + 1.95, 13.7, 0.35, 0.3, lime)
   const top = [...bow([e - 1.9, 14.05], [e - 0.8, 15.2], true, 4), ...crown(e, 0.8, 15.6, 0.45, 6), ...mirror(e, bow([e - 1.9, 14.05], [e - 0.8, 15.2], true, 4))]

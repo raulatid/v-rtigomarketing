@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
 import { LAID, OLD_BRIDGE, SLOPE } from './grounds'
+import { beside, CUTTINGS, DEEP, HALF, lengths, sunk } from './landmarks/underpassPlan'
 import type { Materials } from './materials'
 import { along, isRoad, type Path, type Spot, type Terrain } from './paths'
 import { seeded } from './shape'
@@ -91,8 +92,12 @@ export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, mat
 
   /** A shape in the lane's own axes: `f` metres ahead, `s` to the right. */
   const lay = (at: Spot, shape: readonly (readonly [number, number])[], kind: number, turn = 1): void => {
-    const { x, z, dx, dz } = at, fx = dx * turn, fz = dz * turn
-    cellAt(x, z).marks.polygon(shape.map(([f, s]) => [x + fx * f - fz * s, z + fz * f + fx * s] as const), kind)
+    const { x, z, dx, dz } = at, fx = dx * turn, fz = dz * turn, ring = shape.map(([f, s]) => [x + fx * f - fz * s, z + fz * f + fx * s] as const)
+    const deep = sunk(x, z), [a, , b] = ring
+    // The line along the kerb of the street above would stick out over the ramp.
+    if (!deep && sunk((a![0] + b![0]) / 2, (a![1] + b![1]) / 2, 0.3)) return
+    if (deep) for (let i = 1; i + 1 < ring.length; i += 1) cellAt(x, z).marks.corners([ring[0]!, ring[i]!, ring[i + 1]!].map(([px, pz]) => [px, LEVEL + 0.02 + sunk(px, pz, 1), pz] as const), kind)
+    else cellAt(x, z).marks.polygon(ring, kind)
   }
   const bar = (f0: number, f1: number, s0: number, s1: number): [number, number][] => [[f0, s0], [f1, s0], [f1, s1], [f0, s1]]
 
@@ -103,7 +108,7 @@ export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, mat
     ribbon(path, first, lane, lanes)
     for (let s = 2; s < path.length - 2; s += 5) {
       along(path, s, spot)
-      if (terrain.kind(spot.x, spot.z) !== 3 || !clear(spot.x, spot.z)) continue
+      if ((terrain.kind(spot.x, spot.z) !== 3 && !sunk(spot.x, spot.z)) || !clear(spot.x, spot.z)) continue
       if (lanes > 1) {
         for (let i = 1; i < lanes; i += 1) {
           // Both ways: a full line down the middle. One way: dashes.
@@ -149,7 +154,7 @@ export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, mat
   }
   function ribbon(path: Path, first: number, lane: number, lanes: number): void {
     const seed = random() * 100, total = lane * lanes
-    let before: { l: [number, number]; r: [number, number] } | null = null
+    let before: { l: [number, number]; r: [number, number]; down: number } | null = null
     for (let i = 0; i < path.at.length; i += 1) {
       // Mitred at every bend, so that the strip neither opens nor folds.
       const x = path.points[i * 2]!, z = path.points[i * 2 + 1]!
@@ -162,14 +167,15 @@ export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, mat
       mz /= m
       const grow = Math.min(1.6, 1 / Math.max(0.4, mx * ax + mz * az))
       const l: [number, number] = [x - mz * first * grow, z + mx * first * grow], r: [number, number] = [x - mz * (first + total) * grow, z + mx * (first + total) * grow]
+      const deep = sunk(x, z), down = deep && deep + 0.02
       if (before) {
-        const sheet = cellAt(x, z).tracks, y = LEVEL + 0.004
-        for (const [p, across] of [[before.l, 0], [before.r, total], [r, total], [before.l, 0], [r, total], [l, 0]] as const) {
-          sheet.position.push(p[0], y, p[1])
+        const sheet = cellAt(x, z).tracks
+        for (const [p, across, y] of [[before.l, 0, before.down], [before.r, total, before.down], [r, total, down], [before.l, 0, before.down], [r, total, down], [l, 0, down]] as const) {
+          sheet.position.push(p[0], LEVEL + 0.004 + y, p[1])
           sheet.lane.push(across, lane, seed)
         }
       }
-      before = { l, r }
+      before = { l, r, down }
     }
   }
 
@@ -201,6 +207,13 @@ export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, mat
     strip(-half, half, 0.004, ASPHALT)
     strip(-0.07, 0.07, 0.03, PAINT)
     for (const s of [-1, 1]) strip(s * (half + 0.18), s * half, 0.03, KERB)
+  }
+
+  // Down the ramps of the underpass, and a bit into the dark. They begin a step before the street ends, or the dark would show between the two.
+  for (const [[ax, az], ...rest] of CUTTINGS.map((line) => [...line])) {
+    const [bx, bz] = rest[0]!, step = 0.4 / Math.hypot(bx - ax, bz - az), line = [[ax - (bx - ax) * step, az - (bz - az) * step] as const, ...rest]
+    const at = lengths(line), left = beside(line, -HALF), right = beside(line, HALF), y = at.map((s) => LEVEL - (DEEP * s) / at.at(-1)!), { marks } = cellAt(line[0]![0], line[0]![1])
+    for (let i = 1; i < line.length; i += 1) marks.corners([[left[i - 1]![0], y[i - 1]!, left[i - 1]![1]], [left[i]![0], y[i]!, left[i]![1]], [right[i]![0], y[i]!, right[i]![1]], [right[i - 1]![0], y[i - 1]!, right[i - 1]![1]]], ASPHALT)
   }
 
   const group = new THREE.Group()

@@ -6,6 +6,7 @@ import { ZARAICHE } from './dials'
 import type { Point } from './mason'
 import { SQUARE_SOLIDS } from './santoDomingoPlan'
 import { triangles } from './triangles'
+import { CUTTINGS, outline, WELLS } from './underpassPlan'
 import { WORKS_FEET, WORKS_WALLS } from './worksPlan'
 
 /** The fence of the bullring: its end by the avenue, its corner and its end by the lane (`bullring.ts`). */
@@ -53,6 +54,8 @@ export function standLandmarks(index: CityIndex, mask: Uint8Array): void {
   stand([[-773.0, -1503.0], [-769.0, -1506.5], [-776.5, -1515.2], [-780.5, -1511.8]], mask)
   stand([[-755.9, -1400.2], [-711.8, -1437.9], [-720.8, -1448.4], [-764.8, -1410.7]], mask)
   stand([[-758.7, -1497.3], [-755.6, -1499.9], [-758.6, -1503.4], [-761.6, -1500.8]], mask)
+  // The cuttings and the holes of the underpass of Atalayas: one drives down there, and nobody else falls in.
+  for (const ring of [...CUTTINGS.map((line) => outline(line, 0.4)), ...WELLS]) stand(ring, mask)
   // The chimneys, the fountains and the pedestals.
   for (const [x, z, r] of WORKS_FEET) stand(Array.from({ length: 10 }, (_, i): Point => [x + Math.cos(i * 0.6283) * r, z + Math.sin(i * 0.6283) * r]), mask)
   for (const ring of WORKS_WALLS) stand(ring, mask)

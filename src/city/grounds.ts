@@ -1,3 +1,5 @@
+import { sunk } from './landmarks/underpassPlan'
+
 /** The squares set out by hand: what the map scattered over them is taken away, and they get lamps of their own. */
 type Point = readonly [number, number]
 
@@ -47,10 +49,10 @@ export const setByHand = (x: number, z: number): boolean => inGlorieta(x, z, -58
 export const OLD_BRIDGE = { from: [-270.7, 158], to: [-255.9, 210.8], half: 3.3 } as const
 /** Asphalt that goes over a pavement stands this high (`roads.ts`), and comes down to the street in so many metres. */
 export const LAID = 0.03, SLOPE = 1.6
-/** How far above the street the wheels go there. */
+/** How far above the street the wheels go there, and below it in the underpass. */
 export function raised(x: number, z: number): number {
   const { from: [x0, z0], to: [x1, z1], half } = OLD_BRIDGE
-  if (z < z0 || z > z1 || x < x0 - half - 1 || x > x1 + half + 1) return 0
+  if (z < z0 || z > z1 || x < x0 - half - 1 || x > x1 + half + 1) return sunk(x, z)
   const l = Math.hypot(x1 - x0, z1 - z0), s = ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / l, aside = Math.abs((x - x0) * (z1 - z0) - (z - z0) * (x1 - x0)) / l
   return aside > half + 0.5 ? 0 : (LAID + 0.13) * Math.min(1, Math.max(0, Math.min(s, l - s) / SLOPE))
 }

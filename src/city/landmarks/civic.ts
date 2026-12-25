@@ -1,18 +1,15 @@
 /** The city hall, the bishop's palace, Moneo's annexe and the houses everybody knows, measured on their photographs. */
 import { facade, heightOf, type Skin } from './facade'
 import { HALL_CLOCK } from './dials'
-import { GLASS, IRON, type Flood, type Mason, paint, type Paint, type Point, sides, tidy } from './mason'
+import { GLASS, IRON, type Mason, paint, type Paint, type Point, sides, tidy } from './mason'
+import { DARK_WOOD, flood, WARM, WHITE } from './palaceKit'
 import { palaceRoof, townHallRoof } from './roofs'
 import { weathered } from './weather'
 import { victoriaRoof } from './victoriaRoof'
 
 export { bullring } from './bullring'
 
-const WARM = [1.0, 0.72, 0.42] as const, WHITE = [1.0, 0.86, 0.66] as const
-const flood = (colour: Flood['colour'], power: number, from: readonly number[] = [0], reach = 9): Flood =>
-  ({ colour: [colour[0] * power, colour[1] * power, colour[2] * power], from, reach })
-
-const ROOF = paint(0x8d7b68), WHITE_WOOD = paint(0xe9e5da, 'wood'), DARK_WOOD = paint(0x3a2618, 'wood')
+const ROOF = paint(0x8d7b68), WHITE_WOOD = paint(0xe9e5da, 'wood')
 
 export interface Built { mason: Mason; ring: readonly Point[] }
 const near = (p: Point, q: Point): boolean => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6

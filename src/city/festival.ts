@@ -7,6 +7,7 @@
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
 import { squareAtChristmas } from './landmarks/santoDomingoNavidad'
+import { sunk } from './landmarks/underpassPlan'
 import { buildMarkets } from './markets'
 import type { Materials } from './materials'
 import { along, type Path, type Spot, type Terrain } from './paths'
@@ -50,6 +51,8 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
       if (width < 3) continue
       // On a bridge or beside a square there is no front to hang from: only Gran Vía and the fair carry their own poles.
       if (!main && path.name !== FAIR && Math.max(right, left) > most - 0.4) continue
+      // Nor from the wall of the underpass.
+      if (sunk(x + nx * (right + 2), z + nz * (right + 2), 1) || sunk(x - nx * (left + 2), z - nz * (left + 2), 1)) continue
       const beside = Math.max(-left, Math.min(right, (THEATRE.x - x) * nx + (THEATRE.z - z) * nz))
       if (Math.hypot(x + nx * beside - THEATRE.x, z + nz * beside - THEATRE.z) < 5) continue
       const at: Frame = (t, y, on = 0) => [x + nx * (middle + t) + spot.dx * on, y, z + nz * (middle + t) + spot.dz * on]

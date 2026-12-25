@@ -1,5 +1,6 @@
 /** Where the clocks of the city are: for the stone that frames them (`cathedral.ts`, `civic.ts`) and for what tells the time on them (`../clocks.ts`). */
 import type { Point } from './mason'
+import { parked } from './yards'
 
 /** The cathedral's axes: `OUT` of its front, `SOUTH` along it. */
 export const OUT: Point = [-0.92, 0.39], SOUTH: Point = [0.39, 0.92]
@@ -15,19 +16,12 @@ export const ZARAICHE = {
 } as const
 /** The two rows of slanted bays in the yard between the platforms, in metres from the head. */
 const YARD = { from: 9, pitch: 3.2, bays: 23, reach: 4.2 } as const
-/** The rows of the car park by the A-30 (-800, 750), off the aerial photograph: from, to, and how far each car turns from square to its row. */
-const LOT = [[-845, 727.5, -782, 719.5, 0], [-844, 739.5, -777, 730.5, 0], [-852, 746.2, -777, 735.8, 0], [-852, 757.6, -784, 750.6, 0.35], [-812, 766.5, -763, 769.5, 0.5], [-808, 779, -760, 776, 0.6]] as const
 /** Those left on the packed earth of a plot in San Andrés (-291, 586), off the same photograph. */
 const PLOT = [[-292.9, 570.1, 0.85], [-295.6, 573.9, 0.94], [-283.6, 584.3, 2.22], [-286.5, 587.9, 2.24], [-291.5, 588.8, 0.85], [-282.3, 594.7, 0.81], [-284.4, 597.1, 0.81], [-277.5, 589.9, 0.85], [-286.9, 599.6, 0.85]] as const
-/** The cars left in some of them, and those of the car park: where, and which way they point. */
-export function yardCars(): [number, number, number][] {
+/** The cars left in some of them, and those of every car park: where, and which way they point. */
+export function yardCars(small = false): [number, number, number][] {
   const { back, home } = ZARAICHE, l = Math.hypot(home[0] - back[0], home[1] - back[1]), ux = (home[0] - back[0]) / l, uz = (home[1] - back[1]) / l, x = (home[0] + back[0]) / 2, z = (home[1] + back[1]) / 2
-  const lot = LOT.flatMap(([x0, z0, x1, z1, slant], row) => {
-    const bays = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 2.65), across = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2 - slant
-    // One bay in seven is free, and one car in three went in backwards.
-    return Array.from({ length: bays }, (_, i): [number, number, number] => [x0 + ((x1 - x0) * (i + 0.5)) / bays, z0 + ((z1 - z0) * (i + 0.5)) / bays, across + ((i * 5 + row) % 3 ? 0 : Math.PI)]).filter((_, i) => (i * 3 + row * 2) % 7)
-  })
-  return lot.concat(([[-1, 2], [-1, 5], [-1, 7], [-1, 12], [-1, 13], [-1, 19], [1, 1], [1, 6], [1, 8], [1, 9], [1, 15]] as const).map(([side, bay]) => {
+  return parked(small).concat(([[-1, 2], [-1, 5], [-1, 7], [-1, 12], [-1, 13], [-1, 19], [1, 1], [1, 6], [1, 8], [1, 9], [1, 15]] as const).map(([side, bay]) => {
     const u = side * YARD.reach * 0.54, d = YARD.from + YARD.pitch * (bay + 0.5) + YARD.reach * 0.486
     return [x + ux * u - uz * d, z + uz * u + ux * d, Math.atan2(ux * side - uz * 0.9, uz * side + ux * 0.9)]
   }), PLOT.map(([x, z, yaw]): [number, number, number] => [x, z, yaw]))

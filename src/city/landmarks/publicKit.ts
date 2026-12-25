@@ -6,6 +6,14 @@ import type { Row } from './conventKit'
 
 export const UNLIT = { colour: [0, 0, 0], from: [0], reach: 1 } as const
 
+/** What is drawn from half a kilometre at most, however big it is: `closer` begins at 270 metres. A telephone draws what is slim from anywhere: there it waits for the landmark's detail. */
+export function halfway(m: Mason, draw: () => void): void {
+  if (m['afar']) return
+  m.slim = true
+  draw()
+  m.slim = false
+}
+
 /** The tone of a pane: one in `one` has somebody working late behind it. */
 export function late(m: Mason, one = 5): number {
   const r = m.random()

@@ -71,7 +71,10 @@ varying float vHot, vWritten, vClear;
 void main() {
   // One letter after another, each catching as neon does: it blinks, goes out, and stays.
   float t = clamp(vWritten * 1.6 - min(vPlace.x, 1.0) * 0.6, 0.0, 1.0);
-  float lit = max(step(0.12, t) * step(t, 0.2) * 0.6, max(step(0.3, t) * step(t, 0.36) * 0.35, smoothstep(0.46, 0.62, t))) * uShow * vClear;
+  float lit = max(step(0.12, t) * step(t, 0.2) * 0.6, max(step(0.3, t) * step(t, 0.36) * 0.35, smoothstep(0.46, 0.62, t)));
+  // The air about them has no such edges: it would show as a square round each letter.
+  if (vGlow.x > -0.5) lit = max(max(0.0, 1.0 - abs(t - 0.16) / 0.13) * 0.4, max(max(0.0, 1.0 - abs(t - 0.33) / 0.12) * 0.22, smoothstep(0.4, 0.72, t)));
+  lit *= uShow * vClear;
   if (lit < 0.004) discard;
   float strong = 1.0 + 0.3 * vHot + 0.45 * vPlace.y;
   if (vGlow.x < -0.5) {

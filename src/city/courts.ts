@@ -6,8 +6,8 @@ import * as THREE from 'three'
 import type { Extra, ExtraHost } from './extra'
 import type { Pitch } from './format'
 import { COMMON, OUTPUT } from './glsl'
+import { spill } from './spill'
 import { type Rgb, Trace, traceMaterial } from './trace'
-
 
 const VERTEX = /* glsl */ `
 attribute vec2 aOn;
@@ -81,9 +81,6 @@ void main() {
   albedo = mix(albedo, vec3(0.70, 0.74, 0.82) * lie.z, cover);
   vec4 m = streetLight(vP.xz);
   vec3 light = m.rgb * 0.95 + uSkyLight * m.a * 0.95;
-  // Four masts, one towards each corner.
-  vec2 mast = abs(p) - h * vec2(0.62, 1.0);
-  light += lit * vec3(0.92, 0.98, 1.06) * (0.34 + 1.05 * exp(-dot(mast, mast) / (h.y * h.y * 0.55)));
   vec3 color = albedo * light;
   float wet = (1.0 - cover) * (turf ? 0.0 : 0.6) * smoothstep(0.55, 0.66, fbm(vP.xz * 0.17 + 9.0));
   color += wet * uSkyLight * m.a * 0.12;
@@ -145,7 +142,7 @@ export const isLit = ([sport, x, z, , , l, w]: Pitch): boolean => sport % 10 < 4
 export function buildCourts({ data, shared }: ExtraHost): Extra {
   const object = new THREE.Group(), ground = new Sheet(), water = new Sheet(), masts = new Trace(1024), { pitches = [], pools = [] } = data.index
   object.name = 'courts'
-  const GREY: Rgb = [0.03, 0.032, 0.036], LAMP: Rgb = [2.4, 2.6, 2.9]
+  const GREY: Rgb = [0.03, 0.032, 0.036], LAMP: Rgb = [2.4, 2.6, 2.9], FLOOD: Rgb = [0.40, 0.43, 0.46], MIDDLE: Rgb = [0.52, 0.56, 0.60]
   for (const pitch of pitches) {
     const [sport, x, z, ux, uz, l, w] = pitch, lit = isLit(pitch), court = [l, w, sport, seed(z, x) * 0.98 + (lit ? 1 : 0)]
     const at = (u: number, v: number): [number, number] => [x + ux * u - uz * v, z + uz * u + ux * v]
@@ -154,11 +151,14 @@ export function buildCourts({ data, shared }: ExtraHost): Extra {
       ground.corner(cx, 0.05, cz, su * l, sv * w, court)
     }
     if (!lit) continue
+    // The four are pointed at the middle. All of it on the map of the streets' light, so that it falls past the line, on the pavement and the walls next door.
+    spill(data.light, [x, z], l * 1.3, MIDDLE)
     const tall = l * w > 700 ? 13 : 7
     for (const su of [-0.62, 0.62]) for (const sv of [-1.04, 1.04]) {
       const [mx, mz] = at(su * l, sv * w)
       masts.line([mx, 0, mz], [mx, tall, mz], GREY, 0.16)
       masts.dot([mx, tall, mz], LAMP, l * w > 700 ? 1.5 : 0.8)
+      spill(data.light, [mx, mz], tall * 2.3, FLOOD)
     }
   }
   for (const ring of pools) {
