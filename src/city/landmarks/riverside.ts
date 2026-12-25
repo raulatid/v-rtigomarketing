@@ -1,10 +1,11 @@
 /**
  * Along the Segura: its walls and promenades, the weir, the mills under the old
- * bridge, the giant sardine and every crossing from the motorway to La Fica.
+ * bridge and every crossing from the motorway to La Fica. The giant sardine is
+ * cast apart, in `../venues/sardine.ts`.
  * Bridges have few walls, so most of this is said in the city's own metres.
  */
 import { WATER_LEVEL } from '../format'
-import { MAST, UPPER_WATER } from './riverPlan'
+import { BANKS, bend, CROSSED, MAST, type Span, UPPER_WATER } from './riverPlan'
 import { type Flood, type Mason, type Paint, paint, type Point } from './mason'
 
 type Spot = readonly [number, number, number]
@@ -91,12 +92,6 @@ function block(m: Mason, u0: number, u1: number, y0: number, y1: number, d0: num
   m.box(u0, u1, y0, y1, d0, d1, p)
   m.quad([u1, y0, d0], [u0, y0, d0], [u0, y1, d0], [u1, y1, d0], p)
 }
-/** A small turned piece that grows out of a surface, along `axis`. */
-function boss(m: Mason, c: Spot, axis: Spot, profile: readonly Point[], p: Paint, sides = 16): void {
-  const [side, up] = square(axis)
-  const put = ([r, h]: Point, k: number): Spot => { const a = (k / sides) * Math.PI * 2; return aside(aside(c, side, up, Math.cos(a) * r, Math.sin(a) * r), axis, up, h, 0) }
-  for (let i = 0; i + 1 < profile.length; i += 1) for (let k = 0; k < sides; k += 1) lay(m, away([put(profile[i]!, k), put(profile[i]!, k + 1), put(profile[i + 1]!, k + 1), put(profile[i + 1]!, k)], aside(c, axis, up, -1, 0)), p)
-}
 function bead(m: Mason, [x, y, z]: Spot, r: number, p: Paint): void {
   m.at([x, z], [x + 1, z])
   m.turned(0, 0, y - r, [[0, 0], [r, r], [0, r * 2]], p, 4)
@@ -104,18 +99,10 @@ function bead(m: Mason, [x, y, z]: Spot, r: number, p: Paint): void {
 
 // --- Where everything crosses ------------------------------------------------------------
 
-/** Its axis, north end first, and half its width. */
-interface Span { from: Point; to: Point; half: number }
-const CABALLERO: Span = { from: [-60.82, 197.13], to: [-74.87, 250.19], half: 6.45 }
-const NUEVO: Span = { from: [165.7, 315.0], to: [147.74, 367.16], half: 5.4 }
-const HOSPITAL_WEST: Span = { from: [590.47, 285.35], to: [602.5, 340.0], half: 6.2 }
-const HOSPITAL_OLD: Span = { from: [607.53, 281.45], to: [619.32, 334.96], half: 5.7 }
-const HOSPITAL_EAST: Span = { from: [624.69, 277.46], to: [637.2, 332.3], half: 6.2 }
-const VISTABELLA: Span = { from: [929.6, 209.5], to: [942.22, 265.78], half: 5.2 }
-const FICA: Span = { from: [1256.49, 151.3], to: [1264.47, 204.1], half: 12.1 }
+const { caballero: CABALLERO, nuevo: NUEVO, hospitalWest: HOSPITAL_WEST, hospitalOld: HOSPITAL_OLD, hospitalEast: HOSPITAL_EAST, vistabella: VISTABELLA, fica: FICA } = CROSSED
 const MOTORWAY: Span = { from: [-764.6, 575.6], to: [-750.6, 606], half: 13 }
 const BARRIOMAR: Span = { from: [-736.4, 562.7], to: [-724.8, 592.8], half: 2.2 }
-const SPANS = [CABALLERO, NUEVO, HOSPITAL_WEST, HOSPITAL_OLD, HOSPITAL_EAST, VISTABELLA, FICA, MOTORWAY, BARRIOMAR]
+const SPANS: readonly Span[] = [CABALLERO, NUEVO, HOSPITAL_WEST, HOSPITAL_OLD, HOSPITAL_EAST, VISTABELLA, FICA, MOTORWAY, BARRIOMAR]
 /** The footbridge of the Malecón, south end first: it bends round the mast. */
 const MALECON: readonly Point[] = [
   [-399.4, 247.4], [-398.7, 244.3], [-398.2, 241.2], [-397.9, 236.8], [-398, 232.4], [-398.6, 228.1], [-399.5, 223.8], [-400.9, 219.6],
@@ -501,59 +488,6 @@ function ruin(m: Mason): void {
   }
 }
 
-/** The monument to the Burial of the Sardine: a head, a fin and a tail, twenty metres of fish between them. */
-function sardine(m: Mason): void {
-  const bronze = paint(0x75796c, 'plaster'), dark = paint(0x2d322d, 'plaster'), y = WATER_LEVEL, sides = 20
-  m.flood = { colour: [0.62, 0.66, 0.68], from: [y], reach: 5 }
-  // Nose to the west. Metres from it, height of the middle, half height, half width.
-  const ribs = [[0, 1.72, 0.62, 0.3], [0.25, 1.68, 0.82, 0.55], [0.8, 1.55, 1.02, 0.82], [1.7, 1.3, 1.16, 0.98], [2.8, 0.98, 1.16, 1], [4, 0.58, 1.04, 0.9], [5.4, 0.08, 0.88, 0.76], [6.9, -0.48, 0.72, 0.58], [8.4, -1.08, 0.56, 0.42]] as const
-  const rib = (t: number): readonly [number, number, number] => {
-    const i = Math.max(1, ribs.findIndex((r) => r[0] >= t)), a = ribs[i - 1]!, b = ribs[i]!, f = (t - a[0]) / (b[0] - a[0])
-    return [mix(a[1], b[1], f), mix(a[2], b[2], f), mix(a[3], b[3], f)]
-  }
-  /** On its skin or just off it: `a` turns from the south flank over the back to the north one. */
-  const skin = (t: number, a: number, off = 0): Spot => { const [h, tall, wide] = rib(t); return [-189.4 + t * 0.99, y + h + Math.sin(a) * (tall + off), 198.9 + t * 0.13 + Math.cos(a) * (wide + off)] }
-  // Flattened, so that the wet back gathers only a little snow.
-  const out = (t: number, a: number): Spot => { const [, tall, wide] = rib(t); return unit([-0.05, (Math.sin(a) / tall) * 0.6, Math.cos(a) / wide]) }
-  const turn = (k: number): number => (k / sides) * Math.PI * 2
-  for (let i = 0; i + 1 < ribs.length; i += 1) for (let k = 0; k < sides; k += 1) {
-    const t = ribs[i]![0], u = ribs[i + 1]![0], a = turn(k), b = turn(k + 1)
-    lay(m, [skin(t, a), skin(u, a), skin(u, b), skin(t, b)], bronze, 1, [out(t, a), out(u, a), out(u, b), out(t, b)])
-  }
-  // A blunt front split from top to bottom, with folds that run back over the forehead.
-  const lip: Spot = [-189.44, y + 1.72, 198.9], inside: Spot = [-188, y + 1.7, 199]
-  for (let k = 0; k < sides; k += 1) lay(m, away([skin(0, turn(k)), skin(0, turn(k + 1)), lip, lip], inside), bronze, 0.8)
-  tube(m, Array.from({ length: 13 }, (_, k) => skin(0.03, (k / 12) * Math.PI * 2, -0.05)), () => 0.075, bronze, 5)
-  lay(m, away([[-189.47, y + 1.2, 198.84], [-189.47, y + 1.2, 198.96], [-189.47, y + 2.24, 198.98], [-189.47, y + 2.24, 198.82]], inside), dark)
-  for (const o of [-0.95, -0.5, 0.5, 0.95]) tube(m, [0.1, 0.5, 1, 1.6, 2.2].map((t) => skin(t, Math.PI / 2 + o * (0.7 + t * 0.12), 0.01)), (t) => 0.06 * (1 - t * 0.8), bronze, 5)
-  for (const s of [0, 1]) {
-    // `f` counts from the belly up on either flank.
-    const f = (a: number): number => (s ? Math.PI - a : a)
-    boss(m, skin(1.55, f(0.3), -0.05), out(1.55, f(0.3)), [[0.66, 0], [0.62, 0.09], [0.55, 0.1], [0.5, 0.05], [0.42, 0.06], [0.38, 0.14], [0.3, 0.16], [0.24, 0.1]], bronze, 20)
-    boss(m, skin(1.55, f(0.3), -0.05), out(1.55, f(0.3)), [[0.25, 0.09], [0, 0.14]], dark, 14)
-    for (const [t, r] of [[2.75, 0.075], [3.1, 0.06]] as const) tube(m, Array.from({ length: 9 }, (_, k) => { const a = -0.6 + k * 0.24; return skin(t - 0.4 * (a - 0.35) ** 2, f(a), 0.01) }), () => r, bronze, 6)
-  }
-  // Scales, each row tucked under the one before it.
-  const across = 13, wide = (Math.PI + 1) / across, w = wide / 2
-  for (let row = 0; row < 13; row += 1) for (let k = 0; k < across; k += 1) {
-    const t = 3.25 + row * 0.38, a = -0.5 + (k + (row % 2 ? 1 : 0.5)) * wide, n = out(t, a)
-    if (skin(t, a)[1] < y - 0.1) continue
-    const face = (c: Four<Spot>, shade: Four<number>): void => lay(m, [skin(...c[0]), skin(...c[1]), skin(...c[2]), skin(...c[3])], bronze, shade, [n, n, n, n])
-    face([[t, a - w, 0.01], [t + 0.34, a - w * 0.92, 0.06], [t + 0.34, a + w * 0.92, 0.06], [t, a + w, 0.01]], [0.35, 1.1, 1.1, 0.35])
-    face([[t + 0.34, a - w * 0.92, 0.06], [t + 0.5, a - w * 0.4, 0.075], [t + 0.5, a + w * 0.4, 0.075], [t + 0.34, a + w * 0.92, 0.06]], [1.1, 1.25, 1.25, 1.1])
-  }
-  const fin = (points: readonly Spot[], thick: number): void => {
-    for (let i = 1; i + 1 < points.length; i += 1) for (const s of [-1, 1]) {
-      const f = [points[0]!, points[i]!, points[i + 1]!].map((q): Spot => [q[0], q[1], q[2] + s * thick])
-      lay(m, away([f[0]!, f[1]!, f[2]!, f[2]!], points[i]!), bronze)
-    }
-  }
-  fin([[-176.4, y - 0.1, 200.5], [-175.4, y - 0.1, 200.6], [-175.1, y + 0.62, 200.65]], 0.05)
-  fin([[-167.6, y + 0.35, 202], [-172.4, y - 0.15, 201.2], [-170.4, y + 0.45, 201.5], [-168.9, y + 1.25, 201.7], [-167.8, y + 2.2, 201.95], [-166.9, y + 3.25, 202.15], [-167, y + 1.9, 202.1], [-167.4, y + 0.85, 202]], 0.09)
-  fin([[-167.6, y + 0.35, 202], [-167.4, y + 0.85, 202], [-166.6, y + 0.45, 202.1], [-166.5, y - 0.15, 202.1], [-172.4, y - 0.15, 201.2]], 0.09)
-  for (let k = 0; k < 6; k += 1) cable(m, [-171.4 + k * 0.6, y - 0.1, 201.35 + k * 0.1], [-169.4 + k * 0.45, y + 0.95 + k * 0.42, 201.65 + k * 0.08], bronze, 0.1)
-}
-
 /** A boat on the water: gives back its own metres, from the middle of it. */
 function boat(m: Mason, x: number, z: number, yaw: number, l: number, w: number, h: number): Place {
   const hull = paint(0xdfe3e4, 'plaster'), wood = paint(0x7a5a3a, 'wood')
@@ -582,7 +516,6 @@ function ferry(m: Mason): void {
 export function riverside(m: Mason): void {
   caballero(m)
   mills(m)
-  sardine(m)
   ferry(m)
 }
 /** From the old bridge up, which that view has behind it: a mesh apart, so that it is not drawn there. */
@@ -600,17 +533,6 @@ const MOORING: Point = [-323.25, 214.75]
 /** One stretch of bank: where its walls go, spots for what grows at the water's edge, and the foot and head of each pillar of the wall. */
 export interface Shore { draw(m: Mason): void; reeds: readonly Spot[]; pillars: readonly (readonly [Spot, Spot])[] }
 
-const bend = (x: number, knots: readonly Point[]): number => {
-  const i = knots.findIndex((k) => k[0] > x)
-  if (i <= 0) return knots[i < 0 ? knots.length - 1 : 0]![1]
-  const [a, b] = [knots[i - 1]!, knots[i]!]
-  return mix(a[1], b[1], (x - a[0]) / (b[0] - a[0]))
-}
-/** How wide the lower walk is: none where the wall drops straight into the water. With the bank below it, half as wide again, it ends at the water's edge of the map (`BANK` in build_city.py). */
-const WALK = {
-  north: [[-600, 0], [-560, 2], [-440, 2], [-421, 0], [-372, 0], [-345, 2.8], [-262, 2.8], [-250, 4.5], [1335, 4.5], [1370, 0]] as readonly Point[],
-  south: [[-88, 0], [-60, 3.2], [1335, 3.2], [1370, 0]] as readonly Point[],
-}
 /** Heads of the flights that go down to the lower walk. */
 const STAIRS: readonly Point[] = [[-320.7, 169.3], [-158.2, 173.2], [-9.9, 220.5], [99.4, 281.9], [364.8, 339.5], [518.3, 303.8], [873.6, 225.9], [1200.1, 160.5]]
 
@@ -640,7 +562,7 @@ export function shores(ring: readonly Point[], isDeck: (x: number, z: number) =>
   const rows = points.map((p, i) => {
     const a = way(i + count - 1), b = way(i), l = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1, n: Point = [(a[0] + b[0]) / l, (a[1] + b[1]) / l]
     const reach = 1 / Math.max(0.6, n[0] * a[0] + n[1] * a[1]), upper = p[0] < -400 || (p[0] < -384 && p[1] > 229), level = upper ? UPPER_WATER : WATER_LEVEL
-    const walk = bend(p[0], n[1] > 0 ? WALK.north : WALK.south)
+    const walk = bend(p[0], n[1] > 0 ? BANKS.north : BANKS.south)
     const put = (d: number, y: number): Spot => [p[0] + n[0] * d * reach, y, p[1] + n[1] * d * reach]
     return { p, walk, level, put, lean: walk > 0.3 ? 0.75 : 0.95 }
   })

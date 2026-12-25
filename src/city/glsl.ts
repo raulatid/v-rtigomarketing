@@ -1577,7 +1577,7 @@ uniform sampler2D uMirror; // the banks and their lights, from under the surface
 uniform mat4 uMirrorFrom;
 uniform vec3 uMirrorTo; // its projection's scale, and how much of it there is yet
 varying vec3 vP;
-varying vec4 vBank; // across, down, foam (2 for a jet), 1 where the mirror holds
+varying vec4 vBank; // across, down, foam, 1 where the mirror holds
 void main() {
   vec3 V = normalize(vP - cameraPosition);
   float far = length(vP - cameraPosition);
@@ -1632,10 +1632,6 @@ void main() {
   if (vBank.z > 0.01) {
     float rush = noise(vec2(vBank.x * 1.5, vBank.y * 0.55 - uTime * 1.9)) * 0.6 + noise(vec2(vBank.x * 5.0, vBank.y * 1.4 - uTime * 3.4)) * 0.4;
     float white = smoothstep(0.72 - vBank.z * 0.55, 1.02 - vBank.z * 0.45, rush);
-    if (vBank.z > 1.5) {
-      if (noise(vec2(vBank.x * 26.0, vBank.y * 2.6 - uTime * 9.0)) < 0.42) discard;
-      white = 1.0;
-    }
     color = mix(color, vec3(0.68, 0.70, 0.70) * (uSkyLight * 0.9 + here.rgb * 0.7 + vec3(0.16, 0.14, 0.11)), white);
   }
   gl_FragColor = vec4(air(color, vP), 1.0);

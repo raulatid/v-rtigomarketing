@@ -65,8 +65,10 @@ export interface Venue {
   go(index: number): void
   /** A drag, in shares of the picture's height, right and down. */
   turn(right: number, down: number): void
-  /** The hand lets go. */
-  release(): void
+  /** Two fingers, or the wheel: under one closer, over one further away. Without it, the wheel goes from one item to the next. */
+  zoom?(times: number): void
+  /** The hand lets go. `view`: only of the view, and another finger goes on holding what it has. */
+  release(view?: boolean): void
   /** A press on a point of the picture, -1 to 1 both ways. */
   press(right: number, up: number): void
   /** Whether that point answers to a press. */
@@ -76,6 +78,8 @@ export interface Venue {
   pull?(right: number, up: number): void
   /** A key, before anybody else has it: whether it was of any use here. */
   key?(key: string): boolean
+  /** That key is up again, for what goes on for as long as it is down. `null`: all of them, nobody is at the keyboard any more. */
+  loose?(key: string | null): void
   /** Starts the way out, short. */
   leave(): void
   /** The camera is back at the gate. */
@@ -95,6 +99,8 @@ export interface Gate {
   /** The colour of its searchlights, and of the word they light: deeper, or the night washes it out. */
   light: readonly [number, number, number]
   sign: readonly [number, number, number]
+  /** Seconds of the flight there at most, for what is far and has to be got into soon. */
+  within?: number
 }
 export const GATES: Record<VenueId, Gate> = {
   cases: { at: [482, 46, -18], look: [528, 2, -104.6], from: [-60, 50, 110], spot: { x: 528, z: -104.6, radius: 56, height: 16 }, light: [1, 0.6, 0.26], sign: [1, 0.5, 0.12] },

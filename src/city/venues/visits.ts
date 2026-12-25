@@ -16,6 +16,7 @@ const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[numbe
   blog: async () => (await import('./towers')).openTowers,
   belfry: async () => (await import('./belfry')).openBelfry,
   wheel: async () => (await import('./wheelRide')).openWheel,
+  boat: async () => (await import('./boatRide')).openBoat,
 }
 
 /** What there is to see in those of `doors.ts`, for whoever makes them ready: always the same nothing. */
@@ -68,7 +69,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     p[2].set(...gate.from).multiplyScalar(share).add(p[3])
     look0.set(0, 0, -Math.min(away, 320)).applyQuaternion(camera.quaternion).add(p[0])
     look1.set(...gate.look)
-    length = still ? 0.01 : Math.min(4.2, 1.9 + away / 520)
+    length = still ? 0.01 : Math.min(gate.within ?? 4.2, 1.9 + away / 520)
     state = { id: which, index: 0, count: items.length, inside: false }
     handlers.onVisit(state)
     const ready = expected.get(which), early = ready?.items === items ? ready : null, visit = early ?? { turn: 0 }
@@ -117,12 +118,15 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     get indoors(): THREE.Scene | null { return clock >= length ? (venue?.indoors ?? null) : null },
     go(step: number): void { if (venue && state && !leaving) venue.go(state.index + step) },
     turn(right: number, down: number): void { if (!leaving && clock >= length) venue?.turn(right, down) },
-    release(): void { venue?.release() },
+    /** Whether where one is there is closer and further away; if not, the wheel is for something else. */
+    zoom(times: number): boolean { const on = !leaving && clock >= length && !!venue?.zoom; if (on) venue!.zoom!(times); return on },
+    release(view = false): void { venue?.release(view) },
     press(right: number, up: number): void { if (!leaving && clock >= length) venue?.press(right, up) },
     over(right: number, up: number): boolean { return !leaving && clock >= length && !!venue?.over(right, up) },
     grab(right: number, up: number): boolean { return !leaving && clock >= length && !!venue?.grab?.(right, up) },
     pull(right: number, up: number): void { if (!leaving) venue?.pull?.(right, up) },
     key(key: string): boolean { return !leaving && clock >= length && !!venue?.key?.(key) },
+    loose(key: string | null): void { venue?.loose?.(key) },
     /** Moves the camera. Answers whether it is being visited at all. */
     step(elapsed: number, seconds: number): boolean {
       if (!id) return false

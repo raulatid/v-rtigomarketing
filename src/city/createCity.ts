@@ -255,7 +255,7 @@ export async function createCity(options: CityOptions) {
     () => ({ object: beacons.group }),
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
     async () => (await afterwards).buildBelfryDoor(host),
-    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer', 'buildHispania'] as const).map((build) => async () => (await afterwards)[build](host)),
+    ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildBoatDoor', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer', 'buildHispania'] as const).map((build) => async () => (await afterwards)[build](host)),
     async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials)) } })() },
     async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
     async () => (await afterwards).buildCourts(host),
@@ -531,8 +531,10 @@ export async function createCity(options: CityOptions) {
   const step = (seconds: number, elapsed: number): void => {
     shared.uTime.value = seconds
     let under: PlaceId | null = null
+    // Whoever carries a light of their own lights it again in each picture.
+    shared.uBeam.value.w = 0
     if (visits.step(elapsed, seconds)) {
-      shared.uBeam.value.w = 0
+      // The camera is theirs.
     } else if (riding && ground) {
       const { rider } = ground
       advance(ride, controls, terrain, elapsed)
@@ -567,7 +569,6 @@ export async function createCity(options: CityOptions) {
         if (!options.still) tour += elapsed
         fly(tour)
       }
-      shared.uBeam.value.w = 0
     }
     for (const { door } of extras) door?.point(under === door.id)
     beacons.update(elapsed, !riding && visits.id === null && !closeups?.on, under, camera)
@@ -588,7 +589,7 @@ export async function createCity(options: CityOptions) {
   const draw = (): void => {
     renderer.info.reset()
     // It chooses once and for all what it reflects: when everything is there.
-    if (!visits.indoors && complete) river.reflect(renderer, scene, camera, !small && !spared)
+    if (!visits.indoors && complete) river.reflect(renderer, scene, camera, visits.id === 'boat' || (!small && !spared), visits.id === 'boat')
     renderer.clear()
     renderer.render(visits.indoors ?? scene, camera)
     if (riding && ground && flight > 0.72) {

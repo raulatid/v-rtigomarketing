@@ -43,7 +43,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       if (!dragging) began = { x: event.clientX, y: event.clientY, at: event.timeStamp }
       sliding = event.button === 2 || event.shiftKey
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      if (visits.id && !dragging && event.button === 0 && visits.grab?.(...at(event))) held = event.pointerId
+      if (visits.id && held === null && event.button === 0 && visits.grab(...at(event))) held = event.pointerId
     }
     const onMove = (event: PointerEvent): void => {
       const finger = fingers.get(event.pointerId)
@@ -56,10 +56,13 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
         Object.assign(finger, { x: event.clientX, y: event.clientY })
         return
       }
-      if (held !== null) { if (held === event.pointerId) visits.pull(...at(event)); return }
+      if (held === event.pointerId) { visits.pull(...at(event)); return }
       if (visits.id) {
+        const before = fingers.size === 2 && held === null ? spread() : null
         Object.assign(finger, { x: event.clientX, y: event.clientY })
-        if (fingers.size === 1) visits.turn(dx / innerHeight, dy / innerHeight)
+        if (before && visits.zoom(before.wide / spread().wide)) return
+        // With one finger on what it holds, another looks about.
+        if (fingers.size === 1 || held !== null) visits.turn(dx / innerHeight, dy / innerHeight)
         return
       }
       if (fingers.size === 2) {
@@ -77,9 +80,9 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
     const onUp = (event: PointerEvent): void => {
       const alone = fingers.size === 1
       if (!fingers.delete(event.pointerId)) return
-      visits.release()
-      const had = held !== null
-      held = null
+      const had = held !== null, other = had && held !== event.pointerId
+      visits.release(other)
+      if (!other) held = null
       if (!alone || event.type !== 'pointerup' || event.button !== 0) return
       if (dragging) {
         // Up and down too, as anybody goes through a page on a telephone. The blog goes with the finger already, and to the sides each building has its own way.
@@ -95,15 +98,16 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
     }
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault()
-      const step = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      const step = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY, times = Math.exp(Math.max(-240, Math.min(240, step)) * (event.ctrlKey ? 0.008 : 0.0014))
       if (visits.id) {
+        if (visits.zoom(times)) return
         // One thing per push of the wheel, however long its tail.
         if (Math.abs(step) < 4 || event.timeStamp - turned < 420) return
         turned = event.timeStamp
         visits.go(Math.sign(step))
         return
       }
-      air.zoom(Math.exp(Math.max(-240, Math.min(240, step)) * (event.ctrlKey ? 0.008 : 0.0014)))
+      air.zoom(times)
     }
     const onMenu = (event: Event): void => event.preventDefault()
     const onKey = (event: KeyboardEvent): void => {
@@ -127,6 +131,8 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       else return
       event.preventDefault()
     }
+    // What goes on for as long as a key is down has to know when it is not.
+    const onKeyUp = (event: KeyboardEvent): void => visits.loose(event.key), onBlur = (): void => visits.loose(null)
     surface.addEventListener('pointerdown', onDown)
     surface.addEventListener('pointermove', onMove)
     surface.addEventListener('pointerup', onUp)
@@ -134,6 +140,8 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
     surface.addEventListener('wheel', onWheel, { passive: false })
     surface.addEventListener('contextmenu', onMenu)
     window.addEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
     return () => {
       surface.style.cursor = ''
       air.away()
@@ -144,6 +152,8 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       surface.removeEventListener('wheel', onWheel)
       surface.removeEventListener('contextmenu', onMenu)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
     }
   }, [city, surface, active, onEnter])
 }

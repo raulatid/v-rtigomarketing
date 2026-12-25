@@ -17,6 +17,7 @@ const rows = <K extends string>(all: Record<K, Row>): Record<K, Row> => all
 export const DOORS = rows({
   belfry: { label: 'Subir al campanario de la catedral', sound: true },
   wheel: { label: 'Montar en la noria', festive: true, aboard: true },
+  boat: { label: 'Coger una barca por el río', aboard: true },
 })
 export type DoorId = keyof typeof DOORS
 export const isDoor = (id: string): id is DoorId => id in DOORS

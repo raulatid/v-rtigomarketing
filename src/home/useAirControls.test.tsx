@@ -6,7 +6,7 @@ import type { City } from '../city/createCity'
 import { useAirControls } from './useAirControls'
 
 const air = { turn: vi.fn(), zoom: vi.fn(), pan: vi.fn(), over: vi.fn(() => 'services'), away: vi.fn(), visit: vi.fn(), point: vi.fn(), worth: vi.fn(() => false), back: vi.fn(() => true) }
-const visits = { id: null as string | null, turn: vi.fn(), release: vi.fn(), press: vi.fn(), over: vi.fn(), go: vi.fn(), leave: vi.fn() }
+const visits = { id: null as string | null, turn: vi.fn(), release: vi.fn(), press: vi.fn(), over: vi.fn(), go: vi.fn(), leave: vi.fn(), grab: vi.fn(() => false), pull: vi.fn(), key: vi.fn((_: string) => false), loose: vi.fn(), zoom: vi.fn(() => false) }
 const city = { air, visits } as unknown as City, enter = vi.fn()
 let surface: HTMLElement, root: Root
 
@@ -65,8 +65,10 @@ describe('Murcia under a finger', () => {
     if (times) expect(visits.go).toHaveBeenCalledWith(1)
   })
   it('holds what it takes inside a building, and the view stays', () => {
-    const grab = vi.fn(() => true), pull = vi.fn(), key = vi.fn((name: string) => name === ' ')
-    Object.assign(visits, { id: 'belfry', grab, pull, key })
+    const { pull, key } = visits
+    visits.id = 'belfry'
+    visits.grab.mockReturnValueOnce(true)
+    key.mockImplementation((name) => name === ' ')
     send('pointerdown', 100, 100, 0)
     send('pointermove', 140, 100, 40)
     send('pointermove', 180, 100, 60)
@@ -79,6 +81,27 @@ describe('Murcia under a finger', () => {
     for (const name of [' ', 'Escape']) window.dispatchEvent(Object.defineProperty(new KeyboardEvent('keydown', { key: name }), 'target', { value: document.body }))
     expect(key).toHaveBeenCalledTimes(2)
     expect(visits.leave).toHaveBeenCalledTimes(1)
-    for (const name of ['grab', 'pull', 'key']) delete (visits as Record<string, unknown>)[name]
+    key.mockImplementation(() => false)
+  })
+  it('looks about with one finger while another holds what it has', () => {
+    visits.id = 'boat'
+    visits.grab.mockReturnValueOnce(true)
+    send('pointerdown', 100, 700, 0)
+    send('pointerdown', 250, 300, 20, 'touch', 2)
+    for (const x of [270, 300]) send('pointermove', x, 300, 60, 'touch', 2)
+    expect(visits.turn).toHaveBeenCalled()
+    expect(visits.pull).not.toHaveBeenCalled()
+    send('pointerup', 300, 300, 90, 'touch', 2)
+    expect(visits.release).toHaveBeenLastCalledWith(true)
+    send('pointermove', 140, 700, 120)
+    expect(visits.pull).toHaveBeenCalledTimes(1)
+    send('pointerup', 140, 700, 150)
+    expect(visits.release).toHaveBeenLastCalledWith(false)
+  })
+  it('says when a key is up again, and when nobody is at the keyboard any more', () => {
+    visits.id = 'boat'
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w' }))
+    window.dispatchEvent(new Event('blur'))
+    expect(visits.loose.mock.calls).toEqual([['w'], [null]])
   })
 })

@@ -101,8 +101,8 @@ type Line = readonly (readonly [number, number])[]
 /** The layer of what the river's reflection shows. */
 export const MIRROR = 1
 
-/** Draws the banks upside down for the water to use. Before the picture, never in the middle of it. */
-export type Reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, able: boolean) => void
+/** Draws the banks upside down for the water to use. Before the picture, never in the middle of it. `whole`: for whoever is on the water, in every picture and in any window. */
+export type Reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, able: boolean, whole?: boolean) => void
 
 /**
  * Water between its banks, which come carved: the river on two levels with the weir between them, the race of the mills, and the
@@ -134,7 +134,6 @@ export function buildRiver(index: CityIndex, { stones, reeds: grown }: River, ma
   const mirrored = sheet(lower, WATER_LEVEL, true)
   sheet(upper, UPPER_WATER, true)
   water(weir(), true)
-  water(spout(), false)
   const reflect = mirror(mirrored, materials, river)
 
   // A pond has its water within reach of the hand.
@@ -158,19 +157,6 @@ function weir(): number[][] {
   }
   return corners
 }
-/** What the sardine spits: two crossed ribbons that the shader frays. */
-function spout(): number[][] {
-  const corners: number[][] = [], at = (t: number, dy: number, dz: number): number[] => [-189.4 - 9.5 * t, WATER_LEVEL + 1.95 + 5.2 * t - 7.15 * t * t + dy, 198.9 - 1.2 * t + dz, dy + dz, t * 11, 2]
-  for (let i = 0; i < 14; i += 1) {
-    const t0 = i / 14, t1 = (i + 1) / 14, w0 = 0.05 + t0 * 0.3, w1 = 0.05 + t1 * 0.3
-    for (const [y, z] of [[1, 0], [0, 1]] as const) {
-      const a = at(t0, -w0 * y, -w0 * z), b = at(t1, -w1 * y, -w1 * z), c = at(t1, w1 * y, w1 * z), d = at(t0, w0 * y, w0 * z)
-      corners.push(a, b, c, a, c, d)
-    }
-  }
-  return corners
-}
-
 /** Tufts of cane and oleander where the lower walk meets the water. */
 function thicket(spots: readonly (readonly [number, number, number])[], materials: Materials): THREE.InstancedMesh {
   const position: number[] = [], out: number[] = [], cell: number[] = [], card: number[] = []
@@ -187,6 +173,8 @@ function thicket(spots: readonly (readonly [number, number, number])[], material
   const geometry = new THREE.BufferGeometry()
   for (const [name, values, size] of [['position', position, 3], ['aOut', out, 3], ['aCell', cell, 2], ['aCard', card, 2]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size))
   const mesh = still(new THREE.InstancedMesh(geometry, materials.leaf, spots.length)), place = new THREE.Object3D()
+  // Whoever goes by them on the water has better ones (`venues/boatBanks.ts`).
+  mesh.name = 'river-thicket'
   spots.forEach(([x, y, z], i) => {
     const seed = (i * 0.618) % 1
     place.position.set(x + Math.sin(i * 7.1) * 1.2, y, z + Math.cos(i * 5.3) * 0.4)
@@ -222,12 +210,12 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
     const b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)))
     return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
   }))
-  return (renderer, scene, camera, able) => {
+  return (renderer, scene, camera, able, whole = false) => {
     // Who has little to spare makes do with the lamps the shader finds by itself, as in a small window.
     if (!able) { uniforms.uMirrorTo.value.z = 0; return }
     if (!frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsObject(surface)) return
     renderer.getDrawingBufferSize(size)
-    if (size.x < 900) { uniforms.uMirrorTo.value.z = 0; return }
+    if (size.x < 900 && !whole) { uniforms.uMirrorTo.value.z = 0; return }
     const before = renderer.getRenderTarget()
     if (!asked) {
       // These same shaders, written for a buffer instead of the screen: built aside, while the water makes do without.
@@ -255,7 +243,7 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
     // Ripples hide a reflection one frame old, and the shader looks it up from where it was drawn.
     camera.getWorldDirection(gaze)
     rested = !rested && at.distanceToSquared(last) < 2.5 && gaze.dot(looked) > 0.9995
-    if (rested) return
+    if (rested && !whole) return
     last.copy(at)
     looked.copy(gaze)
     const width = Math.round(Math.min(720, size.x * 0.42)), tall = Math.round((width * size.y) / size.x)
