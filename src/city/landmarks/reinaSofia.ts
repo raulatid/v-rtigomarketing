@@ -17,7 +17,7 @@ import { lettering } from './romea'
 import { closer, type Local } from './santoDomingoKit'
 
 const STONE = paint(0xd3d0c8, 'ashlar'), WHITE = paint(0xdad7cf, 'plaster'), ROOF = paint(0x4b5156, 'metal'), CELLS = paint(0x101a2c, 'glow'), DARK = paint(0x2f3336, 'metal'), PAD = paint(0xa39c8d, 'plaster')
-const PAINTED = paint(0xb9b5aa, 'glow'), LIGHT = paint(0xbfe8c8, 'glow'), GREEN = paint(0x5fae3e, 'glow'), GREY = paint(0xb4b2aa, 'glow'), NET = paint(0x6b7075, 'rail'), RED = paint(0x8f2a22, 'plaster')
+const PAINTED = paint(0xe6e3da, 'plaster'), LIGHT = paint(0xbfe8c8, 'glow'), GREEN = paint(0x5fae3e, 'glow'), GREY = paint(0xb4b2aa, 'glow'), NET = paint(0x6b7075, 'rail'), RED = paint(0x8f2a22, 'plaster')
 
 /** The front to the river from west to east, the one to the avenue from south to north, and the way back. */
 const RIVER: readonly Point[] = [[615.8, 231.1], [641.8, 223.8], [664, 217.6], [672, 215.7], [679.6, 214.4], [684.3, 213.8], [693.1, 213.1], [703.9, 212.9], [707.8, 213], [718.9, 214]]
@@ -194,7 +194,7 @@ function helipad(m: Mason): void {
   closer(m, 1, () => {
     const inner = round(11.6, 28), outer = round(12.2, 28)
     inner.forEach((p, i) => { const q = inner[(i + 1) % 28]!, s = outer[(i + 1) % 28]!, t = outer[i]!; m.quad([p[0], y, p[1]], [q[0], y, q[1]], [s[0], y, s[1]], [t[0], y, t[1]], PAINTED) })
-    for (const [x, z] of round(13.4, 14)) m.turned(x, z, DECK, [[0.28, 0], [0.18, 0.3], [0, 0.34]], LIGHT, 4)
+    for (const [x, z] of round(13.4, 14)) { m.turned(x, z, DECK, [[0.24, 0], [0.24, 0.07], [0.15, 0.09]], DARK, 8); m.turned(x, z, DECK + 0.08, [[0.14, 0], [0.13, 0.10], [0.07, 0.17], [0, 0.18]], LIGHT, 8) }
     // The net leans out all round.
     for (const [a, b] of sides(ring)) { const l = m.at(a, b); m.quad([0, DECK - 0.4, 0], [l, DECK - 0.4, 0], [l, DECK + 0.5, 1.4], [0, DECK + 0.5, 1.4], NET) }
   })
