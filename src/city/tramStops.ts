@@ -158,7 +158,7 @@ export function buildStops(host: ExtraHost, out: Line, back: Line, stops: readon
     solids.computeBoundingSphere()
     const mesh = new THREE.InstancedMesh(handOver(solids), materials.prop, 1)
     mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(yaw).setPosition(x, PLATFORM, z))
-    mesh.frustumCulled = false
+    mesh.computeBoundingSphere()
     mesh.matrixAutoUpdate = false
     mesh.visible = false
     group.add(mesh)

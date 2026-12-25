@@ -13,6 +13,8 @@ const LEAST = { finger: 30, mouse: 15 } as const
 const GLOWS = 3
 /** Where one leaves the city from: metres from the tower at the most, how high, and how far ahead of where one was. */
 const GATE = { reach: 680, low: 130, high: 230, ahead: 110, look: 200 } as const
+/** Metres a second at which one goes past there: the flight over the vega begins from it, and until everything is here it goes on by itself. */
+export const DRIFT = 26
 
 export type Point = { x: number; y: number; z: number }
 /** Whether a house stands in the way of a line that goes far. `walls`: `wallList`, in `../cityWorker.ts`. */
@@ -58,7 +60,7 @@ export function farGate({ place, look, radius, height }: Pick<Far, 'place' | 'lo
     at: [x, y, z], look: [x + dx * GATE.look, y + ((look - y) / far) * GATE.look, z + dz * GATE.look], from: [-dx * 80, -14, -dz * 80],
     spot: { x: place.x, z: place.z, radius, height }, light: [1, 0.86, 0.62], sign: [1, 0.86, 0.62],
     // There is still all the vega to cross from there.
-    within: 2.4,
+    within: 2.1, drift: DRIFT,
   }
 }
 

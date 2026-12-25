@@ -44,6 +44,16 @@ describe('writing shaders', () => {
     expect(quick.targets).toEqual([mirror, mirror, mirror])
     expect(quick.target).toBeNull()
   })
+  it('waits for the shader it asked for, though the piece is drawn meanwhile with the one it had', async () => {
+    const programs = new Map<object, { isReady(): boolean }>(), properties = { get: (material: object) => ({ currentProgram: programs.get(material) }) }
+    let now = 0, most = 0
+    const asked: number[] = [], renderer = { getRenderTarget: () => null, setRenderTarget: () => {}, properties, compile(mesh: THREE.Mesh) { const at = now + 5; asked.push(at); most = Math.max(most, asked.filter((one) => one > now).length); programs.set(mesh.material as THREE.Material, { isReady: () => at <= now }) } } as unknown as THREE.WebGLRenderer
+    // The city goes on being drawn, and each piece with what it had for the screen.
+    const rest = async (): Promise<void> => { now += 1; for (const one of programs.keys()) programs.set(one, { isReady: () => true }) }
+    await writeShaders({ renderer, camera: new THREE.Camera(), rest }, pieces(6), new THREE.Scene(), new THREE.WebGLRenderTarget(4, 4))
+    expect(most).toBe(2)
+    expect(now).toBeGreaterThanOrEqual(15)
+  })
   it('does not wait for ever for a card that does not answer', async () => {
     const lost = card(Infinity)
     await writeShaders(lost.writer, pieces(2), new THREE.Scene())

@@ -9,6 +9,7 @@ import { COMMON, OUTPUT } from './glsl'
 import type { Shared } from './materials'
 import { buildMonteagudo } from './monteagudo'
 import { dusky } from './nightSky'
+import { ahead, inRuns } from './seen'
 import { buildSierra, PLAIN_AIR, sierraLamps } from './sierra'
 import { groundAt } from './sierraRelief'
 import type { Turns } from './turns'
@@ -23,6 +24,8 @@ const RANGES: readonly Range[] = [
 /** Where they are drawn: inside what the camera reaches, past the last house. */
 const DRAWN_AT = 3700
 const COLUMNS = 900
+/** Of them, how many are asked for together: what the eye has at its back is not. */
+const PIECE = 30
 
 const wave = (x: number, seed: number): number => {
   const i = Math.floor(x), t = x - i, s = t * t * (3 - 2 * t)
@@ -199,28 +202,33 @@ function lampField(): THREE.BufferGeometry {
 export function buildHorizon(shared: Shared, small = false): { group: THREE.Group; sierra: () => Turns<THREE.Group> } {
   const group = new THREE.Group()
   group.name = 'horizon'
-  const far: number[] = [], top: number[] = [], index: number[] = []
+  const far: number[] = [], top: number[] = [], index: number[] = [], pieces: { from: number; to: number; ways: number[] }[] = []
   RANGES.forEach((range, r) => {
     for (let i = 0; i <= COLUMNS; i += 1) {
       const bearing = (i / COLUMNS) * 360, a = (bearing * Math.PI) / 180, height = heightAt(range, bearing % 360, r * 13)
       const at = far.length / 4
       for (const y of [0, height * 0.4, height]) { far.push(Math.sin(a), -Math.cos(a), range.distance, y); top.push(height) }
+      if (i % PIECE === 0) pieces.push({ from: index.length, to: index.length, ways: [] })
+      const piece = pieces[pieces.length - 1]!
+      for (const one of i % PIECE || !i ? [piece] : [piece, pieces[pieces.length - 2]!]) one.ways.push(Math.sin(a), -0.05, -Math.cos(a), Math.sin(a), height / range.distance, -Math.cos(a))
       if (i === COLUMNS || height < 2) continue
       index.push(at, at + 3, at + 4, at, at + 4, at + 1, at + 1, at + 4, at + 5, at + 1, at + 5, at + 2)
+      piece.to = index.length
     }
   })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(top.length * 3), 3))
   geometry.setAttribute('aFar', new THREE.Float32BufferAttribute(far, 4))
   geometry.setAttribute('aTop', new THREE.Float32BufferAttribute(top, 1))
-  geometry.setIndex(index)
+  geometry.setIndex(new THREE.Uint32BufferAttribute(index, 1))
   // After the sky and before anything transparent; it hides behind every house without hiding any.
-  const add = (shape: THREE.BufferGeometry, vertexShader: string, fragmentShader: string, order: number, own: Record<string, THREE.IUniform> = {}): void => {
+  const add = (shape: THREE.BufferGeometry, vertexShader: string, fragmentShader: string, order: number, own: Record<string, THREE.IUniform> = {}): THREE.Mesh => {
     const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader, fragmentShader, side: THREE.DoubleSide, depthWrite: false }))
     mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
     mesh.renderOrder = order
     group.add(mesh)
+    return mesh
   }
   const ring: number[] = [], seam: number[] = []
   for (let i = 0; i <= 72; i += 1) {
@@ -233,7 +241,15 @@ export function buildHorizon(shared: Shared, small = false): { group: THREE.Grou
   plain.setIndex(seam)
   const uTowns = { value: townMap() }
   add(plain, PLAIN_VERTEX, PLAIN_FRAGMENT, 6, { uTowns })
-  add(geometry, VERTEX, FRAGMENT, 6.5)
+  inRuns(add(geometry, VERTEX, FRAGMENT, 6.5), (renderer, camera, runs) => {
+    let used = 0
+    for (const { from, to, ways } of pieces) {
+      if (from === to || !ahead(renderer, camera, ways)) continue
+      if (used && runs[used - 1] === from) runs[used - 1] = to
+      else { runs[used] = from; runs[used + 1] = to; used += 2 }
+    }
+    return used
+  })
   const lamps = new THREE.Points(lampField(), new THREE.ShaderMaterial({ uniforms: { uRatio: { value: 1 } }, vertexShader: LAMPS_VERTEX, fragmentShader: LAMPS_FRAGMENT, transparent: true, depthWrite: false }))
   lamps.frustumCulled = false
   lamps.renderOrder = 6.7

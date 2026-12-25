@@ -21,7 +21,7 @@
  */
 
 import { GOOGLE_ANALYTICS_ENABLED } from '../platform/buildFlags'
-import { subscribeConsent } from './consent'
+import { hasConsent, subscribeConsent } from './consent'
 
 export const MEASUREMENT_ID = 'G-G3W0LS6QEX'
 const SCRIPT_SRC = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`
@@ -71,9 +71,13 @@ function load() {
   document.head.appendChild(script)
 }
 
-/** Called once per document, by each entry. Loads on the first consenting record. */
-export function startGoogleAnalytics(): void {
+/**
+ * Called once per document, by each entry. Loads on the first consenting record: at once if it was stored, and `grace` milliseconds after
+ * the press if it has just been given, so that what the page is acting out on that very press does not stop for it.
+ */
+export function startGoogleAnalytics(grace = 0): void {
   if (!GOOGLE_ANALYTICS_ENABLED) return
+  let stored = true
   subscribeConsent((record) => {
     const scope = window as unknown as Scope
     const granted = record !== null && record.analytics
@@ -84,6 +88,9 @@ export function startGoogleAnalytics(): void {
     }
     if (loaded) return
     loaded = true
-    load()
+    if (stored || !grace) load()
+    // Taken back meanwhile, nothing has been loaded and it may still be.
+    else window.setTimeout(() => { if (hasConsent('analytics')) load(); else loaded = false }, grace)
   })
+  stored = false
 }

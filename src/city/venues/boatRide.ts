@@ -89,13 +89,17 @@ export const openBoat: OpenVenue<never> = async (host) => {
   await host.warm(trial)
   // What the river and its tank draw for themselves is new to the card too: one in each picture, and while nobody is writing.
   const press = Press.for(renderer)
-  await press.send(async () => {
-    for (const mesh of [boat, banks.group, vaults].flatMap((one) => kinds(one))) {
+  for (const mesh of [boat, banks.group, vaults].flatMap((one) => kinds(one))) {
+    await host.covered()
+    await press.send(async () => {
       await press.clear(frame)
       renderer.setRenderTarget(page)
       try { send(renderer, camera, mesh) } finally { renderer.setRenderTarget(null) }
       await frame()
-    }
+    })
+  }
+  await host.covered()
+  await press.send(async () => {
     await press.clear(frame)
     tank.step(1 / 60, 0, 0, 0, 0, 0)
     tank.begin()

@@ -49,3 +49,18 @@ describe('sending ahead', () => {
     said.mockRestore()
   })
 })
+
+describe('what is only for whoever comes down', () => {
+  it('waits for its moment before each piece, and is in the city when all of it has been sent', async () => {
+    const sent: string[] = [], scene = new THREE.Scene(), joined = vi.fn()
+    const renderer = Object.assign(cardThat((object) => { sent.push(object.name) }), { properties: { get: () => ({}) }, compile() {}, getRenderTarget: () => null, setRenderTarget() {} })
+    const arrivals = createArrivals({ renderer, camera, scene, pause: async () => {}, joined }, [])
+    const object = new THREE.Group().add(...['lamp', 'rail'].map((name) => Object.assign(new THREE.Mesh(), { name })))
+    const turns: (readonly [number, boolean])[] = []
+    await arrivals.later(() => ({ object }), async () => { turns.push([sent.length, scene.children.includes(object)]) })
+    expect(turns).toEqual([[0, false], [1, false]])
+    expect(sent).toEqual(['lamp', 'rail'])
+    expect(scene.children).toContain(object)
+    expect(joined).toHaveBeenCalledOnce()
+  })
+})

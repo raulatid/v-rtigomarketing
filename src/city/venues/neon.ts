@@ -43,7 +43,8 @@ export function blow(glass: Glass, line: readonly Spot[], x: number): void {
       skin.push(-dy * Math.cos(a), dx * Math.cos(a), Math.sin(a))
     }
     if (!i) return
-    for (let k = 0; k < SIDES; k += 1) { const j = (k + 1) % SIDES, a = first + (i - 1) * SIDES; index.push(a + k, a + SIDES + j, a + SIDES + k, a + k, a + j, a + SIDES + j) }
+    // Not the three behind: a word always faces whoever reads it.
+    for (let k = 0; k < SIDES / 2; k += 1) { const j = (k + 1) % SIDES, a = first + (i - 1) * SIDES; index.push(a + k, a + SIDES + j, a + SIDES + k, a + k, a + j, a + SIDES + j) }
   })
   // Both ends closed, with a tip.
   for (const [i, s] of [[0, -1], [n - 1, 1]] as const) {

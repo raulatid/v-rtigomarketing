@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { City } from '../city/createCity'
 import { useAirControls } from './useAirControls'
 
-const air = { turn: vi.fn(), zoom: vi.fn(), pan: vi.fn(), over: vi.fn(() => 'services'), away: vi.fn(), visit: vi.fn(), point: vi.fn(), worth: vi.fn(() => false), back: vi.fn(() => true) }
+const air = { turn: vi.fn(), zoom: vi.fn(), pan: vi.fn(), over: vi.fn(() => 'services'), press: vi.fn(), away: vi.fn(), visit: vi.fn(), point: vi.fn(), worth: vi.fn(() => false), back: vi.fn(() => true) }
 const visits = { id: null as string | null, turn: vi.fn(), release: vi.fn(), press: vi.fn(), over: vi.fn(), go: vi.fn(), leave: vi.fn(), grab: vi.fn(() => false), pull: vi.fn(), key: vi.fn((_: string) => false), loose: vi.fn(), zoom: vi.fn(() => false) }
 const city = { air, visits } as unknown as City, enter = vi.fn()
 let surface: HTMLElement, root: Root
@@ -27,6 +27,18 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); vi.clearAllMocks() })
 
 describe('Murcia under a finger', () => {
+  it('begins what is under it as it comes down, and thinks no more of it if it was a drag', () => {
+    send('pointerdown', 100, 100, 0)
+    expect(air.press).toHaveBeenCalledOnce()
+    expect(air.away).not.toHaveBeenCalled()
+    send('pointermove', 160, 100, 40)
+    expect(air.away).toHaveBeenCalledOnce()
+    send('pointerup', 160, 100, 90)
+    expect(enter).not.toHaveBeenCalled()
+    // Nor with a mouse, that has been over it before.
+    send('pointerdown', 100, 100, 200, 'mouse', 3)
+    expect(air.press).toHaveBeenCalledOnce()
+  })
   it('opens a building with a tap that trembles', () => {
     send('pointerdown', 100, 100, 0)
     for (const [x, y] of [[104, 97], [99, 104], [105, 102], [101, 108]]) send('pointermove', x!, y!, 40)

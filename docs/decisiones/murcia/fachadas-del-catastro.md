@@ -30,4 +30,4 @@ Cambia su línea en `fachadas.jsonl` y ejecuta `facades.py <carpeta de murcia.bi
 
 ## Afecta a
 
-`scripts/murcia-city/facades.py`, `src/city/facades.ts`, `WALL_FRAGMENT` en `src/city/glsl.ts`, `src/city/street.ts`.
+`scripts/murcia-city/facades.py`, `src/city/facades.ts`, `FAR_WALL_FRAGMENT` en `src/city/glsl.ts`, `src/city/street.ts`.

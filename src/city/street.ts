@@ -5,7 +5,7 @@ import { Facade } from './facades'
 import { GROUND_FLOOR, STOREY, WALL_FIELDS } from './format'
 import { DYKE } from './grounds'
 import type { Materials, Shared } from './materials'
-import { Crowd, Places } from './nearField'
+import { Crowd, Places, Sight } from './nearField'
 import { box, lathe, own, ownBars, part, rod, tube, weld } from './shape'
 import { buildTrees, type Planted } from './trees'
 import type { Made, Turns } from './turns'
@@ -13,24 +13,31 @@ import type { Made, Turns } from './turns'
 const IRON = [0.018, 0.022, 0.022] as const
 const WARM = [1, 0.66, 0.34] as const
 
-/** The trees as they are seen from the air; and `nearby`, for later, all that is modelled for whoever comes down among the houses. */
+/**
+ * The trees as they are seen from the air; and for later, what is modelled for whoever comes down among the houses: `nearby`, what hangs
+ * from them and the lamps, and `leaves`, the trees themselves.
+ */
 export function buildStreet(data: CityData, materials: Materials, shared: Shared, small: boolean, planted: Planted) {
   const trees = buildTrees(data, materials, shared, small, planted)
   let hang: Made<typeof hangings> | null = null
   return {
     group: trees.group,
+    trunks: trees.trunks,
+    leaves: { object: trees.nearby, update: trees.join },
+    /** Somebody is close enough to a tree for its picture to be too little. */
+    get wanted(): boolean { return trees.wanted },
     *nearby(): Turns<THREE.Group> {
       hang = yield* hangings(data, materials, small)
-      return hang.group.add(trees.nearby)
+      return hang.group
     },
     update(eye: THREE.Vector3, camera?: THREE.Camera): void {
       trees.update(eye, camera)
-      hang?.update(eye)
+      hang?.update(eye, camera)
     },
   }
 }
 
-function* hangings(data: CityData, materials: Materials, small: boolean): Turns<{ group: THREE.Group; update: (eye: THREE.Vector3) => void }> {
+function* hangings(data: CityData, materials: Materials, small: boolean): Turns<{ group: THREE.Group; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void }> {
   const group = new THREE.Group()
   const reach = small ? 0.7 : 1
 
@@ -141,24 +148,30 @@ function* hangings(data: CityData, materials: Materials, small: boolean): Turns<
   const all = [masts, lanterns, pairs, ...fronts, ...grilles]
   for (const crowd of all) group.add(crowd.mesh)
 
-  let lastX = Infinity, lastZ = Infinity, empty = false
-  const update = (eye: THREE.Vector3): void => {
-    if (Math.hypot(eye.x - lastX, eye.z - lastZ) < 7 || (empty && eye.y > 45)) return
-    empty = eye.y > 45
-    lastX = eye.x
-    lastZ = eye.z
-    const high = eye.y > 45
+  // Of those round the eye, only the ones ahead: in a street the others were nine in ten, and a third of all that was drawn.
+  const last = new THREE.Vector3(Infinity, 0, 0), sight = new Sight(9, 3)
+  let empty = false, lens = 0
+  const update = (eye: THREE.Vector3, camera?: THREE.Camera): void => {
+    const high = eye.y > 45, zoom = camera ? camera.projectionMatrix.elements[0]! : 0
+    if (high ? empty : eye.distanceToSquared(last) < sight.metres ** 2 && !sight.turned(camera) && zoom > lens * 0.98) return
+    empty = high
+    last.copy(eye)
+    lens = zoom
+    sight.look(camera)
     for (const crowd of all) crowd.start()
-    const { x, z } = eye
+    const { x, y, z } = eye
     if (!high) {
       lamps.around(x, z, 0, 170 * reach, (o) => {
         const d = data.lamps
+        if (!sight.sees(d[o]!, 4.3, d[o + 1]!, 5, Math.hypot(d[o]! - x, y, d[o + 1]! - z))) return
         const yaw = Math.atan2(d[o + 2]!, d[o + 3]!)
         if (d[o + 4] === 2) pairs.add(d[o]!, DYKE, d[o + 1]!, yaw)
         else (d[o + 4] === 0 ? masts : lanterns).add(d[o]!, 0, d[o + 1]!, yaw)
       })
       balconies.around(x, z, 0, 80 * reach, (o) => {
-        const d = balconies.data, kind = d[o + 5]!, tone = painted[d[o + 6]! + (kind > 3 ? 0 : 1)]!
+        const d = balconies.data
+        if (!sight.sees(d[o]!, d[o + 2]! + 1.3, d[o + 1]!, d[o + 4]! + 1.8, Math.hypot(d[o]! - x, d[o + 2]! - y, d[o + 1]! - z))) return
+        const kind = d[o + 5]!, tone = painted[d[o + 6]! + (kind > 3 ? 0 : 1)]!
         fronts[kind]!.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, tone)
         grilles[kind]?.add(d[o]!, d[o + 2]!, d[o + 1]!, d[o + 3]!, d[o + 4]!, 1, 1, tone)
       })

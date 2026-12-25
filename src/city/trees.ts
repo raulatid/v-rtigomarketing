@@ -158,6 +158,10 @@ function survey(data: CityData): Float32Array {
 
 /** Leaves go after the ground: each time one goes back to them, the card has to finish with all that is behind. */
 const LEAVES = 1.5
+/** Of the distance at which a tree gives way to its picture, from where it may be fading (`vSheet` in `crownsShader.ts`), and a hair to spare. */
+const FADES = 0.94 * 0.995
+/** Of the distance at which a tree takes the place of its picture, where the picture begins to be missed: from the air there is always one tree a little nearer than that. */
+const STRETCHED = 0.75
 
 /** A crowd whose instances are twelve numbers instead of a matrix. */
 class Grove {
@@ -165,6 +169,7 @@ class Grove {
   readonly solid: THREE.Mesh<THREE.InstancedBufferGeometry> | null = null
   private readonly buffer: THREE.InstancedInterleavedBuffer
   private used = 0
+  private fading = 0
   /** `solid`: the same trees again with another material, for what has no holes: a geometry of its own, or the first corners of the other. */
   constructor(source: THREE.BufferGeometry, material: THREE.Material, private readonly capacity: number, solid?: { material: THREE.Material; part: THREE.BufferGeometry | number }) {
     const geometry = new THREE.InstancedBufferGeometry()
@@ -181,13 +186,26 @@ class Grove {
     const whole = new THREE.InstancedBufferGeometry(), { part } = solid
     whole.index = typeof part === 'number' ? source.index : part.index
     for (const [name, attribute] of Object.entries(geometry.attributes)) whole.setAttribute(name, attribute)
-    if (typeof part === 'number') whole.setDrawRange(0, part)
+    if (typeof part === 'number') {
+      whole.setDrawRange(0, part)
+      geometry.setDrawRange(part, Infinity)
+      // The bark and the hearts, that the solid one leaves out of those that are fading. Drawn here for all of them, the card worked them out twice.
+      const wide = source.index!.array instanceof Uint32Array
+      this.mesh.onAfterRender = (renderer) => {
+        if (!this.fading) return
+        const gl = renderer.getContext() as WebGL2RenderingContext
+        gl.drawElementsInstanced(gl.TRIANGLES, part, wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0, this.fading)
+        renderer.info.update(part, gl.TRIANGLES, this.fading)
+      }
+    }
     this.solid = new THREE.Mesh(whole, solid.material)
     this.solid.frustumCulled = this.solid.matrixAutoUpdate = false
   }
-  start(): void { this.used = 0 }
-  add(rows: Float32Array, from: number): void {
+  start(): void { this.used = this.fading = 0 }
+  /** `fading`: it may be, before they are dealt out again. Those go in before any other. */
+  add(rows: Float32Array, from: number, fading = false): void {
     if (this.used >= this.capacity) return
+    if (fading) this.fading += 1
     const to = this.buffer.array as Float32Array
     for (let i = 0, at = this.used * FIELDS; i < FIELDS; i += 1) to[at + i] = rows[from + i]!
     this.used += 1
@@ -208,76 +226,115 @@ class Grove {
 export function plant(materials: Materials, shared: Shared, small: boolean) {
   const painted = paintBoughs(small ? 256 : 512, small ? 192 : 384), grown = grow()
   shared.uLeaves.value = painted.flat
-  const zoom = { value: 1700 }, uniforms = { ...materials.leaf.uniforms, ...kindsOf(grown), uBoughs: { value: painted.boughs }, uZoom: zoom }
+  const zoom = { value: 1700 }, alone = { value: 1 }
+  const uniforms = { ...materials.leaf.uniforms, ...kindsOf(grown), uBoughs: { value: painted.boughs }, uZoom: zoom, uMid: { value: 0 }, uAlone: alone }
   // Leaves are cut by the samples of each pixel instead of all or nothing. The canvas must stay
   // opaque: its alpha adds up, and it is full already.
   const cut: THREE.ShaderMaterialParameters = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }
-  return { painted, grown, zoom, uniforms, cut, far: farMaterial(grown, uniforms, small, cut) }
+  return { painted, grown, zoom, alone, uniforms, cut, far: farMaterial(grown, uniforms, small, cut) }
 }
 export type Planted = ReturnType<typeof plant>
 
-/** `nearby`: the ones with leaves, and the grass; nobody sees them from the air. */
-export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown, zoom, uniforms, cut, far }: Planted): { group: THREE.Group; nearby: THREE.Group; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
-  const group = new THREE.Group(), nearby = new THREE.Group()
-  const variant = (defines: Record<string, string>): THREE.ShaderMaterial => {
+/**
+ * `trunks`: what a palm stands on, under its picture. `nearby`: the ones with leaves, and the grass; nobody sees them from the air,
+ * and until somebody comes down (`wanted`) and they are there (`join`), the pictures stand for them however near.
+ */
+export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown, zoom, alone, uniforms, cut, far }: Planted): { group: THREE.Group; trunks: THREE.Group; nearby: THREE.Group; readonly wanted: boolean; join: () => void; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
+  const group = new THREE.Group(), trunks = new THREE.Group(), nearby = new THREE.Group()
+  /** `mid`: those with fewer leaves. It is not a shader of its own: two kinds were five, and each stops the picture the first time. */
+  const variant = (defines: Record<string, string>, mid = 0): THREE.ShaderMaterial => {
     const material = new THREE.ShaderMaterial({ ...('SOLID' in defines ? {} : cut), side: THREE.DoubleSide, vertexShader: CROWN_VERTEX, fragmentShader: CROWN_FRAGMENT, defines })
-    material.uniforms = uniforms
+    material.uniforms = mid ? { ...uniforms, uMid: { value: mid } } : uniforms
     return material
   }
-  const close = variant({}), middle = variant({ MID: '' }), closeSolid = variant({ SOLID: '' }), middleSolid = variant({ MID: '', SOLID: '' }), { rim, middle: core } = card()
+  const close = variant({}), middle = variant({}, 1), closeSolid = variant({ SOLID: '' }), middleSolid = variant({ SOLID: '' }, 1), { rim, middle: core } = card()
   close.addEventListener('dispose', () => painted.boughs.dispose())
   const rows = survey(data), total = rows.length / FIELDS
   const near = grown.map(({ near: whole, solid }) => new Grove(whole, close, 160, { material: closeSolid, part: solid[0] })), mid = grown.map(({ mid: some, solid }) => new Grove(some, middle, 420, { material: middleSolid, part: solid[1] }))
   const lights = grown.map(({ bulbs }) => bulbs && new Grove(bulbs, close, 160))
-  const pictures = new Grove(rim, far.material, total, { material: far.solid, part: core }), poles = new Grove(pole(), variant({ MID: '', POLE: '' }), total)
+  const pictures = new Grove(rim, far.material, total, { material: far.solid, part: core }), poles = new Grove(pole(), variant({ POLE: '' }, 1), total)
   // The camera has them taken before it first draws one.
   pictures.mesh.onBeforeRender = pictures.solid!.onBeforeRender = (renderer) => far.develop(renderer)
   materials.sparing.begin(pictures.solid!, far.solid, far.material)
-  const all = [...near, ...mid, ...lights.filter((one) => one !== null), poles, pictures]
-  for (const grove of all) (grove === pictures ? group : nearby).add(grove.mesh, ...(grove.solid ? [grove.solid] : []))
+  const leafy = [...near, ...mid, ...lights.filter((one) => one !== null)], all = [...leafy, poles, pictures]
+  for (const grove of all) (grove === pictures ? group : grove === poles ? trunks : nearby).add(grove.mesh, ...(grove.solid ? [grove.solid] : []))
   const lawn = buildLawn(data, uniforms)
   nearby.add(lawn.group)
 
   const last = new THREE.Vector3(Infinity, 0, 0), sight = new Sight()
   const by = (a: readonly [number, number], b: readonly [number, number]): number => a[0] - b[0]
-  /** Metres the eye may go before they are dealt out again. */
+  /** Metres the eye may go before those with leaves are dealt out again. */
   const ROOM = 7
+  /**
+   * The pictures of all the others have more room, or turning the city sorted thousands of them in every other picture. The card leaves out by itself
+   * those out of sight (`FAR_VERTEX`). `wide`: how many metres of it; `about`: those that may have leaves before they are dealt out again.
+   */
+  const dealt = new THREE.Vector3(Infinity, 0, 0), ZOOM = 1.1, about: number[] = [], rimmed = new Uint32Array(total), whole = new Uint32Array(total), around = new Sight(15)
+  let wide = 0, dealtAt = 1, dealtFrom = 0, wanted = false
+  /** From the street, houses hide most of what is far; from the air, nothing does. */
+  const reaches = (eye: THREE.Vector3): number => (eye.y > 45 ? 1500 : small ? 300 : 420)
+  const deal = (eye: THREE.Vector3, scale: number, camera?: THREE.Camera): void => {
+    dealt.copy(eye)
+    dealtAt = scale
+    around.metres = wide = ROOM + Math.min(60, Math.max(0, eye.y) * 0.45)
+    around.look(camera)
+    const most = (dealtFrom = reaches(eye)) + wide
+    let edges = 0, cores = 0
+    about.length = 0
+    pictures.start()
+    poles.start()
+    for (let o = 0, i = 0; o < rows.length; o += FIELDS, i += 1) {
+      const dx = rows[o]! - eye.x, dz = rows[o + 1]! - eye.z, flat = dx * dx + dz * dz
+      if (flat > most * most) continue
+      const height = rows[o + 5]!, kind = rows[o + 6]!, tall = Math.max(height, 2 * rows[o + 4]!), d = Math.sqrt(flat + (eye.y - height * 0.6) ** 2)
+      // Both measures as in `crownsShader.ts`: there the one fades as the other comes in.
+      const turns = (scale * tall) / TURNS
+      if (!around.sees(rows[o]!, height / 2, rows[o + 1]!, tall / 2, d)) continue
+      if (d < turns * ZOOM + ROOM + wide) about.push(o)
+      if (!alone.value && d < (turns * 0.86) / ZOOM - wide) continue
+      if (kind === PALM) poles.add(rows, o)
+      // Far enough, a picture is all middle: the card is not given a rim to work out and throw away, which was three in four of the triangles.
+      const key = Math.round(d * 8) * 65536 + i
+      if (grown[kind]!.core[0] === 0 || (d - wide) * TURNS < WHOLE * 1.03 * ZOOM * scale * tall) rimmed[edges++] = key
+      else whole[cores++] = key
+    }
+    // The nearest first: what they hide is not painted.
+    for (const one of rimmed.subarray(0, edges).sort()) pictures.add(rows, (one % 65536) * FIELDS)
+    for (const one of whole.subarray(0, cores).sort()) pictures.add(rows, (one % 65536) * FIELDS)
+    pictures.finish(edges)
+    poles.finish()
+  }
   const update = (eye: THREE.Vector3, camera?: THREE.Camera): void => {
     const scale = camera ? (shared.uHeight.value * camera.projectionMatrix.elements[5]!) / 2 : 1700
     lawn.update(eye, camera)
-    if (eye.distanceToSquared(last) < ROOM * ROOM && !sight.turned(camera) && Math.abs(scale / zoom.value - 1) < 0.02) return
+    const again = eye.distanceToSquared(dealt) > wide * wide || Math.max(scale / dealtAt, dealtAt / scale) > ZOOM * 0.98 || reaches(eye) !== dealtFrom || around.turned(camera)
+    if (again) deal(eye, scale, camera)
+    else if (eye.distanceToSquared(last) < ROOM * ROOM && !sight.turned(camera) && Math.abs(scale / zoom.value - 1) < 0.02) return
     last.copy(eye)
     zoom.value = scale
     sight.look(camera)
-    for (const grove of all) grove.start()
-    // From the street, houses hide most of what is far; from the air, nothing does.
-    const most = eye.y > 45 ? 1500 : small ? 300 : 420
-    const front: [number, number][] = [], back: [number, number][] = [], off: [number, number][] = []
-    for (let o = 0; o < rows.length; o += FIELDS) {
-      const dx = rows[o]! - eye.x, dz = rows[o + 1]! - eye.z, flat = dx * dx + dz * dz
-      if (flat > most * most) continue
-      const radius = rows[o + 4]!, height = rows[o + 5]!, kind = rows[o + 6]!, d = Math.sqrt(flat + (eye.y - height * 0.6) ** 2)
-      if (!sight.sees(rows[o]!, height / 2, rows[o + 1]!, Math.max(radius, height / 2), d)) continue
-      // Both measures as in `crownsShader.ts`: there the one fades as the other comes in.
-      const turns = (scale * Math.max(height, 2 * radius)) / TURNS
-      if (d > turns * 0.86 - ROOM) { off.push([d, o]); if (kind === PALM) poles.add(rows, o) }
-      if (d > turns + ROOM) continue
+    for (const grove of leafy) grove.start()
+    const front: [number, number][] = [], back: [number, number][] = []
+    for (const o of about) {
+      const radius = rows[o + 4]!, height = rows[o + 5]!, kind = rows[o + 6]!, d = Math.hypot(rows[o]! - eye.x, rows[o + 1]! - eye.z, eye.y - height * 0.6)
+      if (d > (scale * Math.max(height, 2 * radius)) / TURNS + ROOM || !sight.sees(rows[o]!, height / 2, rows[o + 1]!, Math.max(radius, height / 2), d)) continue
+      wanted ||= d * TURNS < scale * Math.max(height, 2 * radius) * STRETCHED
       if (grown[kind]!.card * radius * scale > 46 * Math.sqrt(KEPT) * (d - ROOM)) front.push([d, o])
       else back.push([d, o])
     }
-    // The nearest first: what they hide is not painted.
-    for (const [list, groves] of [[front.sort(by), near], [back.sort(by), mid]] as const) for (const [, o] of list) {
+    for (const [list, groves] of [[front.sort(by), near], [back.sort(by), mid]] as const) for (const late of [true, false]) for (const [d, o] of list) {
+      if (d + ROOM > ((scale * Math.max(rows[o + 5]!, 2 * rows[o + 4]!)) / TURNS) * FADES !== late) continue
       const kind = rows[o + 6]!
-      groves[kind]!.add(rows, o)
+      groves[kind]!.add(rows, o, late)
       if (rows[o + 7]! % 2) lights[kind]?.add(rows, o)
     }
-    // Far enough, a picture is all middle: the card is not given a rim to work out and throw away, which was three in four of the triangles.
-    const rimmed = ([d, o]: readonly [number, number]): boolean => grown[rows[o + 6]!]!.core[0] === 0 || (d - ROOM) * TURNS < WHOLE * 1.03 * scale * Math.max(rows[o + 5]!, 2 * rows[o + 4]!)
-    off.sort(by)
-    let holed = 0
-    for (const one of off) if (rimmed(one)) { pictures.add(rows, one[1]); holed += 1 }
-    for (const one of off) if (!rimmed(one)) pictures.add(rows, one[1])
-    for (const grove of all) grove.finish(grove === pictures ? holed : undefined)
+    for (const grove of leafy) grove.finish()
   }
-  return { group, nearby, update }
+  /** Those with leaves are in the city: no picture stands for one of them any more. */
+  const join = (): void => {
+    if (!alone.value) return
+    alone.value = 0
+    dealt.x = Infinity
+  }
+  return { group, trunks, nearby, get wanted() { return wanted }, join, update }
 }

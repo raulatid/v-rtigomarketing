@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {
   BANK_VERTEX, BULB_FRAGMENT, BULB_VERTEX, FAR_WALL_FRAGMENT, GROUND_FRAGMENT,
-  GROUND_VERTEX, LEAF_FRAGMENT, LEAF_VERTEX, MONUMENT_FRAGMENT, MONUMENT_VERTEX, PROP_FRAGMENT, PROP_VERTEX, ROOF_FRAGMENT, ROOF_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SNOW_FRAGMENT, SNOW_VERTEX, TRACK_FRAGMENT, TRACK_VERTEX, WALL_FRAGMENT,
+  GROUND_VERTEX, LEAF_FRAGMENT, LEAF_VERTEX, MONUMENT_FRAGMENT, MONUMENT_VERTEX, PROP_FRAGMENT, PROP_VERTEX, ROOF_FRAGMENT, ROOF_VERTEX, SKY_FRAGMENT, SKY_VERTEX, SNOW_FRAGMENT, SNOW_VERTEX, TRACK_FRAGMENT, TRACK_VERTEX,
   WALL_VERTEX, WATER_FRAGMENT,
 } from './glsl'
 import { paintFolk } from './folk'
@@ -52,7 +52,6 @@ export function createMaterials(shared: Shared, lite = false) {
   }
   /** For the tiles that begin where nothing hung on a front can be told any more; and in LITE, a phone's city, for all of them: one short program, and the long ones never built. */
   const distantWall = make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide, defines: lite ? { DISTANT: '', LITE: '' } : { DISTANT: '' } })
-  const wall = lite ? distantWall : make(WALL_VERTEX, WALL_FRAGMENT, { side: THREE.DoubleSide })
   const farWall = lite ? distantWall : make(WALL_VERTEX, FAR_WALL_FRAGMENT, { side: THREE.DoubleSide })
   // Nobody ever sees a street or a roof from underneath: half of their triangles stop here.
   const farGround = make(GROUND_VERTEX, GROUND_FRAGMENT)
@@ -63,7 +62,7 @@ export function createMaterials(shared: Shared, lite = false) {
   const monumentFar = make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { side: THREE.DoubleSide, defines: { SOLID: '', DISTANT: '' } })
   /** Railings, balusters and hedges. */
   const laced = (defines: Record<string, string>): THREE.ShaderMaterial => make(MONUMENT_VERTEX, MONUMENT_FRAGMENT, { ...LACED, defines: { ...LACED.defines, ...defines } })
-  wall.addEventListener('dispose', () => shared.uFolk.value.dispose())
+  farWall.addEventListener('dispose', () => shared.uFolk.value.dispose())
   return {
     prop: prop({}),
     railing: Object.assign(prop({ RAILING: '' }), { transparent: true }),
@@ -75,8 +74,7 @@ export function createMaterials(shared: Shared, lite = false) {
     bulb: make(BULB_VERTEX, BULB_FRAGMENT, {
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     }),
-    wall,
-    /** The same walls, for the streets too far off to tell what is in a window (`scenery.ts` shares them out). */
+    /** The houses: `distantWall` for the streets too far off to tell what hangs from a front (`scenery.ts` shares them out). */
     farWall, distantWall,
     roof: make(ROOF_VERTEX, ROOF_FRAGMENT),
     rooftop: rooftopMaterial({ ...shared }),
@@ -85,6 +83,7 @@ export function createMaterials(shared: Shared, lite = false) {
     /** Paint and iron, a hair over the asphalt. */
     mark: make(GROUND_VERTEX, GROUND_FRAGMENT, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     track: make(TRACK_VERTEX, TRACK_FRAGMENT, {
+      uniforms: { uFaded: { value: lite ? new THREE.Vector2(200, 330) : new THREE.Vector2(180, 480) } },
       side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
       blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
     }),

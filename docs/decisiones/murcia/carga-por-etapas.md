@@ -128,3 +128,18 @@ Primera visita en un M1, trece segundos desde que abre, vueltas alternas de las 
 
 Se descartó repartir la talla de los monumentos en dos trabajadores: ahorra un 40 % de esa talla, pero solo la espera quien
 vuelve, y una décima como mucho.
+
+## Lo que solo se ve de cerca espera a que alguien baje (25-12-2026)
+
+Los sombreadores más largos de la ciudad son los de los árboles con hojas y los de la piedra de cerca. Desde el aire no se
+dibuja nada con ellos, y aun así se estrenaban todos en los primeros veinte segundos de cada visita, a 50 o 170 ms el parón.
+
+- **`closer()` los trae cuando hacen falta**: alguien tiene un árbol o un muro lo bastante cerca (`wanted` en `trees.ts` y en `Beside`), o apoya la mano en un sitio al que se entra. Entre pieza y pieza espera a que se suelte la ciudad, y nunca con alguien volando o dentro de un sitio.
+- **Hasta entonces, la foto de cada árbol hace de árbol también de cerca** (`uAlone`). Antes la foto se desvanecía al acercarse hubiera llegado el árbol o no, y quien bajaba pronto encontraba las plazas vacías.
+- **Las farolas y las barandillas son cortas** y van en ratos muertos: pasados 20 segundos y sin dedo ni ratón encima.
+- **Los árboles de media distancia no tienen sombreador propio**: son el de cerca con menos hojas (`uMid`). Cinco programas pasan a tres.
+- **Ninguna espera tiene reloj propio.** `when()` pregunta en cada imagen de la ciudad y se olvida con ella: un `requestAnimationFrame` pendiente en una pestaña escondida la retendría en memoria después de soltarla.
+- De paso se arregló que las palmeras no tenían tronco desde lejos: su sombreador lo descartaba justo cuando la copa pasaba a ser una foto.
+
+**Se ha roto si** al bajar a la calle los árboles son planos pasados un par de segundos sin tocar nada (`closer` no ha acabado), o si al
+abrir y sin acercarse a nada se escribe un programa con `uBoughs` (`wanted` se enciende desde el aire).

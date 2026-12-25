@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { Landmark } from '.'
 import type { Afar } from './joined'
-import { refine, stand, type Stones } from './raise'
+import { type Finer, finer, stand, type Stones } from './raise'
 
 /** Metres at which what the plain one leaves out (`FAINT`, in `mason.ts`) would take a point and a half of the screen. */
 const NEAR = 260
@@ -42,12 +42,18 @@ export class AfarLandmarks {
     })
   }
 
-  place(one: Landmark): void {
-    const i = this.meshes.findIndex(({ name }) => name === one.name)
-    refine(this.meshes[i]!, one)
-    this.came[i] = true
-    // The river may have chosen what it reflects by now.
-    this.meshes[i]!.layers.mask |= this.whole.layers.mask
+  /** One with its detail, that is not chosen until `swap` says that it may be. */
+  finer(one: Landmark): Finer {
+    const i = this.meshes.findIndex(({ name }) => name === one.name), { aside, swap } = finer(this.meshes[i]!, one)
+    return {
+      aside,
+      swap: () => {
+        swap()
+        this.came[i] = true
+        // The river may have chosen what it reflects by now.
+        this.meshes[i]!.layers.mask |= this.whole.layers.mask
+      },
+    }
   }
 
   /** Which of the two each is drawn as from here. */

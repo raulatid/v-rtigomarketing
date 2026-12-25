@@ -26,8 +26,8 @@ const spot = (): TrackSpot => ({ x: 0, z: 0, dx: 0, dz: 1, y: 0 })
 
 /** Chooses what is seen of the tram for the camera that is drawing: three asks this of a `LOD`, and of nothing else. */
 class Stage extends THREE.LOD {
-  constructor(private readonly deal: (eye: THREE.Vector3) => void) { super() }
-  override update(camera: THREE.Camera): void { this.deal(camera.position) }
+  constructor(private readonly deal: (eye: THREE.Vector3, camera: THREE.Camera) => void) { super() }
+  override update(camera: THREE.Camera): void { this.deal(camera.position, camera) }
 }
 
 interface Running extends Tram { stops: readonly number[]; next: number; wait: number; patience: number }
@@ -142,10 +142,10 @@ export function* buildTram(host: ExtraHost, cars: readonly Car[] = []): Turns<Ex
   }
 
   let clock = 0
-  const object = new Stage((eye) => {
+  const object = new Stage((eye, camera) => {
     way.near(eye)
     stops.near(eye, clock)
-    trains.deal(trams, eye)
+    trains.deal(trams, eye, camera)
   })
   object.name = 'tram'
   object.add(way.group, trains.group, stops.group)

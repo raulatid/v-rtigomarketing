@@ -9,8 +9,10 @@ import '../styles.css'
 
 prefersReducedMotion()
 followVersions()
-startVercelInsights()
-startGoogleAnalytics()
+/** Milliseconds from the press on the cookie notice: its sweet is on its way to the corner until then, and the city under it does not stop. */
+const GRACE = 3000
+startVercelInsights(GRACE)
+startGoogleAnalytics(GRACE)
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('[home] #root not found in index.html')

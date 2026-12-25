@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { intoBlocks } from './blocks'
 import type { CityData } from './cityWorker'
+import { LENS } from './glsl'
 import { LAID, OLD_BRIDGE, SLOPE } from './grounds'
 import { beside, CUTTINGS, DEEP, HALF, lengths, sunk } from './landmarks/underpassPlan'
 import type { Materials } from './materials'
@@ -18,18 +19,16 @@ const LEVEL = -0.13, ASPHALT = 0, KERB = 5, PAINT = 6, IRON = 7
 /**
  * How far each thing is still drawn, in metres, through the lens of the first picture. The roadway itself, from anywhere;
  * then the zebras, whose bars are half a metre wide; then the lines, a hand wide and half a point of the screen from there;
- * and the iron covers, dark on dark.
+ * and the iron covers, dark on dark. The shader lets each fade away before it is left out: `GROUND_VERTEX`.
  */
-const REACH = [Infinity, 1100, 420, 180] as const, LENS = 2.36
+const REACH = [Infinity, 1100, 420, 180] as const
 const ALWAYS = 0, BROAD = 1, LINE = 2, SMALL = 3
-/** Where the shader has already let the tracks of the traffic fade away: `TRACK_FRAGMENT`. A telephone gives them up sooner. */
-const FADED = 480, FADED_SMALL = 330
 /** Side of what is drawn or not, in metres; and how long a painted line is at most, or no block would hold it. */
 const BLOCK_SIDE = 64, LONGEST = 60
 
 class Sheet {
   readonly position: number[] = []
-  /** What each corner is, or how it lies across the lane. */
+  /** What each corner is and how far it is drawn, or how it lies across the lane. */
   readonly about: number[] = []
   readonly index: number[][] = [[], [], [], []]
   polygon(points: readonly Point[], kind: number, fineness: number, y = LEVEL + 0.008): void {
@@ -38,7 +37,7 @@ class Sheet {
   /** Three of them or more, x, height and z, going round. */
   corners(at: readonly (readonly [number, number, number])[], kind: number, fineness = ALWAYS): void {
     const first = this.position.length / 3
-    for (const corner of at) { this.position.push(...corner); this.about.push(kind, 0, 0, 0) }
+    for (const corner of at) { this.position.push(...corner); this.about.push(kind, REACH[fineness]! & 255, REACH[fineness]! >> 8, 0) }
     for (let i = 1; i + 1 < at.length; i += 1) this.index[fineness]!.push(first, first + i, first + i + 1)
   }
 }
@@ -62,9 +61,9 @@ const CHEVRONS = [
 
 export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, small = false): Turns<THREE.Group> {
   const random = seeded(4030)
-  // A quarter of the city in each, so that none is much to send to the card at once.
-  const marks = [new Sheet(), new Sheet(), new Sheet(), new Sheet()], tracks = new Sheet()
-  const sheetAt = (x: number, z: number): Sheet => marks[(x < 0 ? 0 : 1) + (z < 0 ? 0 : 2)]!
+  // A quarter of the city in each, so that none is much to send to the card at once; but a telephone would rather have less to ask for in each picture.
+  const marks = Array.from({ length: small ? 1 : 4 }, () => new Sheet()), tracks = new Sheet()
+  const sheetAt = (x: number, z: number): Sheet => marks[small ? 0 : (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2)]!
   const roads = paths.filter((p) => isRoad(p) && p.kind < 11)
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }
 
@@ -239,7 +238,7 @@ export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, mat
     if (sheet.position.length) group.add(meshOf(sheet, materials.mark, 1, new THREE.BufferAttribute(Uint8Array.from(sheet.about), 4), 'aInfo', (camera) => REACH.map((far) => (far * camera.projectionMatrix.elements[5]!) / LENS)))
   }
   yield
-  const faded = [small ? FADED_SMALL : FADED]
+  const faded = [(materials.track.uniforms.uFaded!.value as THREE.Vector2).y]
   group.add(meshOf(tracks, materials.track, 2, new THREE.BufferAttribute(Float32Array.from(tracks.about), 3), 'aLane', () => faded))
   return group
 }

@@ -1,6 +1,7 @@
 /** The trams themselves: their shape, near and far, and what is told to the card about each one. */
 import * as THREE from 'three'
 import type { ExtraHost } from './extra'
+import { Sight } from './nearField'
 import { handOver } from './shape'
 import type { Line, TrackSpot } from './tramLine'
 import { Riders } from './tramRiders'
@@ -259,8 +260,11 @@ export function buildTrains({ shared, materials }: ExtraHost, many: number) {
   const ranks = [near, far, glow]
   group.add(...ranks.map((rank) => rank.mesh), glare)
 
-  /** Deals them out by how far each is from the eye. */
-  const deal = (trams: readonly Tram[], eye: THREE.Vector3): void => {
+  // Asked in every picture: it needs no room for the next ones.
+  const sight = new Sight(0, 0)
+  /** Deals them out by how far each is from the eye. Their lamps, all of them: the river shows them too. */
+  const deal = (trams: readonly Tram[], eye: THREE.Vector3, camera: THREE.Camera): void => {
+    sight.look(camera)
     for (const rank of ranks) rank.start()
     let lamps = 0
     const lamp = (x: number, y: number, z: number, r: number, g: number, b: number, wide: number): void => {
@@ -273,8 +277,8 @@ export function buildTrains({ shared, materials }: ExtraHost, many: number) {
       if (m[9]! < -1530) continue
       let away = Infinity
       for (let k = 0; k < 20; k += 8) away = Math.min(away, Math.hypot(m[k]! - eye.x, m[k + 1]! - eye.z, eye.y - 2) - 4)
-      ;(away < 95 ? near : far).add(tram)
-      if (away < 420) glow.add(tram)
+      if (sight.sees(m[8]!, 2, m[9]!, LONG / 2 + 2, Math.hypot(m[8]! - eye.x, m[9]! - eye.z))) (away < 95 ? near : far).add(tram)
+      if (away < 420 && sight.sees(m[8]!, 0, m[9]!, LONG / 2 + 20, away + LONG)) glow.add(tram)
       for (const [k, ahead] of [[0, 1], [16, -1]] as const) {
         const x = m[k]!, z = m[k + 1]!, y = m[k + 2]!, fx = Math.sin(m[k + 3]!) * ahead, fz = Math.cos(m[k + 3]!) * ahead, ex = eye.x - x - fx * 4, ez = eye.z - z - fz * 4
         // Seen from the side a lamp is a spark; from ahead it dazzles.

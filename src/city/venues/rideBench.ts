@@ -28,7 +28,7 @@ export function bench(index: CityIndex, build: (host: Pick<ExtraHost, 'data' | '
     const lights = Object.assign(new THREE.Group(), { name: 'river-lights', userData: { lamps: [[[-120, -4.6, 236], [-121, 0, 240]], [[-140, -4.6, 238], [-141, 0, 242]]] } })
     scene.add(outside.object, new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: SNOW_VERTEX, fragmentShader: SNOW_FRAGMENT, uniforms: { uDrift: uniform(0) } })), lights)
     const renderer = { domElement: { clientWidth: wide, clientHeight: high }, extensions: { has: () => true }, properties: { get: () => ({}) }, compile: () => {}, render: (object: THREE.Object3D) => send(object), getRenderTarget: () => null, setRenderTarget: () => {}, setScissor: () => {}, setScissorTest: () => {} } as unknown as THREE.WebGLRenderer
-    const host: VenueHost<never> = { items: [], scene, camera, renderer, materials, shared, data, still, small: false, warm: async (object) => send(object), rest: async () => {}, together: () => 99, onShow: () => {}, onChoose: () => {}, onSay: (text) => { said.push(text) } }
+    const host: VenueHost<never> = { items: [], scene, camera, renderer, materials, shared, data, still, small: false, covered: async () => Infinity, warm: async (object) => send(object), rest: async () => {}, together: () => 99, onShow: () => {}, onChoose: () => {}, onSay: (text) => { said.push(text) } }
     const ride = async () => {
       const gate = outside.door.gate({ x: 0, y: 200, z: 500 }), venue = await open(host)
       camera.position.set(...gate.at)

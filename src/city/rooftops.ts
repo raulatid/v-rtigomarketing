@@ -1,7 +1,7 @@
 /**
  * What stands on the roofs of ordinary houses: chimneys, aerials, the outside halves of the air conditioning, tanks,
- * skylights, solar panels. All of it is boxes, a whole tile of them to a draw call: from the air each is a few pixels, but a
- * roof with nothing on it is the roof of a model. A tile works out its own the first time somebody comes near.
+ * skylights, solar panels. All of it is boxes, those in the picture in a single draw call: from the air each is a few pixels,
+ * but a roof with nothing on it is the roof of a model.
  */
 import * as THREE from 'three'
 import type { Mesh } from './cityWorker'
@@ -9,6 +9,7 @@ import { heightOf } from './format'
 import { COMMON, OUTPUT } from './glsl'
 import { refaced } from './landmarks/remade'
 import { dusky } from './nightSky'
+import { inHand } from './seen'
 import { seeded } from './shape'
 
 /** Metres from the eye. Over the last of them things sink into the roof, instead of going out. */
@@ -359,28 +360,15 @@ export function furnishRoofs({ position: p, info, tint, index, bounds: [x0, , z0
 export const rooftopMaterial = (uniforms: THREE.ShaderMaterialParameters['uniforms']): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({ uniforms, vertexShader: ROOFTOP_VERTEX, fragmentShader: ROOFTOP_FRAGMENT, transparent: true, side: THREE.DoubleSide })
 
-const EYE = new THREE.Vector3()
-/** Metres to a side of what is drawn at once, or left out at once. */
-const BLOCK_SIDE = 128
-/** No more than one tile to a picture, or the picture is late. */
-let worked = -1
+const SPOT = new THREE.Vector3()
+/** Metres to a side of what is kept, or left out, together. */
+const BLOCK_SIDE = 64
+/** Things there is room for at once. If it is not enough, the farthest do without. And metres the eye goes before they are written again. */
+const ROOM = 8000, STRIDE = 6
 
-function shapeOf(at: Float32Array, box: Uint16Array, bounds: THREE.Box3): THREE.InstancedBufferGeometry {
-  const geometry = new THREE.InstancedBufferGeometry()
-  geometry.setAttribute('position', BLOCK.position)
-  geometry.setAttribute('normal', BLOCK.normal)
-  geometry.setIndex(BLOCK.index)
-  geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4))
-  geometry.setAttribute('aBox', new THREE.InstancedBufferAttribute(box, 4))
-  geometry.boundingBox = bounds
-  geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere())
-  return geometry
-}
-/** The river's own eye takes the roofs as they are. */
-const farOff = (camera: THREE.Camera, bounds: THREE.Box3): number =>
-  camera.layers.isEnabled(0) ? bounds.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld)) : Infinity
+interface Block { at: Float32Array; box: Uint16Array; bounds: THREE.Box3; ball: THREE.Sphere; all: number; stout: number }
 
-function blocks({ at, box, count }: Boxes, material: THREE.Material): THREE.Mesh[] {
+function blocks({ at, box, count }: Boxes): Block[] {
   const kept = new Map<string, number[]>()
   for (let i = 0; i < count; i += 1) {
     const key = `${Math.floor(at[i * 4]! / BLOCK_SIDE)},${Math.floor(at[i * 4 + 2]! / BLOCK_SIDE)}`, list = kept.get(key)
@@ -388,36 +376,44 @@ function blocks({ at, box, count }: Boxes, material: THREE.Material): THREE.Mesh
     else kept.set(key, [i])
   }
   return [...kept.values()].map((all) => {
-    const fine = (i: number): boolean => { const kind = box[i * 4 + 3]! % 16; return kind === IRON || kind >= DRAIN }, list = [...all.filter((i) => !fine(i)), ...all.filter(fine)], stout = list.findIndex(fine)
+    const fine = (i: number): boolean => { const kind = box[i * 4 + 3]! % 16; return kind === IRON || kind >= DRAIN }, stout = all.filter((i) => !fine(i)), list = [...stout, ...all.filter(fine)]
     const place = new Float32Array(list.length * 4), size = new Uint16Array(list.length * 4), bounds = new THREE.Box3()
     list.forEach((i, k) => {
       place.set(at.subarray(i * 4, i * 4 + 4), k * 4)
       size.set(box.subarray(i * 4, i * 4 + 4), k * 4)
-      bounds.expandByPoint(EYE.set(at[i * 4]!, at[i * 4 + 1]!, at[i * 4 + 2]!))
+      bounds.expandByPoint(SPOT.set(at[i * 4]!, at[i * 4 + 1]!, at[i * 4 + 2]!))
     })
-    const geometry = shapeOf(place, size, bounds.expandByScalar(4)), mesh = new THREE.Mesh(geometry, material)
-    mesh.matrixAutoUpdate = false
-    mesh.onBeforeRender = (_renderer, _scene, camera) => {
-      const far = farOff(camera, bounds)
-      geometry.instanceCount = far > REACH ? 0 : far > FINE && stout >= 0 ? stout : list.length
-    }
-    return mesh
+    return { at: place, box: size, bounds: bounds.expandByScalar(4), ball: bounds.getBoundingSphere(new THREE.Sphere()), all: list.length, stout: stout.length }
   })
 }
 
-/** Draws nothing itself: it waits for somebody to come near, and then hangs its blocks from it. */
-export function buildRooftops(roofs: Mesh, material: THREE.Material, drained: boolean): THREE.Mesh {
-  const [x0, y0, z0, x1, y1, z1] = roofs.bounds, bounds = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1 + 4, z1))
-  const geometry = shapeOf(new Float32Array(4), new Uint16Array(4), bounds), mesh = new THREE.Mesh(geometry, material)
+/** Those of the whole city, the nearest first. A tile is worked out the first time somebody comes near. */
+export function buildRooftops(tiles: readonly Mesh[], material: THREE.Material, drained: boolean): THREE.Mesh {
+  const geometry = new THREE.InstancedBufferGeometry(), at = new Float32Array(ROOM * 4), box = new Uint16Array(ROOM * 4)
+  geometry.setAttribute('position', BLOCK.position)
+  geometry.setAttribute('normal', BLOCK.normal)
+  geometry.setIndex(BLOCK.index)
+  geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4))
+  geometry.setAttribute('aBox', new THREE.InstancedBufferAttribute(box, 4))
   geometry.instanceCount = 0
+  const waiting = tiles.map((roofs) => { const [x0, y0, z0, x1, y1, z1] = roofs.bounds, bounds = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1 + 4, z1)); return { roofs, bounds, ball: bounds.getBoundingSphere(new THREE.Sphere()) } })
+  const near: Block[] = [], mesh = new THREE.Mesh(geometry, material)
+  mesh.name = 'rooftops'
   mesh.matrixAutoUpdate = false
-  let left: Mesh | null = roofs
-  mesh.onBeforeRender = (renderer, _scene, camera) => {
-    const { frame } = renderer.info.render
-    if (!left || frame === worked || farOff(camera, bounds) > REACH) return
-    worked = frame
-    mesh.add(...blocks(furnishRoofs(left, Math.round(x0 * 7 + z0 * 13) & 0xffff, drained), material))
-    left = null
-  }
-  return mesh
+  // Before anything else that lets light through: only their wires do.
+  mesh.renderOrder = -0.5
+  return inHand(mesh, STRIDE, (sight, eye) => {
+    const within = ({ bounds, ball: { center, radius } }: { bounds: THREE.Box3; ball: THREE.Sphere }): boolean => bounds.distanceToPoint(eye) <= REACH + STRIDE && sight.sees(center.x, center.y, center.z, radius, center.distanceTo(eye))
+    // No more than one tile to a picture, or the picture is late.
+    const next = waiting.findIndex(within), [tile] = next < 0 ? [] : waiting.splice(next, 1)
+    if (tile) near.push(...blocks(furnishRoofs(tile.roofs, Math.round(tile.roofs.bounds[0] * 7 + tile.roofs.bounds[2] * 13) & 0xffff, drained)))
+    let count = 0
+    for (const { block, far } of near.filter(within).map((block) => ({ block, far: block.bounds.distanceToPoint(eye) })).sort((a, b) => a.far - b.far)) {
+      const many = Math.min(ROOM - count, far > FINE + STRIDE ? block.stout : block.all)
+      at.set(block.at.subarray(0, many * 4), count * 4)
+      box.set(block.box.subarray(0, many * 4), count * 4)
+      count += many
+    }
+    return { count, more: !!tile }
+  })
 }

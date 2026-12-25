@@ -1,6 +1,7 @@
 /** Of each big piece of the city, asks the card only for the blocks in sight: see `blocks.ts`. */
 import * as THREE from 'three'
 import { BLOCK, type Blocks, WAYS } from './blocks'
+import { Sight } from './nearField'
 
 /** Two stretches this near in the index go in one order: a few triangles more cost less than another order. Where all of them go in one, that is a few. */
 const BRIDGED = 600, TOGETHER = 60
@@ -74,19 +75,36 @@ function several(renderer: THREE.WebGLRenderer): boolean {
 /** What the orders after the first are written on. */
 let counts = new Int32Array(64), starts = new Int32Array(64)
 
+/** Whether any of some ways to look, `x y z` each, may be in the picture: for what stands round the eye wherever it goes. */
+export function ahead(renderer: THREE.WebGLRenderer, camera: THREE.Camera, ways: ArrayLike<number>): boolean {
+  look(camera, renderer.info.render.frame)
+  next: for (let p = 0; p < 16; p += 4) {
+    for (let i = 0; i < ways.length; i += 3) if (planes[p]! * ways[i]! + planes[p + 1]! * ways[i + 1]! + planes[p + 2]! * ways[i + 2]! >= 0) continue next
+    return false
+  }
+  return true
+}
+
 /** `reach`: how many metres away each fineness is still drawn, for this camera. The blocks are looked up each time: a landmark is given others when its detail comes. */
 export function onlySeen<T extends THREE.Mesh>(mesh: T, reach: (camera: THREE.Camera) => ArrayLike<number>): T {
+  return inRuns(mesh, (renderer, camera, runs) => {
+    const blocks = mesh.userData.blocks as Blocks | undefined
+    if (!blocks) return -1
+    look(camera, renderer.info.render.frame)
+    bridged = several(renderer) ? TOGETHER : BRIDGED
+    return stretches(blocks, reach(camera), runs)
+  })
+}
+
+/** Draws of a mesh, whose index is of whole numbers of 32 bits, only what `find` leaves in `runs`; it says how many numbers that is, or under nothing for all of it. */
+export function inRuns<T extends THREE.Mesh>(mesh: T, find: (renderer: THREE.WebGLRenderer, camera: THREE.Camera, runs: number[]) => number): T {
   const runs: number[] = [], before = mesh.onBeforeRender
   let used = 0
   mesh.onBeforeRender = function (this: THREE.Mesh, ...all) {
     before.apply(this, all)
-    const [renderer, , camera] = all, blocks = mesh.userData.blocks as Blocks | undefined
-    used = 0
-    if (!blocks) return
-    look(camera, renderer.info.render.frame)
-    bridged = several(renderer) ? TOGETHER : BRIDGED
-    used = stretches(blocks, reach(camera), runs)
-    mesh.geometry.setDrawRange(used ? runs[0]! : 0, used ? runs[1]! - runs[0]! : 0)
+    used = find(all[0], all[2], runs)
+    // Under none, and the renderer does not ask the card for anything; for none, it does.
+    if (used >= 0) mesh.geometry.setDrawRange(used ? runs[0]! : 1, used ? runs[1]! - runs[0]! : -1)
   }
   // The rest of them right after the first, with everything still in place: in a single order, where the browser knows how.
   mesh.onAfterRender = (renderer) => {
@@ -104,6 +122,37 @@ export function onlySeen<T extends THREE.Mesh>(mesh: T, reach: (camera: THREE.Ca
     renderer.info.update(all, gl.TRIANGLES, 1)
     if (!multi) renderer.info.render.calls += many - 1
     used = 0
+  }
+  return mesh
+}
+
+/**
+ * Things of one kind that are written by hand for the picture, all in one draw call: `write` puts down those `sight` sees, with
+ * room to spare, and says how many. It is asked again when the eye has gone `stride` metres, turned or changed of lens; or in the next
+ * picture, if it says there is more to come.
+ */
+export function inHand<T extends THREE.Mesh>(mesh: T, stride: number, write: (sight: Sight, eye: THREE.Vector3) => { count: number; more?: boolean }): T {
+  const sight = new Sight(5, stride), eye = new THREE.Vector3(), from = new THREE.Vector3(Infinity, 0, 0), all = mesh as THREE.Mesh | THREE.InstancedMesh
+  const written = Object.values(mesh.geometry.attributes).filter((one): one is THREE.InstancedBufferAttribute => one instanceof THREE.InstancedBufferAttribute)
+  if (all instanceof THREE.InstancedMesh) written.push(all.instanceMatrix)
+  let count = 0, more = false, lens = 0
+  mesh.frustumCulled = false
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    // The card took what was written in the last picture as this one began; what is written now, it has not seen.
+    if (all instanceof THREE.InstancedMesh) all.count = count
+    else (all.geometry as THREE.InstancedBufferGeometry).instanceCount = count
+    if (!camera.layers.isEnabled(0)) return
+    const zoom = camera.projectionMatrix.elements[5]!
+    if (!more && from.distanceToSquared(eye.setFromMatrixPosition(camera.matrixWorld)) < stride * stride && !sight.turned(camera) && Math.abs(zoom - lens) < lens * 0.05) return
+    from.copy(eye.setFromMatrixPosition(camera.matrixWorld))
+    lens = zoom
+    sight.look(camera)
+    ;({ count, more = false } = write(sight, eye))
+    for (const one of written) {
+      one.clearUpdateRanges()
+      one.addUpdateRange(0, count * one.itemSize)
+      one.needsUpdate = true
+    }
   }
   return mesh
 }

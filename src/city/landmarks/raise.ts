@@ -21,10 +21,11 @@ export function raise({ position, face, paint, wash, index, upTo }: Stone, mater
   return mesh
 }
 
+/** Whether the long programs are on the card yet: they come after the city is open, when there is somebody close enough for them to be missed. */
+export interface Beside { ready: boolean; wanted?: boolean }
 /** The four ways the city has of drawing them (`materials.ts`). */
 export interface Stones { monument: THREE.ShaderMaterial; monumentFar: THREE.ShaderMaterial; lace: THREE.ShaderMaterial; laceFar: THREE.ShaderMaterial
-  /** Whether the long programs are on the card yet: they come after the city is open, and nobody waits for them. */
-  beside: { ready: boolean }
+  beside: Beside
   /** And whether the short one of what has no holes is: until then the one for what has them does for all of it. */
   sparing?: Sparing }
 /** One that stands in the city: its stone, and as a child of it whatever can be seen through. */
@@ -49,21 +50,31 @@ function openwork(whole: THREE.BufferGeometry, { index }: Part): THREE.BufferGeo
   open.boundingBox = whole.boundingBox
   return open
 }
-/** The same landmark with more of its detail, in the place of the one that stands: whoever holds it goes on holding it. */
-export function refine(mesh: THREE.Mesh, { stone, cut: [solid, holed] }: Pick<Landmark, 'stone' | 'cut'>): void {
-  const railings = mesh.children[0] as THREE.Mesh | undefined, before = mesh.geometry, { boundingSphere, boundingBox } = before
-  mesh.geometry = raise({ ...stone, ...solid }, mesh.material as THREE.Material).geometry
+/** What stands in the city with more of its detail, and how it takes its place. */
+export interface Finer { /** The same drawn apart, for the card to have it before anybody sees it. */ aside: THREE.Mesh; swap(): void }
+/** The same landmark with more of its detail. In the place of the one that stands when `swap` says: whoever holds it goes on holding it. */
+export function finer(mesh: THREE.Mesh, { stone, cut: [solid, holed] }: Pick<Landmark, 'stone' | 'cut'>): Finer {
+  const railings = mesh.children[0] as THREE.Mesh | undefined, aside = raise({ ...stone, ...solid }, mesh.material as THREE.Material), { geometry } = aside
   // Where it stands was measured already, and whoever measured it remembers.
-  mesh.geometry.boundingSphere = boundingSphere
-  mesh.geometry.boundingBox = boundingBox
-  Object.assign(mesh.userData, { upTo: solid.upTo, blocks: solid.blocks })
-  if (railings) {
-    railings.geometry.dispose()
-    railings.geometry = handOver(openwork(mesh.geometry, holed))
-    Object.assign(railings.userData, { upTo: holed.upTo, blocks: holed.blocks })
-    railings.visible = holed.index.length > 0
+  geometry.boundingSphere = mesh.geometry.boundingSphere
+  geometry.boundingBox = mesh.geometry.boundingBox
+  const open = railings && handOver(openwork(geometry, holed))
+  if (open && holed.index.length) aside.add(new THREE.Mesh(open, railings.material))
+  return {
+    aside,
+    swap() {
+      const before = mesh.geometry
+      mesh.geometry = geometry
+      Object.assign(mesh.userData, { upTo: solid.upTo, blocks: solid.blocks })
+      if (railings && open) {
+        railings.geometry.dispose()
+        railings.geometry = open
+        Object.assign(railings.userData, { upTo: holed.upTo, blocks: holed.blocks })
+        railings.visible = holed.index.length > 0
+      }
+      before.dispose()
+    },
   }
-  before.dispose()
 }
 
 /** From how many metres each fineness is told, on a picture as fine as the city is ever drawn: from further it is thinner than a pixel. */
@@ -92,13 +103,15 @@ const AFAR = 0.075
  * Each looks where it is seen from as it is drawn, and the next picture has it right. What a visit has put on one is not
  * for the city to take off (`venues/arena.ts`): its railings, that hang from `stone`, wear what comes with it.
  */
-function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.ShaderMaterial, beside: { ready: boolean }, stone?: THREE.Mesh, until?: { sparing: Sparing; first: THREE.ShaderMaterial }): THREE.Mesh {
+function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.ShaderMaterial, beside: Beside, stone?: THREE.Mesh, until?: { sparing: Sparing; first: THREE.ShaderMaterial }): THREE.Mesh {
   const { center, radius } = mesh.geometry.boundingSphere!, height = near.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     // The river's own eye takes them as they are.
     if (!camera.layers.isEnabled(0)) return
     const worn = stone ? (stone.material as THREE.Material).userData.railings as THREE.Material | undefined : ![near, far, until?.first].includes(mesh.material as THREE.ShaderMaterial) ? mesh.material : undefined
-    mesh.material = worn ?? (!beside.ready || (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 > AFAR * height.value * camera.projectionMatrix.elements[5]! ? (until && !until.sparing.ready ? until.first : far) : near)
+    const close = (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 <= AFAR * height.value * camera.projectionMatrix.elements[5]!
+    if (close && !worn) beside.wanted = true
+    mesh.material = worn ?? (close && beside.ready ? near : until && !until.sparing.ready ? until.first : far)
   }
   return mesh
 }

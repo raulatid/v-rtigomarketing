@@ -46,7 +46,7 @@ export function send(renderer: THREE.WebGLRenderer, camera: THREE.Camera, object
 }
 
 /** On its own: what hangs from it has shaders of its own. */
-function sendAlone(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: THREE.Object3D): void {
+export function sendAlone(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: THREE.Object3D): void {
   const { children } = mesh
   mesh.children = []
   try { send(renderer, camera, mesh) } finally { mesh.children = children }
@@ -98,16 +98,25 @@ export function createArrivals({ renderer, scene, camera, pause, calm = pause, j
       if (fresh.length) return
     }
   }
-  /** Sends every piece of this to the card, a little in each picture, whether it is in the city yet or not. Its shaders are written. */
-  const sendAll = (object: THREE.Object3D): Promise<void> => press.send(async () => {
-    line.push(...drawn(object))
-    while (line.length) {
-      const before = line.length
-      await pause()
-      // Nobody is drawing.
-      if (line.length === before) warm()
+  /**
+   * Sends every piece of this to the card, a little in each picture, whether it is in the city yet or not. Its shaders are written.
+   * `turn`: until some of it may go, and how many pieces of it. Nobody stands aside meanwhile.
+   */
+  const sendAll = async (object: THREE.Object3D, turn: () => Promise<number> = async () => Infinity): Promise<void> => {
+    const all = drawn(object)
+    while (all.length) {
+      const few = await turn()
+      await press.send(async () => {
+        line.push(...all.splice(0, few))
+        while (line.length) {
+          const before = line.length
+          await pause()
+          // Nobody is drawing.
+          if (line.length === before) warm()
+        }
+      })
     }
-  })
+  }
   const bring = async (): Promise<void> => {
     let first = true
     while (waiting.length || await ahead()) {
@@ -126,9 +135,20 @@ export function createArrivals({ renderer, scene, camera, pause, calm = pause, j
       })
     }
   }
+  /** One more after all of those, when it is known that it is wanted. `turn`: until one piece of it may be drawn for the first time. */
+  const later = async (build: () => Extra | Turns<Extra>, turn: () => Promise<void>): Promise<void> => {
+    const extra = await byTurns(build(), pause)
+    await writeShaders({ renderer, camera, rest: pause }, extra.object, scene)
+    await sendAll(extra.object, async () => { await turn(); return 1 })
+    await calm()
+    scene.add(extra.object)
+    joined(extra)
+  }
   return {
-    ahead,
+    ahead, later,
     all: (): Promise<void> => (all ??= bring()),
+    /** Something is being drawn for the first time: the pictures of meanwhile say nothing of what this device can do. */
+    get sending(): boolean { return press.sending },
     warm, sendAll,
   }
 }

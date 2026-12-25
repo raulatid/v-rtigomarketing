@@ -36,8 +36,13 @@ export interface VenueHost<T> {
   still: boolean
   /** A phone. */
   small: boolean
-  /** Sends every piece of this to the card, a little in each picture. After its shaders are written and before anybody sees it. */
+  /** Sends every piece of this to the card, a little in each picture, as `covered` lets it. After its shaders are written and before anybody sees it. */
   warm(object: THREE.Object3D): Promise<void>
+  /**
+   * Until something may be drawn for the first time, and how many pieces of it. Writing a shader stops nobody, but the card finishes it
+   * the first time it draws with it, and the picture stands still for as long: not in the air, on the way there.
+   */
+  covered(): Promise<number>
   /** Until the next picture; or, while nobody has asked for the building yet, until nobody is touching the city. */
   rest(): Promise<void>
   /** How many shaders to ask for at once: the closer to the gate, the more. */
@@ -82,8 +87,12 @@ export interface Venue {
   loose?(key: string | null): void
   /** Starts the way out, short. */
   leave(): void
+  /** The picture of this frame has just been drawn, and is still there to be copied. */
+  drawn?(): void
   /** The camera is back at the gate. */
   readonly left: boolean
+  /** Metres a second that it was still going then, over the city: whoever takes it up goes on from there. */
+  readonly pace?: THREE.Vector3
   dispose(): void
 }
 export type OpenVenue<T> = (host: VenueHost<T>) => Promise<Venue>
@@ -101,6 +110,8 @@ export interface Gate {
   sign: readonly [number, number, number]
   /** Seconds of the flight there at most, for what is far and has to be got into soon. */
   within?: number
+  /** Metres a second that one still goes on arriving, towards its `look`: for what is far beyond, and is only passed. It has no doors, and one never stands still there. */
+  drift?: number
 }
 export const GATES: Record<VenueId, Gate> = {
   cases: { at: [482, 46, -18], look: [528, 2, -104.6], from: [-60, 50, 110], spot: { x: 528, z: -104.6, radius: 56, height: 16 }, light: [1, 0.6, 0.26], sign: [1, 0.5, 0.12] },

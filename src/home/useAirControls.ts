@@ -43,6 +43,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       if (!dragging) began = { x: event.clientX, y: event.clientY, at: event.timeStamp }
       sliding = event.button === 2 || event.shiftKey
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (event.pointerType === 'touch' && !visits.id) { if (dragging) air.away(); else air.press(...at(event)) }
       if (visits.id && held === null && event.button === 0 && visits.grab(...at(event))) held = event.pointerId
     }
     const onMove = (event: PointerEvent): void => {
@@ -52,6 +53,7 @@ export function useAirControls(city: City | null, surface: HTMLElement | null, a
       if (!dragging) {
         // Nothing moves until it is a drag, and then from where the finger is: the picture does not jump.
         dragging = Math.hypot(event.clientX - began.x, event.clientY - began.y) > (event.pointerType === 'mouse' ? TAP : FINGER_TAP)
+        if (dragging && event.pointerType === 'touch') air.away()
         if (held === event.pointerId) visits.pull(...at(event))
         Object.assign(finger, { x: event.clientX, y: event.clientY })
         return

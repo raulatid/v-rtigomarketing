@@ -89,7 +89,8 @@ export function buildWheel({ data, materials, shared, festive, still }: ExtraHos
   object.add(single(base()), iron[1]!, iron[2]!, lights[1]!, hub)
 
   const cabins = new THREE.InstancedMesh(cabin(), materials.prop, CABINS)
-  cabins.frustumCulled = false
+  // Wherever it has turned to, they are all in this ball.
+  cabins.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, HUB, 0), RADIUS + 2 * REACH)
   object.add(cabins)
   const matrix = new THREE.Matrix4(), turning = new Turning()
   const hand: WheelHand = {

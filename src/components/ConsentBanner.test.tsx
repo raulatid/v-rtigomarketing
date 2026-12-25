@@ -18,16 +18,17 @@ async function load() {
 }
 
 let reducedMotion = false
+let finger = false
 let container: HTMLDivElement
 let unmount: (() => void) | undefined
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  reducedMotion = false
+  reducedMotion = finger = false
   localStorage.clear()
   vi.useFakeTimers()
   window.matchMedia = ((query: string) => ({
-    matches: query === '(prefers-reduced-motion: reduce)' && reducedMotion,
+    matches: (query === '(prefers-reduced-motion: reduce)' && reducedMotion) || (query === '(pointer: coarse)' && finger),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -240,6 +241,30 @@ describe('the two answers and the paper they come on', () => {
     expect(root()?.dataset.scene).toBe('plain')
     document.body.append(container)
     scene.remove()
+  })
+
+  it('comes open to a finger, later and without being unwrapped, and still answers on the paper', async () => {
+    finger = true
+    vi.stubGlobal('Worker', class {})
+    vi.stubGlobal('OffscreenCanvas', class {})
+    Object.defineProperty(HTMLCanvasElement.prototype, 'transferControlToOffscreen', { configurable: true, value: () => ({}) })
+    const play = vi.fn(), openStage = vi.fn(async (..._all: unknown[]) => { (_all[5] as { onWord(word: string): void }).onWord('read'); return { play, skip: vi.fn(), close: vi.fn() } })
+    vi.doMock('./consent/stage', () => ({ openStage }))
+    try {
+      const { act } = await mount()
+      expect(root()?.dataset.whole).toBe('true')
+      pass(act, 1200)
+      expect(root()?.dataset.scene).toBe('waiting')
+      await act(async () => { await vi.advanceTimersByTimeAsync(800) })
+      expect(openStage.mock.calls[0]!.slice(3, 5)).toEqual([false, true])
+      expect(root()?.dataset.scene).toBe('open')
+      act(() => button('Aceptar todas')!.click())
+      expect(play).toHaveBeenCalledWith('accept')
+    } finally {
+      vi.doUnmock('./consent/stage')
+      vi.unstubAllGlobals()
+      delete (HTMLCanvasElement.prototype as { transferControlToOffscreen?: unknown }).transferControlToOffscreen
+    }
   })
 
   it('keeps in the corner the sweet as each answer leaves it', async () => {

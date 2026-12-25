@@ -15,6 +15,7 @@ import {
 } from './monteagudoModel'
 import { streetLamps, village } from './monteagudoVillage'
 import { dusky } from './nightSky'
+import { ahead } from './seen'
 
 /**
  * Times its real size, standing on the same spot. As it is, the Christ would be two pixels of a laptop: whoever looks at
@@ -382,6 +383,15 @@ void main() {
 }
 `
 
+const EYE = new THREE.Vector3(), CORNERS = new Float64Array(12)
+/** Whether any of it may be in the picture: it is past what the camera reaches, so nobody else can tell. */
+function beside(renderer: THREE.WebGLRenderer, camera: THREE.Camera): boolean {
+  EYE.setFromMatrixPosition(camera.matrixWorld)
+  const east = PLACE.x - EYE.x, south = PLACE.z - EYE.z, wide = (EDGE * SCALE) / Math.hypot(east, south)
+  for (let k = 0; k < 4; k += 1) CORNERS.set([east + (k & 1 ? south : -south) * wide, (k & 2 ? 150 * SCALE : -10) - EYE.y, south + (k & 1 ? -east : east) * wide], k * 3)
+  return ahead(renderer, camera, CORNERS)
+}
+
 /** `small`: for a telephone, where the whole rock is not a finger high. */
 export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
   const street = streetLamps(), model = new Model({ ...floods(), street })
@@ -416,5 +426,14 @@ export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
   // Only where it was drawn is there anything nearer than this.
   add(sheet, -19, new THREE.ShaderMaterial({ uniforms: { uFoot }, vertexShader: SEAL_VERTEX, fragmentShader: SEAL_FRAGMENT, colorWrite: false, depthFunc: THREE.GreaterDepth }))
   add(sheet, 7.1, new THREE.ShaderMaterial({ uniforms: { uFoot }, vertexShader: HALO_VERTEX, fragmentShader: HALO_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }))
+  const rock = group.children[0] as THREE.Mesh, { onBeforeRender, onAfterRender } = rock
+  rock.onBeforeRender = (...all) => {
+    onBeforeRender.apply(rock, all)
+    if (!beside(all[0], all[2])) geometry.setDrawRange(0, 0)
+  }
+  rock.onAfterRender = (...all) => {
+    onAfterRender.apply(rock, all)
+    geometry.setDrawRange(0, Infinity)
+  }
   return group
 }

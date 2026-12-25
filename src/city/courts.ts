@@ -139,8 +139,8 @@ class Sheet {
 /** Who still has the lamps on: the big ones more often than the one behind a school. */
 export const isLit = ([sport, x, z, , , l, w]: Pitch): boolean => sport % 10 < 4 && seed(x, z) < (l * w > 700 ? 0.55 : sport % 10 === 2 ? 0.45 : 0.16)
 
-export function buildCourts({ data, shared }: ExtraHost): Extra {
-  const object = new THREE.Group(), ground = new Sheet(), water = new Sheet(), masts = new Trace(1024), { pitches = [], pools = [] } = data.index
+export function buildCourts({ data, shared, small }: ExtraHost): Extra {
+  const object = new THREE.Group(), ground = new Sheet(), water = new Sheet(), masts = new Trace(small ? Infinity : 1024), { pitches = [], pools = [] } = data.index
   object.name = 'courts'
   const GREY: Rgb = [0.03, 0.032, 0.036], LAMP: Rgb = [2.4, 2.6, 2.9], FLOOD: Rgb = [0.40, 0.43, 0.46], MIDDLE: Rgb = [0.52, 0.56, 0.60]
   for (const pitch of pitches) {

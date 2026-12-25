@@ -12,8 +12,8 @@ const OVER = 170, BESIDE = 170
 /** How long the keepsake is, tip to tip: the pictures of it in the stylesheet are drawn at this size. */
 const KEEPSAKE = 42
 
-/** `host` starts at the bottom left corner of the window; `corner` marks the middle of the keepsake. */
-export async function openStage(host: HTMLElement, corner: HTMLElement, plate: HTMLElement, arrive: boolean, { onWord }: Hooks): Promise<Stage> {
+/** `host` starts at the bottom left corner of the window; `corner` marks the middle of the keepsake. `light`: it is drawn coarser from the first while it moves. */
+export async function openStage(host: HTMLElement, corner: HTMLElement, plate: HTMLElement, arrive: boolean, light: boolean, { onWord }: Hooks): Promise<Stage> {
   // Late letters would be printed in another hand.
   await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1500))])
   const canvas = document.createElement('canvas'), day = host.closest('.blog-surface') !== null && !document.querySelector('.blog-root.not-found')
@@ -35,7 +35,7 @@ export async function openStage(host: HTMLElement, corner: HTMLElement, plate: H
     canvas.style.height = `${height}px`
     const [net, stamp, text] = await Promise.all([lace({ w: paper.width, h }, parseFloat(style.paddingTop) * 0.8), seal(r * 0.76, style.getPropertyValue('--font-display') || 'sans-serif'), words(plate)])
     const message: Order = {
-      type: 'open', ...(first && { canvas: first }), width, height, day, fine: FINE, lace: net, seal: stamp, words: text, pictures: PICTURES, arrive: arrive && first !== null,
+      type: 'open', ...(first && { canvas: first }), width, height, day, fine: FINE, lace: net, seal: stamp, words: text, pictures: PICTURES, arrive: arrive && first !== null, light,
       size: { w: paper.width, h, x: paper.left - from.left, y: paper.top - top + h / 2, at: column / 2, r, tall: r * 0.82 },
       corner: { x: spot.left - from.left, y: spot.top - top, long: KEEPSAKE },
     }

@@ -173,7 +173,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
    */
   let indoors = false
   const known = new Set<string>(), met = new Set<unknown>()
-  const press = Press.for(renderer), taste = (what: THREE.Object3D): Promise<void> => press.send(async () => {
+  const press = Press.for(renderer), taste = async (what: THREE.Object3D): Promise<void> => {
     const tastes: THREE.Mesh[] = []
     what.traverse((one) => {
       const mesh = one as THREE.Mesh, key = `${mesh.geometry?.id} ${(mesh.material as THREE.Material)?.id}`
@@ -182,35 +182,35 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       tastes.push(mesh)
     })
     while (tastes.length) {
-      await press.clear(frame)
-      const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one)))), where = indoors ? inside : scene
-      const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
-        for (const one of programsOf(renderer, mesh)) met.add(one)
-        const bit = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
-        bit.userData = { start, many }
-        bit.geometry.setDrawRange(0, 3)
-        bit.matrixAutoUpdate = bit.frustumCulled = false
-        bit.matrix.makeTranslation(FACADE.x, -60, FACADE.z)
-        bit.visible = true
-        where.add(bit)
-        return bit
+      await host.covered()
+      await press.send(async () => {
+        await press.clear(frame)
+        const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one)))), where = indoors ? inside : scene
+        const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
+          for (const one of programsOf(renderer, mesh)) met.add(one)
+          const bit = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
+          bit.userData = { start, many }
+          bit.geometry.setDrawRange(0, 3)
+          bit.matrixAutoUpdate = bit.frustumCulled = false
+          bit.matrix.makeTranslation(FACADE.x, -60, FACADE.z)
+          bit.visible = true
+          where.add(bit)
+          return bit
+        })
+        try { await frame() } finally {
+          for (const bit of few) { where.remove(bit); bit.geometry.setDrawRange(bit.userData.start as number, bit.userData.many as number); if (bit instanceof THREE.InstancedMesh) bit.dispose() }
+        }
       })
-      try { await frame() } finally {
-        for (const bit of few) { where.remove(bit); bit.geometry.setDrawRange(bit.userData.start as number, bit.userData.many as number); if (bit instanceof THREE.InstancedMesh) bit.dispose() }
-      }
     }
-  })
+  }
 
   // The way in goes first, with nothing of the house: a second's work, and whoever comes flying finds the doors at the end of it.
   await writeShaders(writer, city, scene)
   for (const texture of [relief, pictures]) { renderer.initTexture(texture); await frame() }
-  await taste(city)
-
-  city.visible = false
-  scene.add(city)
 
   // --- The house, behind the curtains of the lobby: it goes on being made while somebody is already at the doors -------------
-  let hall: Awaited<ReturnType<typeof buildHall>> | null = null
+  let hall: Awaited<ReturnType<typeof buildHall>> | null = null, index = 0, atDoors = (): void => {}
+  const doorsDone = new Promise<void>((done) => { atDoors = done })
   const mount = async (): Promise<Stage> => buildStage({ items: acts, type: await typing, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide, city: { scene, materials } })
   const raiseHouse = async (): Promise<void> => {
     hall = await buildHall(stuff, small, breathe)
@@ -227,14 +227,23 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       await writeShaders(writer, aside, aside)
       await forBoards(made)
       for (const texture of made.prints) { renderer.initTexture(texture); await frame() }
+      await doorsDone
       await taste(aside)
       made.group.remove(trial)
+      await host.covered()
       await press.send(async () => { await press.clear(frame); await made.rehearse(camera, aside, frame) })
     } catch (error) { made.dispose(); throw error }
     inside.add(hall.group, made.group)
     if (at !== index) made.show(index)
     stage = made
   }
+  // It is written while whoever comes is still in the air, and listened to further down.
+  const house = raiseHouse()
+  house.catch(() => {})
+  await taste(city)
+  atDoors()
+  city.visible = false
+  scene.add(city)
 
   // --- The light that comes out of the doors ---------------------------------------------------------------------
   let shine = 0
@@ -267,7 +276,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     return { z, y, fov, pitch: Math.atan2(mix('at') - y, z - ARCH) }
   }
   const eye = gate.clone(), aim = new THREE.Euler(0, 0, 0, 'YXZ'), start = new THREE.Vector3(), startAim = { yaw: 0, pitch: 0, fov: 0 }
-  let clock = still ? IN - 0.4 : 0, now = 0, index = 0, left = false, leaving = -1, fov = camera.fov, fromStreet = false
+  let clock = still ? IN - 0.4 : 0, now = 0, left = false, leaving = -1, fov = camera.fov, fromStreet = false
   let firstFov = 0
 
   // --- The hand ----------------------------------------------------------------------------------------------------------
@@ -456,7 +465,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     if (closed) closed.visible = eye.z > PORCH.out + 0.7
   }
 
-  const whole = raiseHouse().catch((error: unknown) => {
+  const whole = house.catch((error: unknown) => {
     if (gone) return
     console.error('[city] the house is not ready', error)
     venue.leave()

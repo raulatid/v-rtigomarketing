@@ -10,13 +10,14 @@ import { part, seeded, weld } from './shape'
 
 type Rgb = readonly [number, number, number]
 const GOLD: Rgb = [1.5, 0.82, 0.32], ICE: Rgb = [0.75, 1.05, 1.5], RED: Rgb = [1.7, 0.16, 0.09], WHITE: Rgb = [1.5, 1.3, 1.0]
-/** Metres of city in each piece. Points cost no more for being many, but each piece is one more thing to draw. */
+/** Metres of city in each piece. Points cost next to nothing for being many, and each piece is one more thing to draw: a telephone has them all in one. */
 const CHUNK = 1024
 
 class Bulbs {
   private readonly chunks = new Map<string, number[]>()
+  constructor(private readonly side: number) {}
   add(x: number, y: number, z: number, colour: Rgb, size: number, blink = 0, phase = 0): void {
-    const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
+    const key = `${Math.floor(x / this.side)},${Math.floor(z / this.side)}`
     let chunk = this.chunks.get(key)
     if (!chunk) this.chunks.set(key, (chunk = []))
     chunk.push(x, y, z, colour[0], colour[1], colour[2], size, blink, phase)
@@ -42,7 +43,7 @@ class Bulbs {
 const SQUARE_TREE = { x: -155.9, z: 125.2, height: 12, radius: 3.1 } as const
 
 export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, festive: boolean, small = false): THREE.Group {
-  const bulbs = new Bulbs()
+  const bulbs = new Bulbs(small ? Infinity : CHUNK)
   const random = seeded(24)
   const { lamps } = data
   for (let i = 0; i < lamps.length; i += 5) {

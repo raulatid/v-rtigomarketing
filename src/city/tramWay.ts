@@ -1,8 +1,10 @@
 /** What the tram runs on and under: the tramway, the platforms of its stops, the masts and the wire. */
 import * as THREE from 'three'
+import { intoBlocks } from './blocks'
 import type { ExtraHost } from './extra'
 import { MAP_MIN, MAP_SIZE } from './format'
 import { Crowd } from './nearField'
+import { onlySeen } from './seen'
 import { handOver, own, part, rod, weld } from './shape'
 import { Line, RAIL, type TrackSpot } from './tramLine'
 import { WAY_FRAGMENT, WAY_VERTEX, WIRE_FRAGMENT, WIRE_VERTEX } from './tramWayShader'
@@ -45,12 +47,15 @@ class Paving {
     }
   }
   build(material: THREE.Material): THREE.Mesh {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3))
+    const geometry = new THREE.BufferGeometry(), position = new Float32Array(this.position), index = new Uint32Array(this.index)
+    // Two kilometres of it: only the stretches in the picture.
+    const blocks = intoBlocks(index, position, [index.length], 60), all = [Infinity]
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
     geometry.setAttribute('aWay', new THREE.Float32BufferAttribute(this.way, 4))
-    geometry.setIndex(this.index)
+    geometry.setIndex(new THREE.BufferAttribute(index, 1))
     geometry.computeBoundingSphere()
-    const mesh = new THREE.Mesh(handOver(geometry), material)
+    const mesh = onlySeen(new THREE.Mesh(handOver(geometry), material), () => all)
+    mesh.userData.blocks = blocks
     mesh.matrixAutoUpdate = false
     return mesh
   }

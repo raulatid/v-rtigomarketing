@@ -107,7 +107,7 @@ export function buildBoatDoor({ data, shared, festive, still, small }: Pick<Extr
   boat.add(Object.assign(new THREE.Mesh(moored(), plainMaterial(shared, { uCalls: own.uBlow, uLively: own.uLively }, festive ? [0.28, 0.165, 0.066, 0] : [0, 0, 0, 0], true)), { userData: { mirrored: true } }))
   if (festive) {
     // Her string of lamps, and the lantern at the prow.
-    const trace = new Trace(4096), at = (x: number, s: number): At => [x, sheer(x) - 0.05, s * (beam(x) - 0.05)]
+    const trace = new Trace(Infinity), at = (x: number, s: number): At => [x, sheer(x) - 0.05, s * (beam(x) - 0.05)]
     for (const s of [-1, 1]) for (let k = 0; k < 20; k += 1) trace.dot(at(-2.45 + k * 0.25, s), [0.95, 0.52, 0.18], 0.13)
     trace.dot([2.36, 1.09, 0], [1.7, 1.0, 0.45], 0.45)
     boat.add(...trace.build(traceMaterial(shared)).children.map((one) => { one.userData.mirrored = true; return one }))

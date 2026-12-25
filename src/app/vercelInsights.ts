@@ -59,12 +59,19 @@ function load() {
   }
 }
 
-/** Called once per document, by each entry. Loads on the first consenting record. */
-export function startVercelInsights(): void {
+/**
+ * Called once per document, by each entry. Loads on the first consenting record: at once if it was stored, and `grace` milliseconds after
+ * the press if it has just been given, so that what the page is acting out on that very press does not stop for it.
+ */
+export function startVercelInsights(grace = 0): void {
   if (!VERCEL_INSIGHTS_ENABLED) return
+  let stored = true
   subscribeConsent((record) => {
     if (loaded || record === null || !record.analytics) return
     loaded = true
-    load()
+    if (stored || !grace) load()
+    // Taken back meanwhile, nothing has been loaded and it may still be.
+    else window.setTimeout(() => { if (hasConsent('analytics')) load(); else loaded = false }, grace)
   })
+  stored = false
 }

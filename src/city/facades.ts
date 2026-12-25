@@ -39,7 +39,7 @@ export class Facade {
   get shape(): number { return this.bytes[this.at + 11]! & 3 }
   get spacing(): number { return this.bytes[this.at + 47]! / 10 }
 
-  /** The shader's own sums (`opening` in WALL_FRAGMENT), so that both see the same bay. */
+  /** The shader's own sums (`opening` in FAR_WALL_FRAGMENT), so that both see the same bay. */
   opening(floor: number, floors: number, bay: number, bays: number): Opening {
     const row = floor > 1 && floor > floors - 1.5 ? 2 : floor === 1 ? 1 : 0
     const length = Math.max(1, this.bytes[this.at + 44 + row]!), k = (bays - 1 - bay) % length

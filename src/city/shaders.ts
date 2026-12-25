@@ -73,8 +73,8 @@ export interface Writer { renderer: THREE.WebGLRenderer; camera: THREE.Camera; /
 /** `what`: a piece, or one of each of its `kinds`. `scene`: where it will be drawn. `target`: on what, if it is not the screen. */
 export async function writeShaders({ renderer, camera, rest, together = () => TOGETHER }: Writer, what: THREE.Object3D | readonly THREE.Mesh[], scene: THREE.Object3D, target: THREE.WebGLRenderTarget | null = null): Promise<void> {
   const press = Press.for(renderer)
-  let coming: { mesh: THREE.Mesh; since: number }[] = [], turn = 0
-  const arrived = (): void => { coming = coming.filter(({ mesh, since }) => turn - since < PATIENCE && !programsOf(renderer, mesh).every((one) => !one || one.isReady())) }
+  let coming: { programs: ({ isReady(): boolean } | undefined)[]; since: number }[] = [], turn = 0
+  const arrived = (): void => { coming = coming.filter(({ programs, since }) => turn - since < PATIENCE && !programs.every((one) => !one || one.isReady())) }
   const wait = async (most: () => number): Promise<void> => { while (coming.length > most()) { await rest(); turn += 1; arrived() } }
   for (const mesh of what instanceof THREE.Object3D ? kinds(what) : what) {
     // With somebody waiting at the door, nobody is waited for; and never for long: whoever is sending may be waiting for a hand to rest.
@@ -84,8 +84,10 @@ export async function writeShaders({ renderer, camera, rest, together = () => TO
     mesh.children = []
     renderer.setRenderTarget(target)
     try { renderer.compile(mesh, camera, scene as THREE.Scene) } finally { mesh.children = children; renderer.setRenderTarget(drawing) }
-    coming.push({ mesh, since: turn })
-    press.asked(programsOf(renderer, mesh) as ({ isReady(): boolean } | undefined)[])
+    // These, and not whichever the material has later on: what is on the screen already goes back to its own in the next picture.
+    const programs = programsOf(renderer, mesh)
+    coming.push({ programs, since: turn })
+    press.asked(programs)
     arrived()
     await wait(() => together() - 1)
   }

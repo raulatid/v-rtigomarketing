@@ -33,6 +33,8 @@ export class Places {
 }
 const keyOf = (x: number, z: number): number => (x + 512) * 1024 + z + 512
 
+const shapeOf = ({ projectionMatrix: { elements } }: THREE.Camera): number => elements[5]! / elements[0]!
+
 /**
  * What falls inside the picture, for things dealt out by hand. It leaves room for the few metres and degrees the eye
  * may move before they are dealt out again, and for the river, that shows them upside down.
@@ -40,28 +42,41 @@ const keyOf = (x: number, z: number): number => (x + 512) * 1024 + z + 512
 export class Sight {
   private readonly frustum = new THREE.Frustum()
   private readonly view = new THREE.Matrix4()
-  private readonly planes = new Float32Array(16)
+  private readonly planes = new Float32Array(20)
   private readonly gaze = new THREE.Vector3()
   private readonly looked = new THREE.Vector3()
   private open = true
+  private shape = 0
+  private readonly turn: number
+  private readonly lean: number
+  /** `degrees` and `metres`: how far the eye may turn and go before they are dealt out again. */
+  constructor(degrees = 5, public metres = 7) {
+    this.turn = Math.cos((degrees * Math.PI) / 180)
+    this.lean = Math.tan(((degrees + 1) * Math.PI) / 180)
+  }
 
-  /** Whether the eye has turned since the last `look` by more than there was room for. */
-  turned(camera?: THREE.Camera): boolean { return !!camera && camera.getWorldDirection(this.gaze).dot(this.looked) < 0.9962 }
+  /** Whether the eye has turned since the last `look` by more than there was room for, or its picture is of another shape. */
+  turned(camera?: THREE.Camera): boolean { return !!camera && (camera.getWorldDirection(this.gaze).dot(this.looked) < this.turn || Math.abs(shapeOf(camera) / this.shape - 1) > 0.02) }
   look(camera?: THREE.Camera): void {
     this.open = !camera
     if (!camera) return
     camera.getWorldDirection(this.looked)
+    this.shape = shapeOf(camera)
     // Only its four sides: nothing is dealt out farther than the last plane.
     const { planes } = this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (let i = 0; i < 4; i += 1) {
       const { normal, constant } = planes[i]!
       this.planes.set([normal.x, normal.y, normal.z, constant], i * 4)
     }
+    // And what is behind: the sides of a telephone's picture are so close together that, a few metres off, it is not outside any of them.
+    const { x, y, z } = this.looked, e = camera.projectionMatrix.elements, corner = Math.atan(Math.hypot(1 / e[0]!, 1 / e[5]!)) + Math.acos(this.turn)
+    this.planes.set([x, y, z, corner < 1.45 ? -this.gaze.setFromMatrixPosition(camera.matrixWorld).dot(this.looked) : Infinity], 16)
   }
   /** `far`: metres from the eye. `radius`: of the ball it fits in. */
   sees(x: number, y: number, z: number, radius: number, far: number): boolean {
     if (this.open) return true
-    const { planes } = this, room = -(radius + 12 + far * 0.105)
+    const { planes } = this, near = -(radius + 5 + this.metres), room = near - far * this.lean
+    if (planes[16]! * x + planes[17]! * y + planes[18]! * z + planes[19]! < near) return false
     for (let i = 0; i < 16; i += 4) if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < room) return false
     return true
   }

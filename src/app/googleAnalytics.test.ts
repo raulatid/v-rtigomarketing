@@ -63,6 +63,31 @@ describe('startGoogleAnalytics', () => {
     expect(layer.at(-1)).toEqual(['config', 'G-G3W0LS6QEX'])
   })
 
+  it('gives the page a moment after the press, and thinks again if it is taken back meanwhile', async () => {
+    vi.useFakeTimers()
+    try {
+      const { startGoogleAnalytics, writeConsent } = await fresh()
+      startGoogleAnalytics(3000)
+      writeConsent({ analytics: true, preferences: true })
+      vi.advanceTimersByTime(2900)
+      expect(scripts()).toEqual([])
+      writeConsent({ analytics: false, preferences: false })
+      vi.advanceTimersByTime(5000)
+      expect(scripts()).toEqual([])
+      writeConsent({ analytics: true, preferences: true })
+      vi.advanceTimersByTime(3000)
+      expect(scripts()).toEqual([gtagSrc])
+    } finally { vi.useRealTimers() }
+  })
+
+  it('does not wait for a stored yes, whatever moment it was given', async () => {
+    const first = await fresh()
+    first.writeConsent({ analytics: true, preferences: true })
+    const { startGoogleAnalytics } = await fresh()
+    startGoogleAnalytics(3000)
+    expect(scripts()).toEqual([gtagSrc])
+  })
+
   it('loads at once for a stored yes', async () => {
     const first = await fresh()
     first.writeConsent({ analytics: true, preferences: true })

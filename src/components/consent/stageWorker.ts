@@ -5,7 +5,7 @@ import { burst, FLAT, LASTS, LEGIBLE, READ, RESTING, ROLLED, shot, type Act, typ
 import { newSheet, type Sheet, type Size } from './sheet'
 
 export type Order =
-  | { type: 'open'; canvas?: OffscreenCanvas; size: Size; width: number; height: number; corner: Omit<Corner, 'middle'>; day: boolean; fine: number; lace: ImageBitmap; seal: ImageBitmap; words: ImageBitmap; pictures: string[]; arrive: boolean }
+  | { type: 'open'; canvas?: OffscreenCanvas; size: Size; width: number; height: number; corner: Omit<Corner, 'middle'>; day: boolean; fine: number; lace: ImageBitmap; seal: ImageBitmap; words: ImageBitmap; pictures: string[]; arrive: boolean; light: boolean }
   | { type: 'act'; act: Act }
   /** Whatever it is doing, it is done. */
   | { type: 'skip' }
@@ -100,9 +100,12 @@ async function open(order: Extract<Order, { type: 'open' }>): Promise<void> {
   }
   const creases = crease(size, 2), tone = order.day ? DAY : DUSK
   paint = (ratio) => newPainter(size, order.width, order.height, ratio, tone, creases, prints, shapes)
+  if (order.canvas && order.light) step = 1
   sharp = paint(SHARP); moving = paint(MOVING[step])
   act = null; told = !order.canvas; late = false; costs.length = 0
   if (order.arrive) start('arrive')
+  // It comes open: the page's own words lie on it from the first moment.
+  else if (order.canvas) { told = true; rest(0); say('read') }
   else finish()
   say('ready')
 }

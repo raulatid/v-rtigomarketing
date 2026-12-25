@@ -1,6 +1,6 @@
 /**
  * The trees of `trees.ts`, of radius and height one, stretched by twelve numbers each. CROWN draws the tree itself, bark,
- * leaves, fruit and bulbs: MID is the same with fewer leaves, BAKE the same onto the sheet its pictures are cut from. FAR
+ * leaves, fruit and bulbs, with fewer leaves from further off, and BAKE the same onto the sheet its pictures are cut from. FAR
  * draws those pictures, a card per tree, and POLE the trunk under a palm's. What has holes is slow to draw, because what is
  * behind has to be painted too: SOLID is the rest of each, bark, hearts and the middle of the pictures, and goes first. All share how much of a crown is left at a distance, so that none is seen
  * to take over from another.
@@ -19,6 +19,8 @@ export const WHOLE = 5.4
 const f = (n: number): string => n.toFixed(4)
 const DISTANCE = /* glsl */ `
 uniform float uZoom; // pixels a metre takes a metre away from the eye
+uniform float uMid; // 1 with fewer leaves
+uniform float uAlone; // 1 while there is nothing but pictures, close by as well
 uniform float uCard[${KINDS}]; // metres across a card of leaves, per metre of radius
 /** What a crown keeps of its leaves from here: no card takes much less than fifty pixels, and what is left grows to cover for the rest. */
 float keeps(float far, float card) { float s = card * uZoom / (far * 46.0); return clamp(s * s, 0.13, 1.0); }
@@ -96,19 +98,19 @@ void main() {
   float off = distance(cameraPosition, vec3(aPlace.x, aSize.y * 0.6, aPlace.y)), keep = keeps(off, uCard[int(kind)] * aSize.x);
   float left = gone(off, aSize.x, aSize.y);
   #ifdef POLE
-  vSheet = vec2(0.0, smoothstep(0.86, 0.93, left));
+  vSheet = vec2(0.0, max(uAlone, smoothstep(0.86, 0.93, left)));
   #else
   vSheet = vec2(floor(aPart.x / 8.0), 1.0 - smoothstep(0.94, 1.0, left));
   #endif
   #ifdef SOLID
   bool mine = vSheet.y == 1.0;
+  #elif defined(POLE)
+  bool mine = vSheet.y > 0.0;
   #else
   bool mine = vSheet.y > 0.0 && (vSheet.y < 1.0 || type < 0.5 || (type > 2.5 && type < 4.5));
   #endif
   if (!mine) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  #ifdef MID
-  keep = min(keep, ${f(KEPT)});
-  #endif
+  keep = min(keep, mix(1.0, ${f(KEPT)}, uMid));
 #endif
   // The leaves over what is kept fold up, and the rest widen to cover for them.
   if (aCard.w >= 0.0) p += aCard.xyz * (smoothstep(0.0, 0.12 * keep, keep - aCard.w * 0.999) * (kind == 1.0 ? inversesqrt(keep) * 0.8 + 0.2 : inversesqrt(keep) * 0.92 + 0.08) - 1.0);
@@ -172,16 +174,13 @@ const BARK = /* glsl */ `
 vec3 bark(float kind, vec2 at) {
   if (kind < 0.5) return vec3(0.115, 0.093, 0.072) * (0.45 + 0.7 * noise(vec2(at.x * 26.0, at.y * 5.0)) + 0.5 * noise(at * vec2(7.0, 2.1) + 3.0));
   if (kind < 1.5) {
-    #ifdef MID
-    return vec3(0.15, 0.11, 0.075);
-    #else
+    if (uMid > 0.5) return vec3(0.15, 0.11, 0.075);
     // The stubs of cut leaves, in crossed spirals.
     vec2 q = vec2(at.x / 0.184, at.y / 0.15);
     q = vec2(q.x + q.y, q.x - q.y) * 0.5;
     vec2 f = abs(fract(q) - 0.5);
     float edge = smoothstep(0.5, 0.36, max(f.x, f.y)), lip = fract(q.x) - fract(q.y);
     return vec3(0.21, 0.155, 0.105) * mix(0.28, 0.75 + 0.45 * lip + 0.35 * noise(at * 30.0), edge);
-    #endif
   }
   if (kind < 2.5) return vec3(0.12, 0.085, 0.065);
   if (kind < 3.5) {
@@ -193,16 +192,13 @@ vec3 bark(float kind, vec2 at) {
   // A jacaranda's, pale and finely split; a pine's, red plates with black between them.
   if (kind > 6.5) return mix(vec3(0.055, 0.040, 0.032), vec3(0.24, 0.135, 0.085) * (0.7 + 0.6 * noise(at * 9.0)), smoothstep(0.34, 0.5, noise(vec2(at.x * 11.0, at.y * 3.4) + 1.5 * noise(at * 2.0))));
   if (kind > 5.5) return vec3(0.19, 0.165, 0.135) * (0.55 + 0.75 * noise(vec2(at.x * 19.0, at.y * 2.6)));
-  #ifdef MID
-  return vec3(0.17, 0.15, 0.125) * (0.7 + 0.6 * noise(vec2(at.x * 5.0, at.y * 1.3)));
-  #else
+  if (uMid > 0.5) return vec3(0.17, 0.15, 0.125) * (0.7 + 0.6 * noise(vec2(at.x * 5.0, at.y * 1.3)));
   // A fig's: grey skin as an elephant's, wrinkled across, with folds down it, warts, pale lichen and green on the damp side.
   float fold = noise(vec2(at.x * 4.2 + 0.7 * noise(at * 1.9), at.y * 0.55)), wrinkle = noise(vec2(at.x * 5.0, at.y * 19.0 + 3.0 * noise(at * 4.0)));
   float wart = smoothstep(0.80, 0.92, noise(at * vec2(21.0, 27.0))), lichen = smoothstep(0.60, 0.70, fbm(at * 1.7 + 9.0));
   vec3 c = vec3(0.185, 0.162, 0.135) * (0.38 + 0.85 * smoothstep(0.20, 0.62, fold)) * (0.78 + 0.44 * wrinkle) * (0.86 + 0.28 * sharp(at * 70.0)) * (1.0 + 0.5 * wart);
   c = mix(c, vec3(0.30, 0.31, 0.27) * (0.7 + 0.5 * wrinkle), 0.55 * lichen);
   return mix(c, vec3(0.075, 0.095, 0.045), 0.55 * smoothstep(0.52, 0.72, fbm(at * vec2(0.9, 0.35) + 3.0)) * smoothstep(3.0, 0.3, at.y));
-  #endif
 }
 `
 
@@ -344,7 +340,7 @@ void main() {
   vec4 box = uBox[kind];
   vec3 scale = box.w > 0.5 ? vec3(aSize.x * uModel[kind].x) : vec3(aSize.x * uModel[kind].x, aSize.y * uModel[kind].y, aSize.x * uModel[kind].x);
   vec3 at = vec3(aPlace.x, box.w * aSize.y + (box.y + box.z) * 0.5 * scale.y, aPlace.y), off = cameraPosition - at;
-  float far = distance(cameraPosition, vec3(aPlace.x, aSize.y * 0.6, aPlace.y)), left = gone(far, aSize.x, aSize.y), there = smoothstep(0.86, 0.93, left);
+  float far = distance(cameraPosition, vec3(aPlace.x, aSize.y * 0.6, aPlace.y)), left = gone(far, aSize.x, aSize.y), there = max(uAlone, smoothstep(0.86, 0.93, left));
   // While it fades in, and where there are always gaps, it has no core. Further off the core grows until, at some thirty pixels, it is the whole tree:
   // what has no holes costs the card nothing, and at that size nobody finds them missing.
   vec3 core = there < 1.0 ? vec3(0.0) : uCore[kind];

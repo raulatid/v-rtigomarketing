@@ -64,7 +64,10 @@ describe('the blocks of the city', () => {
   it('leave the finest for whoever is near', () => {
     const near = drawn(piece([Infinity, 120]), camera, 2).length, all = drawn(piece([Infinity, Infinity]), camera, 3).length
     expect(near).toBeLessThan(all * 0.8)
-    expect(drawn(piece([0, 0]), camera, 4)).toEqual([])
+    const none = piece([0, 0])
+    expect(drawn(none, camera, 4)).toEqual([])
+    // As the renderer reckons it: nothing under nought is asked for (`renderBufferDirect`).
+    expect(none.geometry.drawRange.count).toBeLessThan(0)
   })
 
   it('change one thing for another at the same distance: there is always one of the two', () => {

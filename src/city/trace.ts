@@ -4,6 +4,7 @@
  * has from the air and loose bulbs do not.
  */
 import * as THREE from 'three'
+import { GLINT, LEAST } from './glint'
 
 export type Rgb = readonly [number, number, number]
 export type At = readonly [number, number, number]
@@ -21,6 +22,8 @@ uniform float uHeight;
 uniform float uFogDensity;
 varying vec2 vAt;
 varying vec3 vColor;
+varying vec2 vCore;
+${GLINT}
 void main() {
   vec4 a = viewMatrix * modelMatrix * vec4(aFrom, 1.0), b = viewMatrix * modelMatrix * vec4(aTo, 1.0);
   const float NEAR = 0.3;
@@ -35,7 +38,8 @@ void main() {
   bool dot_ = distance(aFrom, aTo) < 0.001;
   vec4 P = mix(A, B, position.x);
   float half_ = aChange.x * 0.25 * projectionMatrix[1][1] * uHeight / P.w;
-  float shown = clamp(half_, 1.1, 160.0), share = min(1.0, half_ / shown);
+  float shown = clamp(half_, ${LEAST / 2}, 160.0), share = min(1.0, half_ / shown);
+  vCore = middleOf(half_ * 2.0, shown * 2.0, 22.0, !dot_);
   vAt = vec2(dot_ ? position.x * 2.0 - 1.0 : 0.0, position.y);
   vec2 push = (vec2(-along.y, along.x) * vAt.y + along * vAt.x) * shown;
   P.xy += push * 2.0 / (uHeight * vec2(aspect, 1.0)) * P.w;
@@ -48,10 +52,11 @@ const FRAGMENT = /* glsl */ `
 uniform float uHot; // how white the middle burns
 varying vec2 vAt;
 varying vec3 vColor;
+varying vec2 vCore;
 void main() {
   float r = length(vAt);
   if (r >= 1.0) discard;
-  float core = exp(-r * r * 22.0), halo = (1.0 - r) * (1.0 - r);
+  float core = exp(-r * r * vCore.x) * vCore.y, halo = (1.0 - r) * (1.0 - r);
   gl_FragColor = vec4(vColor * (core + halo * 0.16) + vec3(core * uHot * max(vColor.r, max(vColor.g, vColor.b))), 1.0);
   #include <colorspace_fragment>
 }

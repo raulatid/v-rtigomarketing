@@ -74,7 +74,7 @@ export function buildFlurry(shared: Shared, flares: readonly Flare[], tint: read
   return group
 }
 
-/** The snow that comes at whoever flies into it. At one there is nothing else to see. */
+/** The snow that comes at whoever flies into it, and goes by at the sides. For whoever wanted no flight it is a sheet, and at one there is nothing else to see. */
 export function buildGust(shared: Shared, still: boolean): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -91,7 +91,7 @@ void main() {
   float near = noise(vec2(round * 2.0, 1.6 / (r + 0.12) + uTime * 9.0)), far = noise(vec2(round * 5.0 + 3.0, 2.6 / (r + 0.2) + uTime * 6.0));
   float n = mix(0.6 * near + 0.4 * far, 0.5, uCalm);
   vec3 color = mix(uFogFar * 1.5, uSkyLight * vec3(2.38, 2.07, 1.75), 0.25 + 0.55 * n);
-  gl_FragColor = vec4(color, smoothstep(0.0, 0.5, uGust * 1.5 - (1.0 - n) * 0.5));
+  gl_FragColor = vec4(color, smoothstep(0.0, 0.5, uGust * 1.5 - (1.0 - n) * 0.5) * mix(smoothstep(0.25, 1.3, r), 1.0, uCalm));
 ${OUTPUT}
 }`,
     transparent: true, depthTest: false, depthWrite: false,

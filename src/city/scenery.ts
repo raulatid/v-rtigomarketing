@@ -1,15 +1,16 @@
 /** The city's fixed pieces: tiles, cathedral, river with its bridges, sky and snowfall. */
 import * as THREE from 'three'
-import { stand } from './landmarks/raise'
+import { type Beside, stand } from './landmarks/raise'
 import type { River } from './landmarks/river'
 import { UPPER_WATER, walled, WEIR } from './landmarks/riverPlan'
+import { sendAlone } from './arrivals'
 import type { CityData, Mesh } from './cityWorker'
 import { type CityIndex, WATER_LEVEL } from './format'
 import { buildJets } from './jets'
 import type { Materials } from './materials'
 import { buildRooftops } from './rooftops'
-import { onlySeen } from './seen'
-import { nextPicture, writeShaders } from './shaders'
+import { inHand, onlySeen } from './seen'
+import { kinds, nextPicture, Press, writeShaders } from './shaders'
 import { handOver } from './shape'
 
 const EYE = new THREE.Vector3()
@@ -21,57 +22,47 @@ const alongRiver = (camera: THREE.Camera): readonly number[] => (camera.layers.i
 
 /** `rooftops`: what stands on the roofs, that is not told from afar and may come later. */
 export function buildTiles(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; rooftops: THREE.Group; street: Street } {
-  const group = new THREE.Group(), rooftops = new THREE.Group(), street: Street = { wanted: false, asked: false, ready: false, plain: false }
+  const beside: Beside = materials.beside
+  const group = new THREE.Group(), bare: Mesh[] = [], street: Street = { plain: false }
   for (const tile of data.tiles) {
     const from = group.children.length
     if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, materials.distantWall), materials, street), small ? alongRiver : () => WHOLE))
     if (tile.roofs && !tile.bare) group.add(onlySeen(meshOf(tile.roofs, materials.roof), () => WHOLE))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
-    if (tile.roofs && (tile.bare || !small)) rooftops.add(buildRooftops(tile.roofs, materials.rooftop, !small))
+    if (tile.roofs && (tile.bare || !small)) bare.push(tile.roofs)
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
     if (tile.ground) {
       const mesh = meshOf(tile.ground, materials.farGround, 1), { boundingBox } = mesh.geometry
       mesh.onBeforeRender = (_, __, camera) => {
-        const off = boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld))
         // From this far nothing of what the short half of the shader leaves out was being drawn.
-        mesh.material = off > 90 || !materials.beside.ready ? materials.farGround : materials.ground
+        const close = boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld)) <= 90
+        if (close) beside.wanted = true
+        mesh.material = close && beside.ready ? materials.ground : materials.farGround
       }
       group.add(onlySeen(mesh, () => LEVEL))
     }
   }
-  return { group, rooftops, street }
+  return { group, rooftops: new THREE.Group().add(buildRooftops(bare, materials.rooftop, !small)), street }
 }
 
-/**
- * How many metres of wall a pixel takes where the streets change of program. Beside them, the one with everything in it, which
- * costs a third more in every wall it draws; from there on, the one without what only the pavement shows; and at last, when an
- * awning is less than a pixel, the one without anything that hangs from a front.
- */
-const BESIDE = 0.015, AFAR = 0.22
+/** How many metres of wall a pixel takes where the streets change of program: an awning is less than a pixel, and they go on with the one without anything that hangs from a front. */
+const AFAR = 0.22
 /** Most roofs are no higher: a tower over them does not bring its whole tile near. */
 const ROOFS = 20
-/**
- * `wanted`: somebody goes about down there. The long program takes a second to be ready the first time it draws, and from
- * the air, or on the way to a door, nobody tells it from the next. `plain`: this device is better off with the shortest.
- */
-export interface Street { wanted: boolean; asked: boolean; ready: boolean; plain: boolean }
+/** `plain`: this device is better off with the shortest program. */
+export interface Street { plain: boolean }
 /** Each tile looks where it is seen from as it is drawn, and the next picture has it right. */
-function shared(mesh: THREE.Mesh, { wall, farWall, distantWall, sparing }: Materials, street: Street): THREE.Mesh {
+function shared(mesh: THREE.Mesh, { farWall, distantWall, sparing }: Materials, street: Street): THREE.Mesh {
   sparing.begin(mesh, distantWall, farWall)
-  const { min, max } = mesh.geometry.boundingBox!, height = wall.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
-  mesh.onBeforeRender = (renderer, scene, camera) => {
+  const { min, max } = mesh.geometry.boundingBox!, height = farWall.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
+  mesh.onBeforeRender = (_, __, camera) => {
     // The river's own eye takes them as they are.
     if (!camera.layers.isEnabled(0)) return
     const { x, y, z } = at.setFromMatrixPosition(camera.matrixWorld)
     const off = Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(y - Math.min(max.y, ROOFS), 0), Math.max(min.z - z, 0, z - max.z))
     const px = (off * 2) / (height.value * camera.projectionMatrix.elements[5]!)
-    if (street.wanted && px < BESIDE * 3 && !street.asked) {
-      // The long program is for whoever comes down to the street: it is asked for on the way, and nobody waits for it.
-      street.asked = true
-      setTimeout(() => void renderer.compileAsync(new THREE.Mesh(mesh.geometry, wall), camera, scene as THREE.Scene).then(() => { street.ready = true }))
-    }
-    mesh.material = street.wanted && px < BESIDE && street.ready ? wall : (px < AFAR && !street.plain) || !sparing.ready ? farWall : distantWall
+    mesh.material = (px < AFAR && !street.plain) || !sparing.ready ? farWall : distantWall
   }
   return mesh
 }
@@ -159,36 +150,56 @@ function weir(): number[][] {
   }
   return corners
 }
-/** Tufts of cane and oleander where the lower walk meets the water. */
-function thicket(spots: readonly (readonly [number, number, number])[], materials: Materials, small: boolean): THREE.InstancedMesh {
-  const position: number[] = [], out: number[] = [], cell: number[] = [], card: number[] = []
-  // From the inside out and back again, so that the first four are already as wide as all of it.
-  for (const i of [0, 8, 4, 6, 2, 7, 1, 5, 3]) {
-    const a = i * 2.39996, r = 0.35 + 0.1 * i, w = 1.3, h = 1.5 + (i % 3) * 0.35, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7
-    for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const) {
-      position.push(x + (Math.cos(a * 1.7) * cx * w) / 2, cy * h, z + (Math.sin(a * 1.7) * cx * w) / 2)
-      out.push(Math.cos(a) * 0.8, cy * 0.45 - 0.1, Math.sin(a) * 0.8)
-      // The cypress and the plane tree of the leaves' atlas.
-      cell.push((((i % 3 ? 2 : 1) + 0.5) + cx * 0.49) / 4, (i % 2) * 0.5 + 0.25 + (cy - 0.5) * 0.49)
-      card.push((i * 0.37) % 1, 0)
-    }
-  }
-  const geometry = new THREE.BufferGeometry()
-  for (const [name, values, size] of [['position', position, 3], ['aOut', out, 3], ['aCell', cell, 2], ['aCard', card, 2]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size))
-  const mesh = still(new THREE.InstancedMesh(geometry, materials.leaf, spots.length)), place = new THREE.Object3D()
-  // Whoever goes by them on the water has better ones (`venues/boatBanks.ts`).
-  mesh.name = 'river-thicket'
-  if (small) mesh.onBeforeRender = (_renderer, _scene, camera) => geometry.setDrawRange(0, camera.matrixWorld.elements[13]! > 45 ? 4 * 6 : Infinity)
-  spots.forEach(([x, y, z], i) => {
+/** From how far the inner leaves of a tuft are drawn, on a desk and on a telephone, and metres the eye goes before they are looked up again. */
+const LEAFY = [130, 90] as const, STRIDE = 12
+/** Tufts of cane and oleander where the lower walk meets the water: four cards each, as wide as all of it, and the rest of its leaves on those at hand. */
+function thicket(spots: readonly (readonly [number, number, number])[], materials: Materials, small: boolean): THREE.Group {
+  const place = new THREE.Object3D(), tufts = spots.map(([x, y, z], i) => {
     const seed = (i * 0.618) % 1
     place.position.set(x + Math.sin(i * 7.1) * 1.2, y, z + Math.cos(i * 5.3) * 0.4)
     place.rotation.y = seed * 6.28
     place.scale.setScalar(0.65 + 0.7 * seed)
     place.updateMatrix()
-    mesh.setMatrixAt(i, place.matrix)
+    return { at: place.position.clone(), matrix: place.matrix.clone() }
   })
-  return mesh
+  const leafy = LEAFY[small ? 1 : 0], some = (which: readonly number[], reach: number, told: (nearest: number) => void = () => {}): THREE.InstancedMesh => {
+    const position: number[] = [], out: number[] = [], cell: number[] = [], card: number[] = []
+    for (const i of which) {
+      const a = i * 2.39996, r = 0.35 + 0.1 * i, w = 1.3, h = 1.5 + (i % 3) * 0.35, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7
+      for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const) {
+        position.push(x + (Math.cos(a * 1.7) * cx * w) / 2, cy * h, z + (Math.sin(a * 1.7) * cx * w) / 2)
+        out.push(Math.cos(a) * 0.8, cy * 0.45 - 0.1, Math.sin(a) * 0.8)
+        // The cypress and the plane tree of the leaves' atlas.
+        cell.push((((i % 3 ? 2 : 1) + 0.5) + cx * 0.49) / 4, (i % 2) * 0.5 + 0.25 + (cy - 0.5) * 0.49)
+        card.push((i * 0.37) % 1, 0)
+      }
+    }
+    const geometry = new THREE.BufferGeometry()
+    for (const [name, values, size] of [['position', position, 3], ['aOut', out, 3], ['aCell', cell, 2], ['aCard', card, 2]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size))
+    const mesh = still(new THREE.InstancedMesh(geometry, materials.leaf, tufts.length))
+    mesh.count = 0
+    return inHand(mesh, STRIDE, (sight, eye) => {
+      let count = 0, nearest = Infinity
+      for (const { at, matrix } of tufts) {
+        const far = at.distanceTo(eye)
+        nearest = Math.min(nearest, far)
+        if (far < reach && sight.sees(at.x, at.y + 1, at.z, 2.5, far)) { matrix.toArray(mesh.instanceMatrix.array, count * 16); count += 1 }
+      }
+      told(nearest)
+      return { count }
+    })
+  }
+  const inner = some([2, 7, 1, 5, 3], leafy + STRIDE), group = new THREE.Group().add(some([0, 8, 4, 6], Infinity, (nearest) => { inner.visible = nearest < leafy + STRIDE * 2 }), inner)
+  // Whoever goes by them on the water has better ones (`venues/boatBanks.ts`).
+  group.name = 'river-thicket'
+  return group
 }
+
+/**
+ * Metres of height over which the river stops being a mirror. From up there it is a thread, and to draw both banks again for it was one part in five of
+ * the picture the city opens with; the lamps on them, which is what is told, the shader finds by itself.
+ */
+const LOFTY = [45, 65] as const
 
 /**
  * The lit city again, seen from under the water's surface: what stands or
@@ -202,8 +213,8 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
   const target = new THREE.WebGLRenderTarget(640, 400, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const uniforms = Object.assign(materials.water.uniforms, { uMirror: { value: target.texture }, uMirrorFrom: { value: new THREE.Matrix4() }, uMirrorTo: { value: new THREE.Vector3() } })
   materials.water.addEventListener('dispose', () => target.dispose())
-  const shown = new Set<THREE.Material>([materials.wall, materials.farWall, materials.distantWall, materials.monument, materials.monumentFar, materials.bulb, materials.leaf])
-  const box = new THREE.Box3()
+  const shown = new Set<THREE.Material>([materials.farWall, materials.distantWall, materials.monument, materials.monumentFar, materials.bulb, materials.leaf])
+  const box = new THREE.Box3(), houses: { mesh: THREE.Mesh; own: THREE.Material | THREE.Material[] }[] = []
   const eye = new THREE.PerspectiveCamera(), size = new THREE.Vector2(), at = new THREE.Vector3(), gaze = new THREE.Vector3()
   eye.layers.set(MIRROR)
   const clear = new THREE.Color(), height = materials.water.uniforms.uHeight as { value: number }
@@ -233,17 +244,37 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
         const { min, max } = object.userData.mirrored ? box.copy(geometry.boundingBox!).applyMatrix4(object.matrixWorld) : geometry.boundingBox!
         if (object.frustumCulled && fromBank((min.x + max.x) / 2, (min.z + max.z) / 2) > 40 + Math.hypot(max.x - min.x, max.z - min.z) / 2 + max.y * 1.8) return
         object.layers.enable(MIRROR)
-        staff.children.push(object)
-        for (const kin of [[materials.wall, materials.farWall, materials.distantWall], [materials.monument, materials.monumentFar]]) {
+        if (material === materials.farWall || material === materials.distantWall) {
+          // The ripples break up whatever hangs from a front: one program for every house, whichever it has on the screen.
+          houses.push({ mesh: object as THREE.Mesh, own: material })
+          staff.children.push(new THREE.Mesh(geometry, materials.distantWall))
+          return
+        }
+        // Stand-ins: a building changes to the shader for close by as one comes to it, and the one it had when it was asked for would be missed.
+        staff.children.push((object as THREE.Mesh).isMesh && !(object as THREE.InstancedMesh).isInstancedMesh ? new THREE.Mesh(geometry, material) : object)
+        for (const kin of [[materials.monument, materials.monumentFar], [materials.lace, materials.laceFar]]) {
           if (kin.includes(material as THREE.ShaderMaterial)) for (const other of kin) if (other !== material) staff.children.push(new THREE.Mesh(geometry, other))
         }
       })
-      void writeShaders({ renderer, camera, rest: nextPicture }, staff, staff, target).then(() => { ready = true })
+      void writeShaders({ renderer, camera, rest: nextPicture }, staff, staff, target).then(() => {
+        // Nor all of them for the first time in one picture: a quarter of a second, with nobody touching anything.
+        const press = Press.for(renderer)
+        return press.send(async () => {
+          for (const mesh of kinds(staff)) {
+            await press.clear(nextPicture)
+            const drawing = renderer.getRenderTarget()
+            renderer.setRenderTarget(target)
+            try { sendAlone(renderer, camera, mesh) } finally { renderer.setRenderTarget(drawing) }
+            await nextPicture()
+          }
+        })
+      }).catch((error: unknown) => { console.error('[city] the river was not sent ahead', error) }).then(() => { ready = true })
     }
     camera.getWorldPosition(at)
     // From street level only its edge shows any water: the walls hide the rest.
     // Down in the channel there is no wall in between, however wide the river.
-    if (!ready || (at.y > -0.5 && fromBank(at.x, at.z) > 12 + Math.max(0, at.y) * 9)) { uniforms.uMirrorTo.value.z = 0; return }
+    const held = 1 - THREE.MathUtils.smoothstep(at.y, ...LOFTY)
+    if (!ready || !held || (at.y > -0.5 && fromBank(at.x, at.z) > 12 + Math.max(0, at.y) * 9)) { uniforms.uMirrorTo.value.z = 0; return }
     // Ripples hide a reflection one frame old, and the shader looks it up from where it was drawn.
     camera.getWorldDirection(gaze)
     rested = !rested && at.distanceToSquared(last) < 2.5 && gaze.dot(looked) > 0.9995
@@ -263,7 +294,7 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
     eye.updateProjectionMatrix()
     eye.updateMatrixWorld()
     uniforms.uMirrorFrom.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
-    uniforms.uMirrorTo.value.set(eye.projectionMatrix.elements[0]!, eye.projectionMatrix.elements[5]!, Math.min(1, uniforms.uMirrorTo.value.z + 0.12))
+    uniforms.uMirrorTo.value.set(eye.projectionMatrix.elements[0]!, eye.projectionMatrix.elements[5]!, Math.min(held, uniforms.uMirrorTo.value.z + 0.12))
     const alpha = renderer.getClearAlpha(), pixels = height.value, moves = scene.matrixWorldAutoUpdate
     renderer.getClearColor(clear)
     renderer.setClearColor(0, 0)
@@ -272,7 +303,9 @@ function mirror(surface: THREE.Mesh, materials: Materials, ring: Line): Reflect 
     renderer.clear()
     height.value = tall
     scene.matrixWorldAutoUpdate = false
+    for (const house of houses) { house.own = house.mesh.material; house.mesh.material = materials.distantWall }
     renderer.render(scene, eye)
+    for (const { mesh, own } of houses) mesh.material = own
     scene.matrixWorldAutoUpdate = moves
     height.value = pixels
     renderer.setClearColor(clear, alpha)

@@ -1,5 +1,6 @@
 /** What shines in the Plaza Circular and what its fountain throws up: two clouds of points, one draw each. */
 import * as THREE from 'three'
+import { GLINT, LEAST } from './glint'
 import type { Shared } from './materials'
 import { GREAT_TREE } from './season'
 import { seeded } from './shape'
@@ -23,6 +24,8 @@ uniform float uClock;
 uniform float uHeight;
 uniform float uFogDensity;
 varying vec4 vTone;
+varying vec2 vCore;
+${GLINT}
 float chance(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 /** The tree's programmes. The first is the one it opens with. */
 vec3 programme(float k, float s, float t) {
@@ -41,7 +44,7 @@ void main() {
   vec4 fore = projectionMatrix * vec4(mv.xy, min(mv.z + min(aLamp.y * 0.5, 3.0), -0.3), 1.0);
   gl_Position.z = fore.z / fore.w * gl_Position.w;
   float far = max(-mv.z, 0.6), wanted = aLamp.y * projectionMatrix[1][1] * 0.5 * uHeight / far;
-  float size = clamp(wanted, 2.0, 240.0), share = min(1.0, wanted / size);
+  float size = clamp(wanted, ${LEAST}, 240.0), share = min(1.0, wanted / size);
   vec3 tone = aTone.rgb;
   float glint = 1.0;
   if (aLamp.x < 0.5) {
@@ -54,11 +57,13 @@ void main() {
   float air = exp(-far * uFogDensity * 0.72);
   bool solid = aLamp.x > 1.5;
   vTone = vec4(tone * glint * air * (solid ? 1.0 : share * share), solid ? share * share : 0.0);
+  vCore = middleOf(wanted, size, 42.0, false);
   gl_PointSize = size;
 }
 `
 const FRAGMENT = /* glsl */ `
 varying vec4 vTone;
+varying vec2 vCore;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = length(q);
@@ -68,7 +73,7 @@ void main() {
     float rim = smoothstep(1.0, 0.86, r), shine = pow(max(0.0, 1.0 - length(q - vec2(-0.3, -0.38)) * 1.5), 2.0);
     gl_FragColor = vec4((vTone.rgb * (0.42 + 0.5 * (1.0 - r * r)) + shine * 0.55) * rim * vTone.a, rim * vTone.a);
   } else {
-    float core = exp(-r * r * 42.0) * 1.5, halo = (1.0 - r) * (1.0 - r) * (1.0 - r);
+    float core = exp(-r * r * vCore.x) * 1.5 * vCore.y, halo = (1.0 - r) * (1.0 - r) * (1.0 - r);
     gl_FragColor = vec4(vTone.rgb * (core + halo * 0.24) + core * 0.28 * max(vTone.r, max(vTone.g, vTone.b)), 0.0);
   }
   #include <colorspace_fragment>

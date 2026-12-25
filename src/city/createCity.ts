@@ -5,17 +5,21 @@
 import * as THREE from 'three'
 import { createArrivals, createVanguard } from './arrivals'
 import type { Closeups } from './closeups'
+import { coast } from './coast'
+import { createCrossing } from './crossing'
 import { buildChristmas } from './christmas'
 import type { CityData, Reply } from './cityWorker'
 import type { Door, Extra, ExtraHost } from './extra'
 import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
 import type { Landmark } from './landmarks'
 import { AfarLandmarks } from './landmarks/afar'
-import { refine, stand, trimTo } from './landmarks/raise'
+import { type Beside, type Finer, finer, stand, trimTo } from './landmarks/raise'
 import type { Order, Seen } from './landmarksWorker'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
 import { createQuality, type Quality } from './quality'
+import { createSteady } from './steady'
+import { createUnseen } from './unseen'
 import { nextPicture, whileUp, writeShaders } from './shaders'
 import { handOverPicture } from './shape'
 import { Orbit } from './orbit'
@@ -32,7 +36,7 @@ import { clearTramway } from './tramClear'
 import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
 import { type DoorId, DOORS, isDoor } from './venues/doors'
-import type { Items, ItemsOf, PlaceId, VenueId } from './venues/venue'
+import { type Gate, GATES, type Items, type ItemsOf, type PlaceId, type VenueId } from './venues/venue'
 import { createVisits, NOTHING, venueUnder, type VisitState } from './venues/visits'
 import { clearWheel } from './wheelRoom'
 import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
@@ -69,7 +73,7 @@ export interface CityOptions {
  * how many it begins, until it is known what they cost here; and those under which it is seen to be soft. Before that, snow and
  * people are left out: a sharp city with fewer of them is better than a full one that is not.
  */
-const PIXELS = { full: [3_400_000, 1_300_000, 2_200_000, 2_000_000], light: [2_600_000, 700_000, 1_300_000, 1_300_000], phone: [2_300_000, 700_000, 1_300_000, 1_050_000] } as const
+const PIXELS = { full: [3_400_000, 1_300_000, 2_200_000, 2_000_000], light: [2_600_000, 700_000, 1_300_000, 1_300_000], phone: [2_300_000, 1_050_000, 1_300_000, 1_050_000] } as const
 /**
  * The same inside a building, which is a room and not a city: it costs far less, and there is small print to be read. It has
  * its own count, or whoever arrives from a city that had to be drawn coarse would read it coarse too.
@@ -83,12 +87,22 @@ const FINEST = { phone: [2.6, 3], desk: [2, 2] } as const
 const LANES = 230
 const EYE = 1.76
 const TAKE_OFF = 2.4
+/**
+ * Metres from the eye at which the picture begins: down in the street, and up in the air, where there is nothing nearer. What tells
+ * one thing from another behind it is this distance: with the first, a panel three centimetres off its wall is as far as the wall at
+ * four hundred metres, and with an eye that never stops now one is seen and now the other.
+ */
+const CLOSE = 0.3, ALOFT = 2
 /** Milliseconds without a hand on the city before working on what nobody has asked for yet. */
 const QUIET = 700
 /** And before something joins it; and how long the hand is waited for. */
 const LET_GO = 160, ENOUGH = 1500
-/** With how many pieces in the city, and nothing else to see from its first picture, the places one goes into are begun; and in how many pictures one takes them further with a hand on it. */
+/** With how many pieces in the city there is nothing else to see from its first picture; and in how many pictures the places one goes into are taken further with a hand on it. */
 const SOON = 3, SLOWER = 6
+/** Seconds of a hand resting on a place, and metres from it, that say one is about to go in. */
+const LEANS = 0.25, BESIDE = 200
+/** Milliseconds since the city opened, and since there was a hand or a pointer over it, that make a moment nobody minds. */
+const SETTLED = 20_000, IDLE = 1200
 /** What a picture costs once `relieve` has done its part, of what it costs when the city opens: measured on an M1. */
 const RELIEVED = 0.86
 
@@ -126,7 +140,7 @@ export async function createCity(options: CityOptions) {
   const shared = createShared()
   const materials = createMaterials(shared, small)
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4200)
+  const camera = new THREE.PerspectiveCamera(50, 1, CLOSE, 4200)
   camera.rotation.order = 'YXZ'
 
   // --- What has to come down --------------------------------------------------------------
@@ -244,7 +258,8 @@ export async function createCity(options: CityOptions) {
   const landmarks = afar?.group ?? new THREE.Group()
   for (const { name, stone, cut } of carved.landmarks) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
   // Each in the place of the plain one it opened with.
-  const place = (one: Landmark | null): void => { if (one && afar) afar.place(one); else if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
+  const better = (one: Landmark): Finer => afar ? afar.finer(one) : finer(landmarks.getObjectByName(one.name) as THREE.Mesh, one)
+  const place = (one: Landmark | null): void => { if (one) better(one).swap() }
   put = place
   finished.forEach(place)
   scene.add(landmarks, river.group)
@@ -273,20 +288,30 @@ export async function createCity(options: CityOptions) {
     async () => (await afterwards).buildCourts(host),
     async () => (await afterwards).buildTram(host, life!.drivers),
     () => ({ object: new THREE.Group().add(tiles.rooftops, river.banks()) }),
-    function* () { return { object: yield* street.nearby() } },
+    () => ({ object: street.trunks }),
   ])
   /** The rest of the landmarks again, with all their detail. */
   const polish = (): Promise<void> => new Promise((done, failed) => {
     masons.onerror = (event) => failed(new Error(event.message))
-    // One in each picture, however many come at once.
+    /** The card has it before it is seen. Met for the first time on the way to a building that is writing its shaders, it stood the city still for a quarter of a second. */
+    const lay = async (one: Landmark): Promise<void> => {
+      const { aside, swap } = better(one)
+      await arrivals.sendAll(aside)
+      await calm()
+      swap()
+    }
+    // One at a time, however many come at once.
     let line = Promise.resolve()
-    put = (one) => { line = line.then(calm).then(() => { if (one) place(one); else { masons.terminate(); done() } }).catch(failed) }
+    put = (one) => { line = line.then(calm).then(() => { if (one) return lay(one); masons.terminate(); done() }).catch(failed) }
     order({ modest: small })
   })
   let gathered: Promise<void> | null = null, whole: Promise<void> | null = null, complete = false
   /** Nobody has a hand on the city, nor is anybody on the way to anywhere. */
   const still = (): boolean => landing >= 1 && visits.id === null && performance.now() - touched > QUIET
-  const unhurried = async (): Promise<void> => { do await picture(); while (!still()) }
+  const asked = new Map<() => void, () => boolean>()
+  /** Until a picture in which it is so. They are asked in each one (`near`): a clock of their own would hold on to a city that has gone. */
+  const when = (so: () => boolean): Promise<void> => new Promise((done) => { asked.set(done, so) })
+  const unhurried = (): Promise<void> => when(still)
   /** What was left out of the opening because something else does the same with more work. */
   const relieve = async (): Promise<void> => {
     for (const { geometry, own } of materials.sparing.kinds) {
@@ -314,7 +339,6 @@ export async function createCity(options: CityOptions) {
    */
   let sharpened = false
   const sharpen = async (): Promise<void> => {
-    if (small) return
     const near = [materials.ground, materials.monument, materials.lace]
     const samples = [tiles.group.children.find((one) => (one as THREE.Mesh).material === materials.farGround), landmarks.children[0], landmarks.children[0]]
     for (const [i, material] of near.entries()) {
@@ -327,13 +351,35 @@ export async function createCity(options: CityOptions) {
     sharpened = true
     materials.beside.ready = !spared
   }
-  const finish = (): Promise<void> => (whole ??= gather().then(sharpen).catch((error: unknown) => console.error('[city] it stays as it is', error)))
+  const finish = (): Promise<void> => (whole ??= gather().then(() => { void closer().catch((error: unknown) => console.error('[city] it stays as it is', error)) }))
+
+  // --- What only whoever comes down can tell ---------------------------------------------
+  const stone: Beside = materials.beside
+  let approached = false
+  /**
+   * Somebody is close enough to a tree or to a wall for what is drawn of it from the air to be too little, or is about to be. Most never
+   * are, and the shaders for it are the longest of all: they stood everybody's city still for half a second, to be drawn by nobody.
+   */
+  const approach = (): void => { approached = true }
+  const closer = async (): Promise<void> => {
+    // Not while somebody is inside, or on the way: it is outside that they are missed.
+    const outside = async (): Promise<void> => { await when(() => visits.id === null && landing >= 1); await calm() }
+    // The lamps and the hand rails of the streets are short ones, and there is a moment for those before anybody comes.
+    const spare = async (): Promise<void> => { await when(() => approached || idle()); await outside() }
+    await spare()
+    await arrivals.later(function* () { return { object: yield* street.nearby() } }, spare)
+    await when(() => approached)
+    await outside()
+    await arrivals.later(() => street.leaves, outside)
+    if (!small) await sharpen()
+  }
 
   // --- What only the street needs -------------------------------------------------------
   // The pavements' furniture and those on foot: fetched and built the first time somebody goes down there, so
   // whoever stays in the air never pays for them.
   let furniture: import('./furniture').Furniture | null = null, dressing: Promise<void> | null = null
   const dress = (): Promise<void> => (dressing ??= (async () => {
+    approach()
     const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds'), gather()])
     const benches = await buildFurniture(data, materials, small, breath)
     await breath()
@@ -357,17 +403,22 @@ export async function createCity(options: CityOptions) {
   })().catch((error: unknown) => { fetching = null; throw error }))
 
   // --- The picture's size ---------------------------------------------------------------
-  const counted = ([most, least, start, soft]: readonly [number, number, number, number], things?: number): Quality => createQuality(most, least, start, soft, things), sort = phone ? 'phone' : strength
+  const counted = ([most, least, start, soft]: readonly [number, number, number, number], things?: number): Quality => (phone ? createSteady : createQuality)(most, least, start, soft, things), sort = phone ? 'phone' : strength
   const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort], 0), cabins = new Map<DoorId, Quality>(), finest = FINEST[phone ? 'phone' : 'desk']
   const cabin = (id: DoorId): Quality => { const own = cabins.get(id) ?? counted(ABOARD[sort]); cabins.set(id, own); return own }
   let ratio = 0, spared = 0, now = quality
   /** The size has to be looked at again, before the next picture. After one it would wipe it, and what is shown is what there is: a black flash. */
   let unfit = false
+  /** Since when there is something to change that this telephone asked for; a computer does it in the next picture. */
+  let due = 0
+  const unseen = createUnseen(phone ? undefined : 0)
   /** Whose count goes for the city: indoors, the one it was left with. */
   const city = (): Quality => (now === room ? quality : now)
+  /** On a telephone what has been left out stays out, also on getting on and off of what has a count of its own. */
+  const toSpare = (): number => (phone ? Math.max(spared, city().spared) : city().spared)
   /** What is left out so that the picture is not soft: first what falls and what goes about, and then what is told from close by. */
   const spare = (): void => {
-    spared = city().spared
+    spared = toSpare()
     for (const { geometry } of snowfall) geometry.setDrawRange(0, Math.round(geometry.getAttribute('position').count / (1 + spared)))
     life?.spare(spared)
     tiles.street.plain = spared > 0
@@ -403,6 +454,8 @@ export async function createCity(options: CityOptions) {
     Object.assign(ride, free, { yaw: Math.atan2(look[0] - free.x, look[1] - free.z), speed: 0, stuck: 0 })
   }
   goTo(PLACES[0]!)
+  /** What it was still going at when it set off back up. */
+  const carried = new THREE.Vector3()
   const fromPosition = new THREE.Vector3(), fromTurn = new THREE.Quaternion()
   const toTurn = new THREE.Quaternion(), pose = new THREE.Euler(0, 0, 0, 'YXZ'), riderAt = new THREE.Vector3()
   const inverse = materials.sky.uniforms.uInverse!.value as THREE.Matrix4
@@ -442,16 +495,24 @@ export async function createCity(options: CityOptions) {
   }
   /** The same, for whoever goes on to somewhere else. */
   const forget = (): void => { if (closeups?.on) { closeups.drop(); options.onNear?.(false) } }
-  let pointed: PlaceId | null = null
+  let pointed: PlaceId | null = null, hovered = 0
+  /** All of the city is there, and nobody has a hand or a pointer over it: a short stop is nobody's. */
+  const idle = (): boolean => complete && landing >= 1 && visits.id === null && performance.now() - opened > SETTLED && performance.now() - Math.max(touched, hovered) > IDLE
   const air = {
     turn: (right: number, down: number): void => { if (closeups?.on) closeups.lean(right, down); else hold().turn(right, down) },
     zoom: (times: number): void => { if (!closeups?.on) hold().zoom(times); else if (!closeups.zoom(times)) back() },
     pan: (right: number, down: number): void => { if (!closeups?.on) hold().pan(right, down) },
     /** The building that opens, if there is one under that point of the picture (-1 to 1 both ways). Its searchlights answer. */
     over(right: number, up: number): PlaceId | null {
+      hovered = performance.now()
       if (closeups?.on) return (pointed = null)
       return (pointed = beacons.under(right, up, canvas.clientHeight, camera.aspect) ?? venueUnder(camera.position, sight.set(right, up, 0.5).unproject(camera).sub(camera.position))
         ?? extras.find(({ door }) => door?.under(right, up, camera, canvas.clientHeight, small))?.door!.id ?? null)
+    },
+    /** A finger has come down there: if what is under it opens, it is begun already. Only begun, because it may be the start of a drag. */
+    press(right: number, up: number): void {
+      const id = air.over(right, up), items = id && (isDoor(id) ? NOTHING : offered[id])
+      if (id && items) visits.expect(id, items as ItemsOf<PlaceId>, lends)
     },
     /** Whether a press there goes up to a window. */
     worth: (right: number, up: number): boolean => !!closeups?.under(right, up, canvas.clientHeight, small),
@@ -483,18 +544,29 @@ export async function createCity(options: CityOptions) {
     landing = Math.min(1, landing + elapsed / (options.still ? 0.01 : climb))
     const t = landing * landing * (3 - 2 * landing)
     // A long way back goes over the roofs, not through them.
-    camera.position.lerpVectors(fromPosition, riderAt.copy(camera.position), t).y += Math.sin(Math.PI * t) * Math.max(0, climb - TAKE_OFF) * 45
+    sight.copy(fromPosition).addScaledVector(carried, coast(1, landing * climb))
+    camera.position.lerpVectors(sight, riderAt.copy(camera.position), t).y += Math.sin(Math.PI * t) * Math.max(0, climb - TAKE_OFF) * 45
     camera.quaternion.slerpQuaternions(fromTurn, toTurn.copy(camera.quaternion), t)
   }
 
   // --- The three buildings that open ----------------------------------------------------
   let waited = 0
+  /** A computer with little to spare has no room for one more building than those it always has. */
+  const lends = phone || !small, crossing = phone ? createCrossing(canvas) : null
   const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small, warm: arrivals.sendAll }, {
     // With a hand on the city they go on all the same, only slower: whoever turned it and then went in was kept waiting at the doors.
+    // The theatre is thirty short stops: one by one, with nobody there. The belfry has some as long as ten of those, and they are for whoever is about to go up.
+    // A finger on the glass is not a hand at rest: it is there to do something, and it would feel it.
+    spare: (id) => (landing >= 1 && leaning === id && leant > LEANS && (!phone || performance.now() - Math.max(touched, hovered) > IDLE)) || (id === 'services' && idle()),
+    crossing,
     quiet: () => landing >= 1 && (performance.now() - touched > LET_GO || (waited = (waited + 1) % SLOWER) === 0),
-    onVisit: (state) => options.onVisit?.(state),
+    onVisit: (state) => {
+      // The page draws a curtain over the doors: its own fade goes on although the card is busy with what is behind them.
+      canvas.toggleAttribute('data-waiting', state?.waiting === true)
+      options.onVisit?.(state)
+    },
     onChoose: (id, index) => options.onChoose?.(id, index),
-    onOut(x, z) {
+    onOut(x, z, pace) {
       if (camera.aspect < 1) {
         // An upright screen shows little to the sides: back to the opening picture, the one with the three names in it.
         const { position, quaternion } = camera, from = position.clone(), turned = quaternion.clone()
@@ -508,12 +580,13 @@ export async function createCity(options: CityOptions) {
         const way = Math.atan2(camera.position.z - z, camera.position.x - x)
         orbit.take({ x: x + Math.cos(way) * 250, y: 165, z: z + Math.sin(way) * 250, atX: x, atY: 0, atZ: z })
       }
-      rise()
+      rise(pace)
       resize()
     },
   })
   /** From where the eye is to where the orbit has it. */
-  const rise = (): void => {
+  const rise = (pace?: THREE.Vector3): void => {
+    if (pace) carried.copy(pace); else carried.set(0, 0, 0)
     held = true
     landing = 0
     const { x, y, z } = orbit.pose(lookingAt())
@@ -525,8 +598,8 @@ export async function createCity(options: CityOptions) {
     pointed = null
     forget()
     if (riding) { riding = false; resize() }
-    // Its square has its lamps, its terraces and its benches.
-    if (id === 'services') void dress().catch(() => {})
+    // Its square has its lamps, its terraces and its benches. Not on a telephone: it goes by in half a second, and they would stop the flight there.
+    if (id === 'services' && !phone) void dress().catch(() => {})
     visits.open(id, items)
   }
 
@@ -534,10 +607,12 @@ export async function createCity(options: CityOptions) {
   /** Into one of `DOORS`, by the side one is looking at it from. */
   const climbTo = (id: Door['id']): void => { const door = doorOf(id); if (door) { pointed = null; forget(); visits.climb(id, door.gate(camera.position)) } }
 
-  let before = 0
+  let before = 0, begins = CLOSE
   /** What only exists round the eye: balconies, lamps, trees, benches. */
   const near = (): void => {
     street.update(camera.position, camera)
+    if (street.wanted || stone.wanted) approach()
+    for (const [done, so] of asked) if (so()) { asked.delete(done); done() }
     furniture?.update(camera.position)
     trimTo(Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1) * (1 - 0.3 * spared), camera.position, afar?.meshes ?? landmarks.children)
     afar?.choose(camera.position)
@@ -547,6 +622,31 @@ export async function createCity(options: CityOptions) {
       const { center, radius } = (cell as THREE.Mesh).geometry.boundingSphere!
       cell.visible = camera.position.distanceTo(center) - radius < LANES
     }
+  }
+  /** What there is to see in the buildings, as far as the page has said so. */
+  const offered: Partial<Items> = {}
+  let leaning: PlaceId | null = null, leant = 0
+  /** The building one has come up to, if any. */
+  const beside = (): VenueId | null => {
+    let found: VenueId | null = null, nearest = BESIDE
+    for (const [id, { look: at }] of Object.entries(GATES) as [VenueId, Gate][]) {
+      const far = camera.position.distanceTo(sight.set(...at))
+      if (far < nearest) { nearest = far; found = id }
+    }
+    return found
+  }
+  /**
+   * Whoever rests the hand on a place, or comes up to it, is likely to go in: it is got ready from then on, and no other is. Got ready
+   * for nobody, the theatre and the belfry took fifty shaders and twenty seconds of everybody's first look at the city.
+   */
+  const lean = (to: PlaceId | null, elapsed: number): void => {
+    if (to !== leaning) { leaning = to; leant = 0 }
+    const before = leant
+    leant += elapsed
+    if (!to || before > LEANS || leant <= LEANS) return
+    approach()
+    const items = isDoor(to) ? NOTHING : offered[to]
+    if (items) visits.expect(to, items as ItemsOf<PlaceId>, lends)
   }
   const step = (seconds: number, elapsed: number): void => {
     shared.uTime.value = seconds
@@ -590,8 +690,12 @@ export async function createCity(options: CityOptions) {
         fly(tour)
       }
     }
+    if (!visits.id && !riding && landing >= 1) lean(under ?? beside(), elapsed)
     for (const { door } of extras) door?.point(under === door.id)
     beacons.update(elapsed, !riding && visits.id === null && !closeups?.on, under, camera)
+    // Only when it is another: aboard of something, it is for whoever drives it to say.
+    const from = riding || visits.id !== null || closeups?.on ? CLOSE : ALOFT
+    if (from !== begins) { begins = camera.near = from; camera.updateProjectionMatrix() }
     camera.updateMatrixWorld()
     if (visits.indoors) return
     inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()
@@ -612,6 +716,7 @@ export async function createCity(options: CityOptions) {
     if (!visits.indoors && complete) river.reflect(renderer, scene, camera, visits.id === 'boat' || (!small && !spared), visits.id === 'boat')
     renderer.clear()
     renderer.render(visits.indoors ?? scene, camera)
+    visits.drawn()
     if (riding && ground && flight > 0.72) {
       const { rider } = ground
       renderer.clearDepth()
@@ -621,15 +726,22 @@ export async function createCity(options: CityOptions) {
   }
 
   // --- The clock ------------------------------------------------------------------------------
-  let frame = 0, running = false
+  let frame = 0, running = false, opened = Infinity
   const tick = (time: number): void => {
     frame = requestAnimationFrame(tick)
     const seconds = time / 1000, gap = seconds - before
     before = seconds
-    if (unfit) { unfit = false; resize() }
-    step(seconds, Math.min(0.05, Math.max(0.001, gap)))
+    if (unfit || (due && unseen.may(due, seconds))) {
+      if (due && toSpare() !== spared) spare()
+      unfit = false
+      due = 0
+      resize()
+    }
+    const elapsed = Math.min(0.05, Math.max(0.001, gap))
+    step(seconds, elapsed)
+    if (phone) unseen.look(camera, elapsed, visits.onTheWay || !!visits.indoors)
     arrivals.warm()
-    const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && !visits.coming ? cabin(visits.id) : quality
+    const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && (!visits.coming || visits.hidden) ? cabin(visits.id) : quality
     if (now !== there) {
       // The pictures of the change say nothing of either place.
       now = there
@@ -638,8 +750,8 @@ export async function createCity(options: CityOptions) {
     }
     draw()
     // While things are still coming, a late picture says nothing of what this computer can do.
-    if (complete && !visits.coming && now.frame(gap * 1000)) unfit = true
-    if (city().spared !== spared) spare()
+    if (complete && !due && !visits.coming && !arrivals.sending && now.frame(gap * 1000)) due = seconds
+    if (toSpare() !== spared) { if (phone) due ||= seconds; else spare() }
   }
   resize()
   fly(ENTRY)
@@ -701,17 +813,19 @@ export async function createCity(options: CityOptions) {
     /** The window has changed. */
     resize(): void { if (running) unfit = true; else resize() },
     step, near, draw, settle, air, enter, climbTo,
-    /** Has a building made ready, and the belfry after it, so that going in is only flying there. */
+    /** What there is in a building, for whoever comes up to it to find it ready; and once all of the city is there it is made ready for whoever may come, and the belfry with it. */
     expect: async <K extends VenueId>(id: K, items: ItemsOf<K>): Promise<void> => {
-      await Promise.race([soon, gather()])
-      await visits.expect(id, items)
-      await visits.expect('belfry', NOTHING)
+      offered[id] = items as Items[K]
+      await gather()
+      visits.expect(id, items)
+      visits.expect('belfry', NOTHING)
     },
     /** Pixels drawn, for whoever measures. */
     get pixels(): number { return now.pixels },
     run(on: boolean): void {
       if (on === running) return
       running = on
+      if (on) opened = Math.min(opened, performance.now())
       if (on) { before = performance.now() / 1000; frame = requestAnimationFrame(tick); void finish() } else cancelAnimationFrame(frame)
     },
     /** Getting on needs `prepare` to have finished. */
@@ -743,6 +857,7 @@ export async function createCity(options: CityOptions) {
       cancelAnimationFrame(frame)
       masons.terminate()
       visits.dispose()
+      crossing?.dispose()
       for (const root of ground ? [scene, ground.rider.scene] : [scene]) {
         root.traverse((object) => {
           const { geometry, material } = object as THREE.Mesh

@@ -57,6 +57,8 @@ const LEAVE_MS = 360
 const REDUCED_MS = 60
 /** How often it looks whether the page is there, and how long it lets it be seen first. */
 const LOOK_MS = 200, BREATH_MS = 700
+/** With a finger, and so most likely on a telephone, the page is let settle for longer. */
+const FINGER_BREATH_MS = 1500
 /** Past this the notice does not wait for its drawing, and past this its corner does not either. */
 const PATIENCE_MS = 4000, LOST_MS = 3000
 
@@ -67,6 +69,11 @@ function pageIsThere(here: HTMLElement): boolean {
   return !city || city.dataset.ready === 'true' || !city.querySelector('[role="progressbar"]')
 }
 
+/**
+ * Whether the paper comes open: drawn once and moved by the browser, instead of being unwrapped before one's eyes. A telephone draws
+ * each picture of that point by point with the same hands it needs for the city, that has just opened.
+ */
+const comesOpen = (): boolean => window.matchMedia('(pointer: coarse)').matches
 const canDraw = (): boolean => typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype
 
 export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
@@ -74,6 +81,7 @@ export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
   const [state, setState] = useState<'open' | 'leaving'>('open')
   const [done, setDone] = useState(false)
   const [scene, setScene] = useState<Scene>(() => (readConsent() ? 'kept' : 'waiting'))
+  const [whole] = useState(comesOpen)
   const timerRef = useRef<number | undefined>(undefined)
   const rootRef = useRef<HTMLDivElement>(null)
   const bannerRef = useRef<HTMLElement>(null)
@@ -107,7 +115,7 @@ export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
       patience = window.setTimeout(plain, PATIENCE_MS)
       try {
         const { openStage } = await import('./consent/stage')
-        const stage = await openStage(host, corner, plate, !prefersReducedMotion(), {
+        const stage = await openStage(host, corner, plate, !whole && !prefersReducedMotion(), whole, {
           onWord: (word) => {
             if (word === 'failed') plain()
             else if (word === 'ready') window.clearTimeout(patience)
@@ -125,7 +133,7 @@ export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
     const look = window.setInterval(() => {
       if (!pageIsThere(root)) return
       window.clearInterval(look)
-      breath = window.setTimeout(() => void begin(), BREATH_MS)
+      breath = window.setTimeout(() => void begin(), whole ? FINGER_BREATH_MS : BREATH_MS)
     }, LOOK_MS)
     return () => {
       gone = true
@@ -135,7 +143,7 @@ export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
       // Its own choice is still being acted out; whoever ends it is the drawing itself.
       if (!choosingRef.current) drop()
     }
-  }, [asking])
+  }, [asking, whole])
   useEffect(() => () => { stageRef.current?.close(); stageRef.current = null }, [])
 
   // The button that made the choice unmounts with the banner, and the focus
@@ -173,7 +181,7 @@ export function ConsentBanner({ onOpenLegal, idPrefix = 'consent' }: Props) {
   const answered = record !== null && (done || state === 'open')
 
   return (
-    <div ref={rootRef} className="consent" data-scene={scene}>
+    <div ref={rootRef} className="consent" data-scene={scene} data-whole={whole || undefined}>
       <div ref={hostRef} className="consent-stage" aria-hidden="true"><i ref={cornerRef} /></div>
       {answered ? (
         <button
