@@ -327,7 +327,7 @@ export function* buildSierra(shared: Shared, uTowns: THREE.IUniform<THREE.Textur
   yield* land(model)
   yield
 
-  const { count, at, face, lit, index } = model, geometry = new THREE.BufferGeometry(), strip = new THREE.BufferGeometry(), group = new THREE.Group()
+  const { count, at, face, lit, index } = model, geometry = new THREE.BufferGeometry(), strip = new THREE.BufferGeometry(), group = Object.assign(new THREE.Group(), { name: 'sierra' })
   geometry.setAttribute('position', new THREE.BufferAttribute(at.slice(0, count * 3), 3))
   geometry.setAttribute('aFace', new THREE.BufferAttribute(face.slice(0, count * 4), 4, true))
   geometry.setAttribute('aLit', new THREE.BufferAttribute(lit.slice(0, count * 4), 4, true))

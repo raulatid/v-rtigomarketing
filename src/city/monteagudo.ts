@@ -20,9 +20,9 @@ import { dusky } from './nightSky'
  * Times its real size, standing on the same spot. As it is, the Christ would be two pixels of a laptop: whoever looks at
  * Monteagudo from Murcia sees nothing else out there, and remembers it as big as this.
  */
-const SCALE = 2.2
+export const SCALE = 2.2
 /** Where the Christ looks: south, a little towards the city. The plinth and the wall under it are square to him. */
-const FACING = (194 * Math.PI) / 180
+export const FACING = (194 * Math.PI) / 180
 /** Metres from the eye: farther than any house, nearer than where the rest of the horizon is drawn. */
 const PAST = 3620
 /** How far from the Christ the last house stands. */
@@ -30,13 +30,13 @@ const EDGE = 350
 
 const bell = (x: number, wide: number): number => Math.exp(-((x / wide) ** 2))
 /** From the plinth's own axes to the map's. */
-const square = (x: number, z: number): readonly [number, number] => [-x * Math.cos(FACING) + z * Math.sin(FACING), -x * Math.sin(FACING) - z * Math.cos(FACING)]
+export const square = (x: number, z: number): readonly [number, number] => [-x * Math.cos(FACING) + z * Math.sin(FACING), -x * Math.sin(FACING) - z * Math.cos(FACING)]
 
 /**
  * Every lamp stands at the foot of a wall and throws its light up it: from Murcia at night that is the castle, bright at the
  * foot of each tower and black between them, and of the rock only what is right under it.
  */
-function floods(): { castle: Flood[]; christ: Flood[] } {
+export function floods(): { castle: Flood[]; christ: Flood[] } {
   const castle: Flood[] = [], christ: Flood[] = []
   const lamp = (x: number, y: number, z: number, far = 6.5, power = 3.2): void => { castle.push({ at: [x, y, z], far, power }) }
   const at = (x: number, y: number, z: number, far: number, power: number): Flood => { const [a, b] = square(x, z); return { at: [a, y, b], far, power } }
@@ -93,7 +93,7 @@ function crag(m: Model): void {
   }, { kind: ROCK, wrap: true, share: (i, j) => (dark[j * cols + (i % cols)] ?? 1) ** 2, open: (i, j) => dark[j * cols + (i % cols)] ?? 1 })
 }
 
-function castle(m: Model): void {
+export function castle(m: Model): void {
   const earth = { kind: EARTH, batter: 0.3, ragged: 1.3 }
   // The upper ward. To the north its towers stand almost shoulder to shoulder; between them the wall hides in the dark.
   m.block({ ...earth, x: 18.6, z: -15, wide: 8.4, deep: 8, from: 88, to: 109.8 })
@@ -390,6 +390,7 @@ export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
   plinth(model)
   christ(model)
   village(model, street)
+  const cliff = model.index.length
   crag(model) // the last one: it is what costs most to paint, and the rest hides a good part of it
 
   const { count, at, face, lit, index } = model
@@ -398,9 +399,12 @@ export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
   geometry.setAttribute('aFace', new THREE.BufferAttribute(face.slice(0, count * 4), 4, true))
   geometry.setAttribute('aLit', new THREE.BufferAttribute(lit.slice(0, count * 4), 4, true))
   geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1))
+  // Whoever goes up to him sees this same rock, and all the rest made again (`venues/christGround.ts`). To whoever paints it in one go it makes no difference.
+  geometry.addGroup(cliff, index.length - cliff, 0)
   sheet.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
   sheet.setIndex([0, 1, 2, 0, 2, 3])
   const group = new THREE.Group(), uFoot = { value: new THREE.Vector3(PLACE.x, 0, PLACE.z) }
+  group.name = 'monteagudo'
   const add = (shape: THREE.BufferGeometry, order: number, material: THREE.ShaderMaterial): void => {
     const mesh = new THREE.Mesh(shape, material)
     mesh.frustumCulled = false

@@ -198,6 +198,7 @@ function lampField(): THREE.BufferGeometry {
 /** `sierra`: the one of the south, behind the visitor when the city opens. */
 export function buildHorizon(shared: Shared, small = false): { group: THREE.Group; sierra: () => Turns<THREE.Group> } {
   const group = new THREE.Group()
+  group.name = 'horizon'
   const far: number[] = [], top: number[] = [], index: number[] = []
   RANGES.forEach((range, r) => {
     for (let i = 0; i <= COLUMNS; i += 1) {
@@ -236,6 +237,7 @@ export function buildHorizon(shared: Shared, small = false): { group: THREE.Grou
   const lamps = new THREE.Points(lampField(), new THREE.ShaderMaterial({ uniforms: { uRatio: { value: 1 } }, vertexShader: LAMPS_VERTEX, fragmentShader: LAMPS_FRAGMENT, transparent: true, depthWrite: false }))
   lamps.frustumCulled = false
   lamps.renderOrder = 6.7
+  lamps.name = 'lamps'
   // A lamp is as big on a phone's fine screen as on any other.
   lamps.onBeforeRender = (renderer) => { (lamps.material as THREE.ShaderMaterial).uniforms['uRatio']!.value = renderer.getPixelRatio() }
   group.add(lamps)

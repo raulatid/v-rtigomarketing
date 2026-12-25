@@ -19,6 +19,7 @@ export const DOORS = rows({
   wheel: { label: 'Montar en la noria', festive: true, aboard: true },
   boat: { label: 'Coger una barca por el río', aboard: true },
   helicopter: { label: 'Subir al helicóptero', aboard: true },
+  christ: { label: 'Ver de cerca el Cristo de Monteagudo' },
 })
 export type DoorId = keyof typeof DOORS
 export const isDoor = (id: string): id is DoorId => id in DOORS

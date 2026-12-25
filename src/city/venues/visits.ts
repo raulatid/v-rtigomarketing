@@ -18,6 +18,7 @@ const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[numbe
   wheel: async () => (await import('./wheelRide')).openWheel,
   boat: async () => (await import('./boatRide')).openBoat,
   helicopter: async () => (await import('./heliRide')).openHelicopter,
+  christ: async () => (await import('./christ')).openChrist,
 }
 
 /** What there is to see in those of `doors.ts`, for whoever makes them ready: always the same nothing. */

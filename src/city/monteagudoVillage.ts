@@ -48,11 +48,11 @@ export function streetLamps(): Flood[] {
 }
 
 /** On a rectangle turned to face its street. A roof of two slopes if it has `rise`; if not, a terrace. */
-function house(m: Model, x: number, z: number, wide: number, deep: number, east: number, south: number, floor: number, high: number, rise: number, tone: number): void {
+function house(m: Model, x: number, z: number, wide: number, deep: number, east: number, south: number, floor: number, high: number, rise: number, tone: number, whole: boolean): void {
   const at = (u: number, v: number, y: number): Vec => [x + (u * wide * east - v * deep * south) / 2, floor + y, z + (u * wide * south + v * deep * east) / 2]
   for (const [u0, v0, u1, v1] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]] as const) {
-    // The wall it turns away from the city is one nobody will ever see.
-    if ((v0 + v1) * (0.55 * south + 0.82 * east) + (u0 + u1) * (0.82 * south - 0.55 * east) < -0.6) continue
+    // The wall it turns away from the city is one nobody will ever see, but from up there.
+    if (!whole && (v0 + v1) * (0.55 * south + 0.82 * east) + (u0 + u1) * (0.82 * south - 0.55 * east) < -0.6) continue
     const gable = rise > 0 && u0 === u1
     m.face4(gable ? [at(u0, v0, -3), at(u1, v1, -3), at(u1, v1, high), at(u0, 0, high + rise), at(u0, v0, high)] : [at(u0, v0, -3), at(u1, v1, -3), at(u1, v1, high), at(u0, v0, high)], HOUSE, 1, tone)
   }
@@ -61,10 +61,10 @@ function house(m: Model, x: number, z: number, wide: number, deep: number, east:
 }
 
 /** An ochre box with white corners, one door as high as a house, and behind it eight sides under a dome of tiles. */
-function church(m: Model): void {
+function church(m: Model, whole: boolean): void {
   const { x, z } = CHURCH, floor = groundAt(x, z + 6) - 0.5, ochre = 0.7
-  house(m, x, z, 14, 9.5, 0, 1, floor, 8.6, 1.9, ochre)
-  house(m, x, z - 2, 13, 7, 1, 0, floor, 6.4, 0, ochre)
+  house(m, x, z, 14, 9.5, 0, 1, floor, 8.6, 1.9, ochre, whole)
+  house(m, x, z - 2, 13, 7, 1, 0, floor, 6.4, 0, ochre, whole)
   for (const s of [-1, 1]) m.block({ x: x + s * 4.75, z: z + 7, wide: 0.9, deep: 0.7, from: floor - 2, to: floor + 8.9, kind: CONCRETE })
   m.face4([[x - 1.9, floor, z + 7.1], [x + 1.9, floor, z + 7.1], [x + 1.9, floor + 5.2, z + 7.1], [x, floor + 6.4, z + 7.1], [x - 1.9, floor + 5.2, z + 7.1]], BRICK, 0.35)
   const ring = (i: number): number => (i / 8) * Math.PI * 2 + Math.PI / 8
@@ -72,7 +72,8 @@ function church(m: Model): void {
   m.cloth(16, 4, (i, j) => { const a = (i / 16) * Math.PI * 2, t = (j / 4) * Math.PI * 0.5; return [x + Math.sin(a) * Math.sin(t) * 4.6, floor + 11.1 + Math.cos(t) * 2.9, z - 4 + Math.cos(a) * Math.sin(t) * 4.6] }, { kind: BRICK, wrap: true, flip: true })
 }
 
-export function village(m: Model, lamps: readonly Flood[]): void {
+/** `whole`: with the walls that only he sees, for whoever goes up to him (`venues/christGround.ts`). */
+export function village(m: Model, lamps: readonly Flood[], whole = false): void {
   const random = seeded(1243), taken: [number, number, number][] = [[CHURCH.x, CHURCH.z, 10], [CHURCH.x - 9, CHURCH.z + 18, 9], [CHURCH.x - 20, CHURCH.z + 34, 9]] // and the square before its door
   for (const street of STREETS) for (const side of [-1, 1]) {
     // Wall against wall, till there is a gap.
@@ -90,10 +91,10 @@ export function village(m: Model, lamps: readonly Flood[]): void {
       if (taken.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + Math.min(wide, deep) * 0.46)) return wide
       taken.push([x, z, Math.min(wide, deep) * 0.46])
       tall = random() < 0.45 ? tall : [1, 1, 1, 2, 2, 2, 3][Math.floor(random() * 7)]!
-      house(m, x, z, wide, deep, east, south, groundAt(x, z), tall * 3 + 0.5 + random() * 0.6, random() < 0.62 ? 1.1 + random() * 0.6 : 0, 0.02 + random() * 0.96)
+      house(m, x, z, wide, deep, east, south, groundAt(x, z), tall * 3 + 0.5 + random() * 0.6, random() < 0.62 ? 1.1 + random() * 0.6 : 0, 0.02 + random() * 0.96, whole)
       return wide + (random() < 0.2 ? 2.5 : 0)
     })
   }
-  church(m)
+  church(m, whole)
   for (const { at, power } of lamps.slice(0, -1)) m.gem(at, 0.4, 0.4, LAMP, 0.5 + power * 0.4)
 }
