@@ -35,6 +35,9 @@ export function spouts(basins: readonly Line[]): Spout[] {
   const round = (n: number, r: number, h: number, wide: number): void => {
     for (let k = 0; k < n; k += 1) { const a = (k / n) * Math.PI * 2, [x, z] = glorietaAt(FOUNTAIN[0] + Math.cos(a) * r, FOUNTAIN[1] + Math.sin(a) * r); up(x, z, 0.6, h * (0.92 + 0.16 * ((k * 0.618) % 1)), wide) }
   }
+  // In the pond of the Salitre (`landmarks/salitre.ts`).
+  up(-738.2, -621.6, 0.14, 3, 0.9)
+  up(-747.3, -633.6, 0.14, 1.6, 0.5)
   round(14, 1.85, 1.5, 0.42)
   round(7, 1, 2.5, 0.6)
   round(1, 0, 3.4, 0.8)

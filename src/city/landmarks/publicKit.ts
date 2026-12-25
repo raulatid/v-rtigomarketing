@@ -1,5 +1,5 @@
 /** What the public buildings of the last seventy years share: plain walls with one window over and over, and flat roofs behind a parapet. */
-import { closer, type Frame, WORLD } from './santoDomingoKit'
+import { closer, type Frame, type Local, WORLD } from './santoDomingoKit'
 import { heightOf } from '../format'
 import { GLASS, type Mason, paint, type Paint, type Point } from './mason'
 import type { Row } from './conventKit'
@@ -167,4 +167,13 @@ export function arched(m: Mason, u: number, w: number, y0: number, y1: number, o
   m.slim = tone < 0.62
   m.glaze({ u, y0, y1, w }, () => { m.panel(u - h, u + h, y0, spring, 0.06, GLASS, tone); head(0, 0.06, GLASS) })
   m.slim = false
+}
+
+/** A band that lies along a line of the city, from so far to one side of it to so far to the other. */
+export function trail(m: Mason, line: readonly Point[], from: number, to: number, y: number, p: Paint, up = 1): void {
+  const beside = (i: number, by: number): Local => {
+    const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), [x, z] = line[i]!
+    return [x - ((b[1] - a[1]) / l) * by, y, z + ((b[0] - a[0]) / l) * by]
+  }
+  for (let i = 0; i + 1 < line.length; i += 1) WORLD.slope(m, [beside(i, from), beside(i, to), beside(i + 1, to), beside(i + 1, from)], p, 0.5, up)
 }

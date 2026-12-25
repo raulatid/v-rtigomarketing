@@ -95,8 +95,13 @@ MISSING = (
     ([(-143.5, -693.9), (-135.3, -693.1), (-129, -689.8), (-128.5, -681.7), (-141.2, -679.1), (-142, -686.4), (-143.2, -686.9)], 1, SCHOOL),
     ([(201.3, -688.2), (200.9, -699.4), (176.7, -698.5), (177.1, -687.2)], 1, SHOP),
 )
-#: Trees of the map and of the photograph that would grow out of a statue: Alfonso X's and the Sardinero's.
-FELLED = ((-176.7, -783.4), (-199, 301.5))
+#: Trees of the map and of the photograph that would grow out of a statue (Alfonso X's and the Sardinero's), out of the creeper on the
+#: pergola of the Plaza de la Universidad, which is what the photograph shows there, and out of the pond of the Salitre, whose banks they hang over.
+FELLED = (
+    (-176.7, -783.4), (-199, 301.5),
+    (179, -435), (187.5, -446.5), (197, -452), (203, -454), (209, -456.5), (214, -453.5), (222, -454.5), (231.5, -445.5), (236.5, -445),
+    (-772.5, -601), (-746, -633), (-745.5, -624), (-781.5, -615.5), (-746, -603), (-753.5, -629), (-776.5, -599), (-732, -605), (-750.5, -622.5), (-743, -608), (-746, -617.5), (-750.5, -618), (-737.5, -624.5),
+)
 DRY = 1.2  # metres from a wall or a court to the nearest trunk
 
 def body_at(city, x, z):

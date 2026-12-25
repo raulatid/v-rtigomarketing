@@ -43,6 +43,10 @@ import { sportsPalace } from './sportsPalace'
 import { libertad } from './libertad'
 import { library } from './library'
 import { asturias } from './asturias'
+import { generalArchive } from './generalArchive'
+import { carmenStation } from './carmenStation'
+import { southLibrary } from './southLibrary'
+import { salitre } from './salitre'
 import { busStation } from './busStation'
 import { diazCassou } from './diazCassou'
 import { oldPrison } from './oldPrison'
@@ -140,7 +144,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       if (name === 'palaciosanesteban') digs(m)
       if (name === 'sanandres') { busStation(m); sanAndresMarket(m) }
       if (name === 'sannicolas') { diazCassou(m); santaFlorentina(m) }
-      if (name === 'almacenes') { planters(m); libertad(m); leonMagno(m) }
+      if (name === 'almacenes') { planters(m); libertad(m); leonMagno(m); salitre(m) }
       for (const beside of Object.keys(JOINED)) if (JOINED[beside] === name && index.plans[beside]) BUILDERS[beside]!(m, index.plans[beside][0]!, index.courts[beside] ?? [])
     })
   }
@@ -160,9 +164,11 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   // Apart from the rest of the churches, for falling out of the opening flight.
   carve('afueras', outskirts)
   // Out of the opening view, and too far from everything else to share its mesh.
-  carve('norte', (m) => { library(m); asturias(m) })
+  carve('norte', (m) => { library(m); asturias(m); generalArchive(m) })
   // With the Malecón it would reach round the camera of the opening view, and be drawn there for nothing.
   carve('artilleria', (m) => { inacua(m); barracks(m) })
+  // Behind the eye of the opening view.
+  carve('estacion', (m) => { carmenStation(m); southLibrary(m) })
   carve('ribera', riverside)
   carve('malecon', (m) => { upstream(m); dyke(m); consejo(m, index.plans.consejo ?? []); agua(m) })
   carve('fuentes', (m) => fountains(m, index.fountains))

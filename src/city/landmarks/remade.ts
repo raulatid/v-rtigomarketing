@@ -105,6 +105,12 @@ export const REMADE: readonly (readonly [x: number, z: number, floors: 0 | 1])[]
   [241.5, -1198.5, 0], [214.9, -1240.0, 0], [197.3, -1242.2, 0], [211.5, -1191.7, 0],
   // The church of Verónicas (`veronicasChurch.ts`)
   [-499.8, 47.9, 0], [-489.4, 47.2, 0], [-486.2, 56.9, 0], [-506.5, 47.7, 0], [-504.2, 53.8, 0],
+  // The old station of El Carmen, its wings and the canopy that went over all its platforms (`carmenStation.ts`)
+  [15.4, 1092.9, 0], [-177.6, 1053.4, 0], [-185.6, 1075.7, 0], [-263.6, 1072.8, 0], [-240.3, 1068.1, 0], [-156.2, 1051.2, 0],
+  // The library of Santiago el Mayor (`southLibrary.ts`)
+  [290.4, 1358.6, 0],
+  // The Archivo General and its yard (`generalArchive.ts`)
+  [-873.7, -1466.8, 0], [-888.7, -1466.7, 0], [-853.3, -1460.6, 0], [-872.6, -1443.6, 0], [-864.5, -1446, 0], [-906.8, -1469.7, 0],
 ]
 /**
  * Fronts drawn by hand on buildings whose roofs and yards stay as they were packed:
