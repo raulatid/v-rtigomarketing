@@ -27,8 +27,10 @@ type Place = readonly [x: number, z: number, turn: number]
 /** A frame to draw a street's ornament in: metres across it, up, and along it. */
 type Frame = (across: number, up: number, on?: number) => At
 
-export function buildFestival({ light, trees }: CityData, paths: Path[], terrain: Terrain, materials: Materials): THREE.Group {
-  const group = new THREE.Group(), trace = new Trace()
+const PIECE = 128
+export function buildFestival({ light, trees }: CityData, paths: Path[], terrain: Terrain, materials: Materials, small = false): THREE.Group {
+  // In smaller pieces for a telephone, whose picture is so narrow that most of a larger one falls outside of it.
+  const group = new THREE.Group(), trace = new Trace(small ? PIECE : undefined)
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }, hung = new Set<string>()
   let count = 0
   for (const path of paths) {
@@ -79,7 +81,7 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     spill(light, [half[0], half[2]], 10, [0.34, 0.25, 0.13])
   })
 
-  buildMarkets(group, trace, light, trees, terrain, materials)
+  buildMarkets(group, trace, light, trees, terrain, materials, small)
   fair()
   squareAtChristmas(trace, light, (x, z) => terrain.block(x, z))
   group.add(trace.build(traceMaterial(materials.bulb.uniforms)))

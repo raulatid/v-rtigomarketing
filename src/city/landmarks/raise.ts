@@ -28,7 +28,7 @@ export interface Stones { monument: THREE.ShaderMaterial; monumentFar: THREE.Sha
   /** And whether the short one of what has no holes is: until then the one for what has them does for all of it. */
   sparing?: Sparing }
 /** One that stands in the city: its stone, and as a child of it whatever can be seen through. */
-export function stand(stone: Stone, { monument, monumentFar, lace, laceFar, beside, sparing }: Stones, cut: Cut = apart(stone)): THREE.Mesh {
+export function stand(stone: Stone, { monument, monumentFar, lace, laceFar, beside, sparing }: Stones, cut: Cut = apart(stone), reachOf = byFineness): THREE.Mesh {
   const [solid, holed] = cut, mesh = onlySeen(farther(raise({ ...stone, ...solid }, monumentFar), monument, monumentFar, beside, undefined, sparing && { sparing, first: laceFar }), reachOf)
   sparing?.begin(mesh, monumentFar, laceFar)
   mesh.userData.blocks = solid.blocks
@@ -71,14 +71,14 @@ const REACH = [Infinity, 500, 270, 150] as const
 const reach: number[] = [...REACH]
 /** The ripples of the river have no use for mouldings. */
 const PLAIN = [Infinity, 0, 0, 0] as const
-const reachOf = (camera: THREE.Camera): readonly number[] => (camera.layers.isEnabled(0) ? reach : PLAIN)
+const byFineness = (camera: THREE.Camera): readonly number[] => (camera.layers.isEnabled(0) ? reach : PLAIN)
 /**
  * `sharp`: 1 for the finest picture, and less for a smaller one. Railings of which nothing is told from here are not asked
  * for at all: with nothing to draw, putting on their material would cost the same.
  */
-export function trimTo(sharp: number, eye: THREE.Vector3, landmarks: THREE.Group): void {
+export function trimTo(sharp: number, eye: THREE.Vector3, landmarks: readonly THREE.Object3D[]): void {
   REACH.forEach((far, fineness) => { reach[fineness] = far * sharp })
-  for (const { children } of landmarks.children) {
+  for (const { children } of landmarks) {
     const railings = children[0] as THREE.Mesh | undefined
     if (!railings) continue
     const { upTo } = railings.userData as { upTo: Part['upTo'] }, { center, radius } = railings.geometry.boundingSphere!, away = eye.distanceTo(center) - radius

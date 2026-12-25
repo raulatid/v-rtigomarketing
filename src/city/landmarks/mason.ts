@@ -67,6 +67,12 @@ const SLIGHT = 0.37
 /** Metres of what is under a pixel from across the city, some 500 metres away. */
 const SLIM = 0.2
 
+/**
+ * For a telephone that is no nearer than `NEAR` metres (`afar.ts`), what is under a point and a half of its screen: what is laid on
+ * something else is left out, and what is round gets as many sides as can be told. Never a piece of wall: one would see through it.
+ */
+const FAINT = 0.55
+
 export class Mason {
   private position = new Growing(new Float32Array(3072))
   private face = new Growing(new Int8Array(4096))
@@ -89,11 +95,15 @@ export class Mason {
   slim = false
   /** Anything narrower is not worth drawing beyond 270 metres. */
   private slight = 0.1
+  /** The same, of what stands out on all sides. */
+  private readonly slighter: number
+  /** A wall is being laid. */
+  private walling = false
   /** What the lamps leave at the foot of a wall that starts on a ledge: more, the thinner it is. */
   ledge = 0.32
 
-  /** `finest`: what is only drawn from nearer than that is not even carved, as in `least`. */
-  constructor(private readonly finest: 0 | 1 | 2 = 2) {}
+  /** `finest`: what is only drawn from nearer than that is not even carved, as in `least`. `afar`: nobody will see it from close by. */
+  constructor(private readonly finest: 0 | 1 | 2 = 2, private readonly afar = false) { this.slighter = afar ? FAINT : SLIGHT }
 
   /** Stands before the wall from `a` to `b`, `a` on the left. Answers its length. */
   at(a: Point, b: Point): number {
@@ -177,14 +187,14 @@ export class Mason {
       nz /= l
     }
     if (weather && !normals && nz > 0.99 && a[1] === b[1] && c[1] === d[1] && a[0] === d[0] && b[0] === c[0]) {
-      const nu = Math.ceil((b[0] - a[0]) / weather.cell), nv = Math.ceil((d[1] - a[1]) / weather.cell)
+      const cell = weather.cell * (this.afar ? 2 : 1), nu = Math.ceil((b[0] - a[0]) / cell), nv = Math.ceil((d[1] - a[1]) / cell)
       if (nu > 1 || nv > 1) { this.sheet(a, c, nu, nv, p, tone, typeof shade === 'number' ? [shade, shade, shade, shade] : shade); return }
     }
     const wide = Math.sqrt(ex * ex + ey * ey + ez * ez), up = Math.sqrt(fx * fx + fy * fy + fz * fz)
     const size = Math.max(wide, up), thin = Math.min(wide, up)
     // Under a pixel at 150 metres, and at 270 (`trimTo`).
     const level = Math.max(this.least, size < 0.3 || thin < 0.09 ? 2 : size < 0.45 || thin < this.slight ? 1 : 0) as 0 | 1 | 2
-    if (level > finest) return
+    if (level > finest || (this.afar && !this.across && !this.walling && (size < FAINT || thin < FAINT / 2))) return
     const corner = (q: Local, o: 0 | 1 | 2 | 3): number => {
       const n = normals?.[o], t = typeof tone === 'number' ? tone : tone[o], s = typeof shade === 'number' ? shade : shade[o]
       return n ? this.vertex(q[0], q[1], q[2], n[0], n[1], n[2], p, t, s) : this.vertex(q[0], q[1], q[2], nx, ny, nz, p, t, s)
@@ -245,14 +255,14 @@ export class Mason {
   }
   /** Against a wall: what it is fixed to is not drawn. */
   box(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade = 1): void {
-    this.slight = SLIGHT
+    this.slight = this.slighter
     this.hull(u0, u1, y0, y1, d0, d1, p, shade)
     this.quad([u0, y0, d0], [u1, y0, d0], [u1, y0, d1], [u0, y0, d1], p, 0.5, shade * 0.8)
     this.slight = 0.1
   }
   /** Standing on something and seen from all round: a back, and no underside, which would fight with what it stands on. */
   block(u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, p: Paint, shade = 1): void {
-    this.slight = SLIGHT
+    this.slight = this.slighter
     this.hull(u0, u1, y0, y1, d0, d1, p, shade)
     this.back(u0, u1, y0, y1, d0, p, shade)
     this.slight = 0.1
@@ -266,7 +276,7 @@ export class Mason {
 
   /** A moulding: a profile of (out, up) steps, bottom to top, run along the wall and closed at both ends. From afar, only its steps from `bold` on. */
   mould(u0: number, u1: number, y: number, profile: readonly Point[], p: Paint, base = 0, bold = 0): void {
-    const span = (k: 0 | 1): number => Math.max(...profile.map((q) => q[k])) - Math.min(...profile.map((q) => q[k])), small = span(0) < 0.4 && span(1) < 0.4
+    const span = (k: 0 | 1): number => Math.max(...profile.map((q) => q[k])) - Math.min(...profile.map((q) => q[k])), small = Math.max(span(0), span(1)) < (this.afar ? FAINT : 0.4)
     for (let i = 0; i + 1 < profile.length; i += 1) {
       const [d0, h0] = profile[i]!, [d1, h1] = profile[i + 1]!
       this.nearer(small || i < bold, () => this.quad([u0, y + h0, base + d0], [u1, y + h0, base + d0], [u1, y + h1, base + d1], [u0, y + h1, base + d1], p, p.kind === KINDS.stone ? 0 : 0.5))
@@ -300,6 +310,7 @@ export class Mason {
    * the ledge it starts on keeps its first metre in shadow.
    */
   wall(u0: number, u1: number, y0: number, y1: number, d: number, p: Paint, openings: readonly Opening[] = [], tone = 0.5): void {
+    this.walling = true
     const shadow = 1.3, { ledge } = this, lit = (y: number): number => y0 < 0.5 ? 1 : ledge + (1 - ledge) * Math.min(1, (y - y0) / shadow)
     const plain = (a: number, b: number, low: number, high: number): void => {
       if (b - a < 0.001 || high - low < 0.001) return
@@ -311,7 +322,7 @@ export class Mason {
     }
     let from = u0
     for (const o of [...openings].sort((a, b) => a.u - b.u)) {
-      const l = o.u - o.w / 2, r = o.u + o.w / 2, depth = o.depth ?? 0.34, head = this.head(o, 10), spring = o.y1 - (o.arch ?? 0)
+      const l = o.u - o.w / 2, r = o.u + o.w / 2, depth = o.depth ?? 0.34, head = this.head(o, this.afar && o.w < 6 ? 4 : 10), spring = o.y1 - (o.arch ?? 0)
       plain(from, l, y0, y1)
       plain(l, r, y0, o.y0)
       for (let i = 0; i + 1 < head.length; i += 1) {
@@ -330,6 +341,7 @@ export class Mason {
       from = r
     }
     plain(from, u1, y0, y1)
+    this.walling = false
   }
 
   /** One sheet up to over the head of its opening, for the wall before it gives it its shape. */
@@ -357,19 +369,20 @@ export class Mason {
     if (sill) this.box(l - width * 1.2, r + width * 1.2, o.y0 - width * 0.8, o.y0, d, d + out * 1.7, p)
   }
   /** Half a ring over a span; `rise` flattens it. */
-  arch(u: number, y: number, half: number, rise: number, width: number, d0: number, d1: number, p: Paint, steps = 12): void {
+  arch(u: number, y: number, half: number, rise: number, width: number, d0: number, d1: number, p: Paint, steps = this.afar && half < 6 ? 6 : 12): void {
     const inner = (a: number): Point => [u + Math.cos(a) * half, y + Math.sin(a) * rise]
     const outer = (a: number): Point => [u + Math.cos(a) * (half + width), y + Math.sin(a) * (rise + width)]
     for (let i = 0; i < steps; i += 1) {
       const a = Math.PI * (1 - i / steps), b = Math.PI * (1 - (i + 1) / steps), [ia, ib, oa, ob] = [inner(a), inner(b), outer(a), outer(b)]
-      this.nearer(Math.abs(width) < SLIGHT, () => this.quad([...ia, d1], [...ib, d1], [...ob, d1], [...oa, d1], p))
-      this.nearer(Math.abs(width) < SLIGHT || d1 - d0 < SLIGHT, () => {
+      this.nearer(Math.abs(width) < this.slighter, () => this.quad([...ia, d1], [...ib, d1], [...ob, d1], [...oa, d1], p))
+      this.nearer(Math.abs(width) < this.slighter || d1 - d0 < this.slighter, () => {
         this.quad([...oa, d1], [...ob, d1], [...ob, d0], [...oa, d0], p)
         this.quad([...ia, d0], [...ib, d0], [...ib, d1], [...ia, d1], p)
       })
     }
   }
   disc(u: number, y: number, r: number, d: number, p: Paint, tone = 0.5, steps = 20): void {
+    if (this.afar) { if (r < FAINT / 2) return; steps = r < 3 ? 8 : steps }
     for (let i = 0; i < steps; i += 2) {
       const at = (k: number): Local => { const a = (k / steps) * Math.PI * 2; return [u + Math.cos(a) * r, y + Math.sin(a) * r, d] }
       this.quad([u, y, d], at(i), at(i + 1), at(i + 2), p, tone)
@@ -382,6 +395,14 @@ export class Mason {
 
   /** A turned solid on its own foot: (radius, height) pairs from the bottom. */
   turned(u: number, d: number, y: number, profile: readonly Point[], p: Paint, sides = 12, flutes = 0, squash = 1): void {
+    if (this.afar) {
+      const wide = Math.max(...profile.map(([r]) => r))
+      if (wide < FAINT / 2 && !this.across) return
+      sides = Math.min(sides, Math.max(6, Math.ceil(Math.PI / Math.acos(1 - Math.min(0.5, 0.2 / wide)))))
+      flutes = 0
+      let last = profile[0]!
+      profile = profile.filter((q, i) => { const kept = !i || i === profile.length - 1 || Math.abs(q[0] - last[0]) > FAINT / 2 || Math.abs(q[1] - last[1]) > FAINT; if (kept) last = q; return kept })
+    }
     const put = (k: number, [r, h]: Point, f: number): Local => {
       const a = (k / sides) * Math.PI * 2, s = r * (1 - (k % 2 ? f : 0))
       return [u + Math.cos(a) * s, y + h, d + Math.sin(a) * s * squash]

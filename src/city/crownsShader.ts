@@ -13,6 +13,8 @@ export const ROUND = 8, STOREYS = 4
 export const KINDS = 8
 /** Pixels down a picture where it takes the place of the tree. */
 export const TURNS = 150
+/** And this many times smaller than that, it is all middle: nothing of it has holes. */
+export const WHOLE = 5.4
 
 const f = (n: number): string => n.toFixed(4)
 const DISTANCE = /* glsl */ `
@@ -346,7 +348,7 @@ void main() {
   // While it fades in, and where there are always gaps, it has no core. Further off the core grows until, at some thirty pixels, it is the whole tree:
   // what has no holes costs the card nothing, and at that size nobody finds them missing.
   vec3 core = there < 1.0 ? vec3(0.0) : uCore[kind];
-  float whole = smoothstep(3.4, 5.4, left);
+  float whole = smoothstep(3.4, ${f(WHOLE)}, left);
   #ifdef SOLID
   if (core.x == 0.0) there = 0.0;
   #else

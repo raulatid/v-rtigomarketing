@@ -15,17 +15,19 @@ import { handOver } from './shape'
 const EYE = new THREE.Vector3()
 
 /** All that a wall or a roof is, from wherever; and of the ground, the kerbs only from here on: from further they are less than half a pixel. */
-const WHOLE = [Infinity], LEVEL = [Infinity, 300]
+const WHOLE = [Infinity], LEVEL = [Infinity, 300], BANKS = [180]
+/** Where all the walls are one mesh, the river's own eye is given the first rows of houses. */
+const alongRiver = (camera: THREE.Camera): readonly number[] => (camera.layers.isEnabled(0) ? WHOLE : BANKS)
 
 /** `rooftops`: what stands on the roofs, that is not told from afar and may come later. */
 export function buildTiles(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; rooftops: THREE.Group; street: Street } {
   const group = new THREE.Group(), rooftops = new THREE.Group(), street: Street = { wanted: false, asked: false, ready: false, plain: false }
   for (const tile of data.tiles) {
     const from = group.children.length
-    if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, materials.distantWall), materials, street), () => WHOLE))
-    if (tile.roofs) group.add(onlySeen(meshOf(tile.roofs, materials.roof), () => WHOLE))
+    if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, materials.distantWall), materials, street), small ? alongRiver : () => WHOLE))
+    if (tile.roofs && !tile.bare) group.add(onlySeen(meshOf(tile.roofs, materials.roof), () => WHOLE))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
-    if (tile.roofs) rooftops.add(buildRooftops(tile.roofs, materials.rooftop, !small))
+    if (tile.roofs && (tile.bare || !small)) rooftops.add(buildRooftops(tile.roofs, materials.rooftop, !small))
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
     if (tile.ground) {
@@ -108,7 +110,7 @@ export type Reflect = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera
  * Water between its banks, which come carved: the river on two levels with the weir between them, the race of the mills, and the
  * ponds of the parks. `banks`: reeds and fountains, that may come later.
  */
-export function buildRiver(index: CityIndex, { stones, reeds: grown }: River, materials: Materials): { group: THREE.Group; banks: () => THREE.Group; reflect: Reflect } {
+export function buildRiver(index: CityIndex, { stones, reeds: grown }: River, materials: Materials, small = false): { group: THREE.Group; banks: () => THREE.Group; reflect: Reflect } {
   const group = new THREE.Group()
   /** `[x, y, z, across, down, foam]` for every corner of a triangle. */
   const water = (corners: readonly (readonly number[])[], mirrors: boolean): THREE.Mesh => {
@@ -138,7 +140,7 @@ export function buildRiver(index: CityIndex, { stones, reeds: grown }: River, ma
 
   // A pond has its water within reach of the hand.
   for (const shape of index.river) if (shape !== river) sheet(shape.slice(0, -1), walled(shape, river) ? WATER_LEVEL : -0.42, false)
-  return { group, banks: () => new THREE.Group().add(buildJets(index.fountains, materials), thicket([...reeds, ...grown], materials)), reflect }
+  return { group, banks: () => new THREE.Group().add(buildJets(index.fountains, materials), thicket([...reeds, ...grown], materials, small)), reflect }
 }
 
 /** The apron of the weir: a smooth lip, white water on the slope, and foam that dies away below. */
@@ -158,9 +160,10 @@ function weir(): number[][] {
   return corners
 }
 /** Tufts of cane and oleander where the lower walk meets the water. */
-function thicket(spots: readonly (readonly [number, number, number])[], materials: Materials): THREE.InstancedMesh {
+function thicket(spots: readonly (readonly [number, number, number])[], materials: Materials, small: boolean): THREE.InstancedMesh {
   const position: number[] = [], out: number[] = [], cell: number[] = [], card: number[] = []
-  for (let i = 0; i < 9; i += 1) {
+  // From the inside out and back again, so that the first four are already as wide as all of it.
+  for (const i of [0, 8, 4, 6, 2, 7, 1, 5, 3]) {
     const a = i * 2.39996, r = 0.35 + 0.1 * i, w = 1.3, h = 1.5 + (i % 3) * 0.35, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7
     for (const [cx, cy] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const) {
       position.push(x + (Math.cos(a * 1.7) * cx * w) / 2, cy * h, z + (Math.sin(a * 1.7) * cx * w) / 2)
@@ -175,6 +178,7 @@ function thicket(spots: readonly (readonly [number, number, number])[], material
   const mesh = still(new THREE.InstancedMesh(geometry, materials.leaf, spots.length)), place = new THREE.Object3D()
   // Whoever goes by them on the water has better ones (`venues/boatBanks.ts`).
   mesh.name = 'river-thicket'
+  if (small) mesh.onBeforeRender = (_renderer, _scene, camera) => geometry.setDrawRange(0, camera.matrixWorld.elements[13]! > 45 ? 4 * 6 : Infinity)
   spots.forEach(([x, y, z], i) => {
     const seed = (i * 0.618) % 1
     place.position.set(x + Math.sin(i * 7.1) * 1.2, y, z + Math.cos(i * 5.3) * 0.4)

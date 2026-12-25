@@ -19,6 +19,7 @@ const GOLD: Rgb = [1.35, 0.8, 0.3], WARM: Rgb = [0.8, 0.66, 0.44]
 const TRADES: readonly Trade[] = ['toys', 'clay', 'baubles', 'sweets', 'wool', 'candles', 'flowers', 'wicker']
 /** From how far a jar on a counter is worth its shape, is still something, and a person. */
 const JAR_REACH = 34, SHELF_REACH = 60, WARES_REACH = 190, CROWD_REACH = 430
+const FACELESS = 130
 /** Under this, and as near as that, there are the ones of `crowds.ts`, that walk. */
 const STREET = 45, NEAR = 90
 /** Whether they are out: whoever has only flown has not fetched them, and then these stay. */
@@ -26,7 +27,7 @@ export const walkers = { out: false }
 
 const ground = ([x, , z]: At): [number, number] => [x, z]
 
-export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array, trees: Float32Array, terrain: Terrain, materials: Materials): void {
+export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array, trees: Float32Array, terrain: Terrain, materials: Materials, small = false): void {
   const random = seeded(1224), trunks: number[] = []
   for (let i = 0; i < trees.length; i += 4) if (trees[i]! > -900 && trees[i]! < -90 && trees[i + 1]! > 90 && trees[i + 1]! < 320) trunks.push(trees[i]!, trees[i + 1]!)
   const stands: Stall[] = [], heaps = new Crowd(raiseHeap(), materials.prop, 64, true), trays = new Map<Trade, Crowd>(), dealt = new THREE.Vector3(Infinity, 0, 0)
@@ -63,7 +64,10 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
       put(raiseStalls(stalls, seed, 'wares'), (_, far) => far < SHELF_REACH)
     }
     stands.push(...stalls.filter(({ shape }) => shape !== 'fryer' && shape !== 'chestnuts'))
-    if (people.length) put(raiseCrowd(people, seed), (eye, far) => (!walkers.out || eye.y > STREET || far > NEAR) && far < CROWD_REACH)
+    if (!people.length) return
+    // On a telephone one in three is enough of a crowd from where nobody has a face, so those three thirds go one after another.
+    const some = small ? [0, 1, 2].flatMap((k) => people.filter((_, i) => i % 3 === k)) : people, crowd = raiseCrowd(some, seed), third = Math.floor((crowd.index?.count ?? crowd.getAttribute('position').count) / 9) * 3
+    put(crowd, (eye, far) => (!walkers.out || eye.y > STREET || far > NEAR) && far < CROWD_REACH && (small && far > FACELESS ? third : true))
   }
   /** What is for sale, whole on the counters at hand and as a heap on the others. The river's eye, under the ground, does not count. */
   function deal(eye: THREE.Vector3): void {
@@ -90,14 +94,17 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
     heaps.finish()
     for (const tray of trays.values()) tray.finish()
   }
-  function put(geometry: THREE.BufferGeometry, shows?: (eye: THREE.Vector3, far: number) => boolean): THREE.InstancedMesh {
+  function put(geometry: THREE.BufferGeometry, shows?: (eye: THREE.Vector3, far: number) => boolean | number): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, materials.prop, 1)
     mesh.setMatrixAt(0, new THREE.Matrix4())
     mesh.matrixAutoUpdate = false
     if (shows) {
       geometry.computeBoundingSphere()
       const { center, radius } = geometry.boundingSphere!
-      mesh.onBeforeRender = (_renderer, _scene, camera) => geometry.setDrawRange(0, shows(camera.position, Math.max(0, camera.position.distanceTo(center) - radius)) ? Infinity : 0)
+      mesh.onBeforeRender = (_renderer, _scene, camera) => {
+        const shown = shows(camera.position, Math.max(0, camera.position.distanceTo(center) - radius))
+        geometry.setDrawRange(0, shown === true ? Infinity : +shown)
+      }
     }
     group.add(mesh)
     return mesh

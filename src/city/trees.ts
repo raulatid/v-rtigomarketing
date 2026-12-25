@@ -8,7 +8,7 @@ import type { CityData } from './cityWorker'
 import { card, farMaterial, kindsOf } from './crownsFar'
 import { CYPRESS, FIG, grow, JACARANDA, KEPT, LAUREL, ORANGE, PALM, PINE, PLANE, pole } from './crownsGrow'
 import { paintBoughs } from './crownsLeaves'
-import { CROWN_FRAGMENT, CROWN_VERTEX, TURNS } from './crownsShader'
+import { CROWN_FRAGMENT, CROWN_VERTEX, TURNS, WHOLE } from './crownsShader'
 import { MAP_MIN, MAP_SIZE } from './format'
 import type { Materials, Shared } from './materials'
 import { setByHand } from './grounds'
@@ -192,10 +192,11 @@ class Grove {
     for (let i = 0, at = this.used * FIELDS; i < FIELDS; i += 1) to[at + i] = rows[from + i]!
     this.used += 1
   }
-  finish(): void {
+  /** `holed`: how many of the first have anything with holes in it. The others are all in the solid one. */
+  finish(holed = this.used): void {
     for (const mesh of this.solid ? [this.mesh, this.solid] : [this.mesh]) {
-      mesh.geometry.instanceCount = this.used
-      mesh.visible = this.used > 0
+      mesh.geometry.instanceCount = mesh === this.mesh ? holed : this.used
+      mesh.visible = mesh.geometry.instanceCount > 0
     }
     this.buffer.clearUpdateRanges()
     this.buffer.addUpdateRange(0, this.used * FIELDS)
@@ -270,8 +271,13 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
       groves[kind]!.add(rows, o)
       if (rows[o + 7]! % 2) lights[kind]?.add(rows, o)
     }
-    for (const [, o] of off.sort(by)) pictures.add(rows, o)
-    for (const grove of all) grove.finish()
+    // Far enough, a picture is all middle: the card is not given a rim to work out and throw away, which was three in four of the triangles.
+    const rimmed = ([d, o]: readonly [number, number]): boolean => grown[rows[o + 6]!]!.core[0] === 0 || (d - ROOM) * TURNS < WHOLE * 1.03 * scale * Math.max(rows[o + 5]!, 2 * rows[o + 4]!)
+    off.sort(by)
+    let holed = 0
+    for (const one of off) if (rimmed(one)) { pictures.add(rows, one[1]); holed += 1 }
+    for (const one of off) if (!rimmed(one)) pictures.add(rows, one[1])
+    for (const grove of all) grove.finish(grove === pictures ? holed : undefined)
   }
   return { group, nearby, update }
 }

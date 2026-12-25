@@ -85,6 +85,8 @@ const packed = (light: number): number => Math.min(255, Math.sqrt(light / 6) * 2
 /** Everything in one piece, turned and packed as the card wants it. */
 export class Model {
   count = 0
+  /** Its cloths with half as many threads each way, for whoever will never see them larger than a finger. */
+  coarse = false
   readonly at: Float32Array
   readonly face: Int8Array
   readonly lit: Uint8Array
@@ -143,6 +145,17 @@ export class Model {
    * if `flip`. `wrap`: its last column is its first one. `thin`: half of what it measures at its narrowest.
    */
   cloth(cols: number, rows: number, point: (i: number, j: number) => Vec, { kind, flip = false, wrap = false, thin = 1, share, open }: Cloth): void {
+    if (this.coarse) {
+      // Every other thread of it, where there are enough: the same cloth, asked for the same points.
+      const some = (all: number): number => (all < 6 ? all : Math.ceil(all / 2)), c = some(cols), r = some(rows)
+      if (c < cols || r < rows) {
+        const x = (i: number): number => Math.round((i * cols) / c), y = (j: number): number => Math.round((j * rows) / r)
+        this.coarse = false
+        this.cloth(c, r, (i, j) => point(x(i), y(j)), { kind, flip, wrap, thin, ...(share && { share: (i, j, at) => share(x(i), y(j), at) }), ...(open && { open: (i, j) => open(x(i), y(j)) }) })
+        this.coarse = true
+        return
+      }
+    }
     const p: Vec[] = []
     for (let j = 0; j <= rows; j += 1) for (let i = 0; i <= cols; i += 1) p.push(point(wrap ? i % cols : i, j))
     const at = (i: number, j: number): Vec => p[j * (cols + 1) + i]!

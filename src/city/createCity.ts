@@ -10,6 +10,7 @@ import type { CityData, Reply } from './cityWorker'
 import type { Door, Extra, ExtraHost } from './extra'
 import { BIN_BYTES, MAP_MIN, MAP_SIZE, picturesFor, TELEPHONE } from './format'
 import type { Landmark } from './landmarks'
+import { AfarLandmarks } from './landmarks/afar'
 import { refine, stand, trimTo } from './landmarks/raise'
 import type { Order, Seen } from './landmarksWorker'
 import { createMaterials, createShared } from './materials'
@@ -105,6 +106,10 @@ export async function createCity(options: CityOptions) {
   const { canvas, base } = options
   const phone = Math.min(screen.width, screen.height) < TELEPHONE
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false })
+  // What is flat in a triangle is taken from its last corner, and Apple's cards only know how to take it from the first: they
+  // had to write every list of triangles again. Here all three corners say the same.
+  const corners = renderer.getContext().getExtension('WEBGL_provoking_vertex') as { FIRST_VERTEX_CONVENTION_WEBGL: number; provokingVertexWEBGL(mode: number): void } | null
+  corners?.provokingVertexWEBGL(corners.FIRST_VERTEX_CONVENTION_WEBGL)
   const strength = options.strength ?? strengthOf(cardOf(renderer.getContext()), { phone, memory: (navigator as { deviceMemory?: number }).deviceMemory, cores: navigator.hardwareConcurrency })
   if (strength === 'none') {
     renderer.dispose()
@@ -139,7 +144,7 @@ export async function createCity(options: CityOptions) {
     }
   })
   const folder = new URL(base, location.href).href, lightAcross = small ? 1024 : 2048
-  worker.postMessage({ base: folder, bytes: BIN_BYTES, light: lightAcross })
+  worker.postMessage({ base: folder, bytes: BIN_BYTES, light: lightAcross, modest: small })
   const masons = new Worker(new URL('./landmarksWorker.ts', import.meta.url), { type: 'module' }), order = (what: Order): void => masons.postMessage(what)
   /** The landmarks in detail, as each is finished, and `null` after the last: those that one goes into come during the load. */
   const finished: (Landmark | null)[] = []
@@ -148,7 +153,7 @@ export async function createCity(options: CityOptions) {
     masons.onerror = (event) => reject(new Error(event.message))
     masons.onmessage = ({ data }: MessageEvent<Seen | Landmark | null>) => { if (data && 'river' in data) resolve(data); else put(data) }
   })
-  order({ base: folder })
+  order({ base: folder, small })
   const [sheet, above] = picturesFor(base, phone), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
   // Whoever is still building when one of them fails is told of it further down.
   for (const one of [reading, carving, pictures]) one.catch(() => {})
@@ -169,7 +174,7 @@ export async function createCity(options: CityOptions) {
   await breathe()
   announce(materials.farWall, materials.roof, materials.farGround, materials.laceFar, materials.water, materials.bulb)
   await breathe()
-  const horizon = buildHorizon(shared)
+  const horizon = buildHorizon(shared, small)
   scene.add(buildSky(materials), horizon.group)
   hangMoon(materials.sky, canvas.clientHeight > canvas.clientWidth)
   shared.uSnow.value = options.festive ? 1 : 0
@@ -227,16 +232,17 @@ export async function createCity(options: CityOptions) {
   await breathe()
   const street = buildStreet(data, materials, shared, small, planted)
   await breathe()
-  const christmas = buildChristmas(data, paths, terrain, materials, options.festive)
+  const christmas = buildChristmas(data, paths, terrain, materials, options.festive, small)
   await breathe()
   const tiles = buildTiles(data, materials, small)
   scene.add(tiles.group, street.group, christmas)
   announce()
   // The stone takes longer than all that.
-  const carved = await carving.catch(giveUp), river = buildRiver(data.index, carved.river, materials), landmarks = new THREE.Group()
+  const carved = await carving.catch(giveUp), river = buildRiver(data.index, carved.river, materials, small), afar = carved.afar ? new AfarLandmarks(carved.afar, materials) : null
+  const landmarks = afar?.group ?? new THREE.Group()
   for (const { name, stone, cut } of carved.landmarks) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
   // Each in the place of the plain one it opened with.
-  const place = (one: Landmark | null): void => { if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
+  const place = (one: Landmark | null): void => { if (one && afar) afar.place(one); else if (one) refine(landmarks.getObjectByName(one.name) as THREE.Mesh, one) }
   put = place
   finished.forEach(place)
   scene.add(landmarks, river.group)
@@ -257,7 +263,7 @@ export async function createCity(options: CityOptions) {
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
     async () => (await afterwards).buildBelfryDoor(host),
     ...(['buildHeavens', 'buildWheel', 'buildCircular', 'buildStore', 'buildRiverLights', 'buildBoatDoor', 'buildHeliDoor', 'buildSantoDomingo', 'buildClocks', 'buildOffice', 'buildPlayer', 'buildHispania'] as const).map((build) => async () => (await afterwards)[build](host)),
-    async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials)) } })() },
+    async () => { const { buildRoads } = await afterwards; return (function* () { return { object: (roads = yield* buildRoads(data, paths, terrain, materials, small)) } })() },
     async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
     async () => (await afterwards).buildCourts(host),
     async () => (await afterwards).buildTram(host, life!.drivers),
@@ -528,7 +534,8 @@ export async function createCity(options: CityOptions) {
   const near = (): void => {
     street.update(camera.position, camera)
     furniture?.update(camera.position)
-    trimTo(Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1) * (1 - 0.3 * spared), camera.position, landmarks)
+    trimTo(Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1) * (1 - 0.3 * spared), camera.position, afar?.meshes ?? landmarks.children)
+    afar?.choose(camera.position)
     if (sierra) sierra.visible = facesSierra(camera)
     // Further off, a telephone's screen does not tell a lane from the next.
     if (phone || spared) for (const cell of roads?.children ?? []) {

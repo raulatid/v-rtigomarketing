@@ -382,8 +382,10 @@ void main() {
 }
 `
 
-export function buildMonteagudo(shared: Shared): THREE.Group {
+/** `small`: for a telephone, where the whole rock is not a finger high. */
+export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
   const street = streetLamps(), model = new Model({ ...floods(), street })
+  model.coarse = small
   castle(model)
   plinth(model)
   christ(model)

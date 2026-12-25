@@ -237,7 +237,7 @@ ${OUTPUT}
 `
 
 export interface Sardine { object: THREE.Group; /** Which of the two is drawn, by how far off one is. */ choose(far: number): void }
-export function buildSardine(shared: Shared, own: { uBlow: { value: number }; uLively: { value: number } }): Sardine {
+export function buildSardine(shared: Shared, own: { uBlow: { value: number }; uLively: { value: number } }, small = false): Sardine {
   const material = new THREE.ShaderMaterial({ uniforms: { ...shared, ...own } as unknown as Record<string, THREE.IUniform>, vertexShader: VERTEX, fragmentShader: FRAGMENT })
   const piece = (which: boolean): THREE.Mesh => {
     const geometry = castSardine(which)
@@ -251,5 +251,5 @@ export function buildSardine(shared: Shared, own: { uBlow: { value: number }; uL
   const fine = piece(true), plain = piece(false), object = Object.assign(new THREE.Group(), { name: 'sardine' })
   object.add(fine, plain)
   fine.visible = false
-  return { object, choose(far) { fine.visible = far < 190; plain.visible = !fine.visible } }
+  return { object, choose(far) { fine.visible = far < (small ? 130 : 190); plain.visible = !fine.visible } }
 }

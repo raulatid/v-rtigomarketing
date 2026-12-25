@@ -1,9 +1,24 @@
 /** Of each big piece of the city, asks the card only for the blocks in sight: see `blocks.ts`. */
 import * as THREE from 'three'
-import { BLOCK, type Blocks } from './blocks'
+import { BLOCK, type Blocks, WAYS } from './blocks'
 
-/** Two stretches this near in the index go in one order: a few triangles more cost less than another order. */
-const BRIDGED = 600
+/** Two stretches this near in the index go in one order: a few triangles more cost less than another order. Where all of them go in one, that is a few. */
+const BRIDGED = 600, TOGETHER = 60
+let bridged = BRIDGED
+/** Metres from which one does not look for the inner side of a parapet, which is all there is to see of a wall that turns its back: a point and a half of a telephone. */
+const BACKS = 440
+
+/** Of each way a wall may look, its middle, and how far to its sides. */
+const NORMALS = Array.from({ length: WAYS }, (_, way) => [Math.cos((way / WAYS) * Math.PI * 2), Math.sin((way / WAYS) * Math.PI * 2)] as const), ASIDE = Math.sin(Math.PI / WAYS) + 0.01
+/** Every wall of the block has its back to the eye, from far away: the ones across from it hide them, but for that edge. */
+function turned([x, z]: readonly [number, number], x0: number, z0: number, x1: number, z1: number): boolean {
+  if (Math.hypot(Math.max(x0 - EYE.x, 0, EYE.x - x1), Math.max(z0 - EYE.z, 0, EYE.z - z1)) < BACKS) return false
+  for (let corner = 0; corner < 4; corner += 1) {
+    const dx = EYE.x - (corner & 1 ? x1 : x0), dz = EYE.z - (corner & 2 ? z1 : z0)
+    if (dx * x + dz * z > -ASIDE * Math.hypot(dx, dz)) return false
+  }
+  return true
+}
 
 const VIEW = new THREE.Matrix4(), EYE = new THREE.Vector3()
 /** The sides of the picture and what is behind the eye, as `x y z w`. The far end is beyond the city. */
@@ -37,14 +52,25 @@ export function stretches(blocks: Blocks, reach: ArrayLike<number>, runs: number
       const a = planes[p]!, h = planes[p + 1]!, c = planes[p + 2]!
       if (a * (a > 0 ? x1 : x0) + h * (h > 0 ? y1 : y0) + c * (c > 0 ? z1 : z0) + planes[p + 3]! < 0) continue next
     }
+    const way = blocks[b + 9]!
+    if (way >= 0 && turned(NORMALS[way]!, x0, z0, x1, z1)) continue
     const start = blocks[b + 6]!, end = blocks[b + 7]!
-    if (used && start - runs[used - 1]! <= BRIDGED) { runs[used - 1] = end; continue }
+    if (used && start - runs[used - 1]! <= bridged) { runs[used - 1] = end; continue }
     runs[used] = start
     runs[used + 1] = end
     used += 2
   }
   return used
 }
+
+/** Whether this browser takes many stretches in one order, asked once. */
+const asked: { of: THREE.WebGLRenderer | null; multi: WEBGL_multi_draw | null } = { of: null, multi: null }
+function several(renderer: THREE.WebGLRenderer): boolean {
+  if (asked.of !== renderer) { asked.of = renderer; asked.multi = renderer.getContext().getExtension('WEBGL_multi_draw') }
+  return !!asked.multi
+}
+/** What the orders after the first are written on. */
+let counts = new Int32Array(64), starts = new Int32Array(64)
 
 /** `reach`: how many metres away each fineness is still drawn, for this camera. The blocks are looked up each time: a landmark is given others when its detail comes. */
 export function onlySeen<T extends THREE.Mesh>(mesh: T, reach: (camera: THREE.Camera) => ArrayLike<number>): T {
@@ -56,18 +82,25 @@ export function onlySeen<T extends THREE.Mesh>(mesh: T, reach: (camera: THREE.Ca
     used = 0
     if (!blocks) return
     look(camera, renderer.info.render.frame)
+    bridged = several(renderer) ? TOGETHER : BRIDGED
     used = stretches(blocks, reach(camera), runs)
     mesh.geometry.setDrawRange(used ? runs[0]! : 0, used ? runs[1]! - runs[0]! : 0)
   }
-  // The rest of them right after the first, with everything still in place: no order is cheaper.
+  // The rest of them right after the first, with everything still in place: in a single order, where the browser knows how.
   mesh.onAfterRender = (renderer) => {
     if (used < 4) return
-    const gl = renderer.getContext()
-    for (let i = 2; i < used; i += 2) {
-      const count = runs[i + 1]! - runs[i]!
-      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, runs[i]! * 4)
-      renderer.info.update(count, gl.TRIANGLES, 1)
+    const gl = renderer.getContext(), many = used / 2 - 1
+    if (many > counts.length) { counts = new Int32Array(many * 2); starts = new Int32Array(many * 2) }
+    let all = 0
+    for (let i = 0; i < many; i += 1) {
+      starts[i] = runs[i * 2 + 2]! * 4
+      all += counts[i] = runs[i * 2 + 3]! - runs[i * 2 + 2]!
     }
+    const { multi } = asked
+    if (multi) multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, gl.UNSIGNED_INT, starts, 0, many)
+    else for (let i = 0; i < many; i += 1) gl.drawElements(gl.TRIANGLES, counts[i]!, gl.UNSIGNED_INT, starts[i]!)
+    renderer.info.update(all, gl.TRIANGLES, 1)
+    if (!multi) renderer.info.render.calls += many - 1
     used = 0
   }
   return mesh

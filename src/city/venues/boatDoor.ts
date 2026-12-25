@@ -87,7 +87,7 @@ function moored(): THREE.BufferGeometry {
 /** How the ride finds it, and has it out of the way. */
 export interface BoatHand { yieldTo(on: boolean): void }
 
-export function buildBoatDoor({ data, shared, festive, still }: Pick<ExtraHost, 'data' | 'shared' | 'festive' | 'still'>): Extra & { door: Door } {
+export function buildBoatDoor({ data, shared, festive, still, small }: Pick<ExtraHost, 'data' | 'shared' | 'festive' | 'still'> & { small?: boolean }): Extra & { door: Door } {
   const object = new THREE.Group(), own = { uBlow: { value: 0 }, uLively: { value: still ? 0 : 1 } }, uniforms = { ...shared, ...own } as unknown as Record<string, THREE.IUniform>, random = seeded(904)
   object.name = 'boat-door'
   const drops = new THREE.InstancedBufferGeometry()
@@ -101,7 +101,7 @@ export function buildBoatDoor({ data, shared, festive, still }: Pick<ExtraHost, 
   jet.renderOrder = 7
   jet.userData.mirrored = true
 
-  const sardine = buildSardine(shared, own), boat = new THREE.Group()
+  const sardine = buildSardine(shared, own, small), boat = new THREE.Group()
   boat.position.set(BERTH.x, WATER_LEVEL, BERTH.z)
   boat.rotation.y = -LIES
   boat.add(Object.assign(new THREE.Mesh(moored(), plainMaterial(shared, { uCalls: own.uBlow, uLively: own.uLively }, festive ? [0.28, 0.165, 0.066, 0] : [0, 0, 0, 0], true)), { userData: { mirrored: true } }))

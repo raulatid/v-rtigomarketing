@@ -126,7 +126,7 @@ describe('the landmarks', () => {
       camera.lookAt(1, 40, 0)
       camera.updateMatrixWorld()
       frame += 1
-      const all = [{ info: { render: { frame }, update: (count: number) => { corners += count } }, getContext: () => ({ drawElements: () => {} }) }, null, camera] as unknown as Parameters<THREE.Mesh['onBeforeRender']>
+      const all = [{ info: { render: { frame }, update: (count: number) => { corners += count } }, getContext: () => ({ drawElements: () => {}, getExtension: () => null }) }, null, camera] as unknown as Parameters<THREE.Mesh['onBeforeRender']>
       city.traverse((one) => {
         if (!(one as THREE.Mesh).isMesh) return
         one.onBeforeRender(...all)

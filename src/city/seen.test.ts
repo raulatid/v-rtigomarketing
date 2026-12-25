@@ -15,8 +15,9 @@ const carpet = (across: number) => {
   return { position: new Float32Array(position), index: new Uint32Array(index), ends: [half, index.length] }
 }
 /** The triangles drawn from there, as the numbers of their first corners. */
-const drawn = (mesh: THREE.Mesh, camera: THREE.Camera, frame: number): number[] => {
-  const orders: [number, number][] = [], gl = { drawElements: (_: number, count: number, __: number, offset: number) => orders.push([offset / 4, count]) }
+const drawn = (mesh: THREE.Mesh, camera: THREE.Camera, frame: number, several?: (orders: number) => void): number[] => {
+  const orders: [number, number][] = [], together = { multiDrawElementsWEBGL: (_: number, counts: Int32Array, __: number, ___: number, starts: Int32Array, ____: number, many: number) => { several!(many); for (let i = 0; i < many; i += 1) orders.push([starts[i]! / 4, counts[i]!]) } }
+  const gl = { getExtension: () => (several ? together : null), drawElements: (_: number, count: number, __: number, offset: number) => orders.push([offset / 4, count]) }
   const all = [{ info: { render: { frame }, update: () => {} }, getContext: () => gl }, null, camera, mesh.geometry, mesh.material, null] as unknown as Parameters<THREE.Mesh['onBeforeRender']>
   mesh.onBeforeRender(...all)
   const { start, count } = mesh.geometry.drawRange
@@ -64,5 +65,37 @@ describe('the blocks of the city', () => {
     const near = drawn(piece([Infinity, 120]), camera, 2).length, all = drawn(piece([Infinity, Infinity]), camera, 3).length
     expect(near).toBeLessThan(all * 0.8)
     expect(drawn(piece([0, 0]), camera, 4)).toEqual([])
+  })
+
+  it('ask for the same all together, where the browser knows how', () => {
+    const one = drawn(piece([Infinity, Infinity]), camera, 5), orders: number[] = [], other = drawn(piece([Infinity, Infinity]), camera, 6, (many) => orders.push(many))
+    expect(orders).toHaveLength(1)
+    const shown = new Set(one)
+    // It does not fill the gaps with what is behind, so there is a little less.
+    expect(other.length).toBeLessThanOrEqual(one.length)
+    expect(other.every((corner) => shown.has(corner))).toBe(true)
+  })
+
+  it('leave out from far away the walls that turn their back, and only from there', () => {
+    // A house of four walls, each looking out and with enough stones to be worth an order: the corners go round so that the outside is the one that is seen.
+    const stones = 250
+    const sides = [[-5, 5, 5, 5], [5, 5, 5, -5], [5, -5, -5, -5], [-5, -5, -5, 5]] as const, walls = new Float32Array(sides.flatMap(([a, b, c, d]) => Array.from({ length: stones }, () => [a, 0, b, c, 0, d, c, 9, d]).flat())), order = new Uint32Array(Array.from({ length: walls.length / 3 }, (_, i) => i))
+    const house = new THREE.BufferGeometry()
+    house.setAttribute('position', new THREE.BufferAttribute(walls, 3))
+    const cells = intoBlocks(order, walls, [order.length], 50, true)
+    house.setIndex(new THREE.BufferAttribute(order, 1))
+    const looking = (z: number, frame: number): number[] => {
+      const mesh = onlySeen(new THREE.Mesh(house), () => [Infinity]), eye = new THREE.PerspectiveCamera(46, 1, 0.3, 4200)
+      mesh.userData.blocks = cells
+      eye.position.set(0, 20, z)
+      eye.lookAt(0, 0, 0)
+      eye.updateMatrixWorld()
+      return [...new Set(drawn(mesh, eye, frame).map((corner) => Math.floor(corner / 3 / stones)))].sort()
+    }
+    expect(looking(100, 7)).toEqual([0, 1, 2, 3])
+    expect(looking(600, 8)).toContain(0)
+    expect(looking(600, 9)).not.toContain(2)
+    expect(looking(-600, 10)).toContain(2)
+    expect(looking(-600, 11)).not.toContain(0)
   })
 })

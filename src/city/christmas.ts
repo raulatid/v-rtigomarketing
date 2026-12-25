@@ -40,7 +40,7 @@ class Bulbs {
 /** Before the town hall, in the market. */
 const SQUARE_TREE = { x: -155.9, z: 125.2, height: 12, radius: 3.1 } as const
 
-export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, festive: boolean): THREE.Group {
+export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, festive: boolean, small = false): THREE.Group {
   const bulbs = new Bulbs()
   const random = seeded(24)
   const { lamps } = data
@@ -60,7 +60,7 @@ export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, 
   }
   const group = new THREE.Group()
   if (festive) {
-    group.add(buildFestival(data, paths, terrain, materials))
+    group.add(buildFestival(data, paths, terrain, materials, small))
     group.add(coneTree(SQUARE_TREE, 1300, 1))
   }
   group.add(bulbs.build(materials.bulb))

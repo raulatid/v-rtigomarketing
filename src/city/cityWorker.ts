@@ -28,7 +28,8 @@ export interface Mesh {
   blocks?: Blocks
   bounds: [number, number, number, number, number, number]
 }
-export interface CityTile { key: string; walls: Mesh | null; roofs: Mesh | null; ground: Mesh | null }
+/** `bare`: its roofs are drawn with those of the whole city, and are here for what is set on them. */
+export interface CityTile { key: string; walls: Mesh | null; roofs: Mesh | null; ground: Mesh | null; bare?: boolean }
 export interface CityData {
   index: CityIndex
   tiles: CityTile[]
@@ -62,14 +63,14 @@ const post = (message: Reply, transfer: Transferable[] = []): void =>
   (self as unknown as Worker).postMessage(message, transfer)
 
 confess()
-self.onmessage = async (event: MessageEvent<{ base: string; bytes: number; light: number }>) => {
-  const { base, bytes, light } = event.data
+self.onmessage = async (event: MessageEvent<{ base: string; bytes: number; light: number; modest?: boolean }>) => {
+  const { base, bytes, light, modest = false } = event.data
   const [json, bin] = await Promise.all([
     gunzip(packed(base, 'json')),
     gunzip(packed(base, 'bin'), (seen) => post({ type: 'progress', share: Math.min(1, seen / bytes) })),
   ])
   const index = JSON.parse(new TextDecoder().decode(json)) as CityIndex
-  const { data, paint } = build(index, putBack(bin, index), light)
+  const { data, paint } = build(index, putBack(bin, index), light, modest)
   post({ type: 'city', data }, transfers(data))
   const painted = paint()
   post({ type: 'light', light: painted }, [painted.buffer])
@@ -88,7 +89,7 @@ function transfers(data: CityData): Transferable[] {
 }
 
 /** The city, and what paints the light of its streets: with lists of its own, for the city is gone by then. */
-function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): { data: CityData; paint: () => Uint8Array<ArrayBuffer> } {
+function build(index: CityIndex, bin: ArrayBuffer, lightSize: number, modest: boolean): { data: CityData; paint: () => Uint8Array<ArrayBuffer> } {
   const view = new DataView(bin)
   const [buildingsAt] = index.sections.buildings
   const buildings = new Uint8Array(bin, buildingsAt, index.sections.buildings[1] * 8)
@@ -121,7 +122,12 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): { data: C
   const roadAt = (x: number, z: number): boolean => mask[Math.floor(z - MAP_MIN.z) * MAP_SIZE + Math.floor(x - MAP_MIN.x)] === 3
   const heights = new Float32Array(SKY_SIZE * SKY_SIZE)
   const tiles: CityTile[] = []
-  for (const [key, group] of groups) {
+  if (modest) {
+    // A telephone draws all of it with the same three materials: one mesh of each, of which only the blocks in sight are asked for.
+    const all = [...groups.values()].flat()
+    tiles.push({ key: 'all', walls: walls(all), roofs: roofs(all), ground: ground(all) })
+    for (const [key, group] of groups) tiles.push({ key, walls: null, roofs: roofs(group, true), ground: null, bare: true })
+  } else for (const [key, group] of groups) {
     tiles.push({ key, walls: walls(group), roofs: roofs(group), ground: ground(group) })
   }
 
@@ -190,10 +196,11 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): { data: C
         listed += 1
       }
     }
-    return { position, run, info, tint, normal, index: indices, blocks: intoBlocks(indices, position, [indices.length], SIDE), bounds: boundsOf(position) }
+    return { position, run, info, tint, normal, index: indices, blocks: intoBlocks(indices, position, [indices.length], SIDE, modest), bounds: boundsOf(position) }
   }
 
-  function roofs(group: number[][]): Mesh | null {
+  /** `again`: they are on the maps already, and nobody draws these. */
+  function roofs(group: number[][], again = false): Mesh | null {
     const count = group.reduce((n, t) => n + t[5]!, 0)
     const corners = group.reduce((n, t) => n + t[7]!, 0)
     if (!corners) return null
@@ -216,7 +223,7 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number): { data: C
       for (let i = 0; i < source.length; i += 1) indices[k + i] = first + source[i]!
       k += source.length
     }
-    for (let i = 0; i < indices.length; i += 3) {
+    if (!again) for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3
       raster(mask, MAP_SIZE, position, a, b, c, 1)
       raster(heights, SKY_SIZE, position, a, b, c, position[a + 1]!)

@@ -45,11 +45,12 @@ const CHEVRONS = [
   { from: -423.5, to: -401.5, near: (x: number): number => 141.95 + Math.max(0, x + 413) * 0.045, far: (x: number): number => 139.6 + (x + 428.3) * 0.06, lean: 1.1 },
 ]
 
-export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, materials: Materials): Turns<THREE.Group> {
+export function* buildRoads(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, small = false): Turns<THREE.Group> {
   const random = seeded(4030)
-  const cells = new Map<string, { marks: Sheet; tracks: Sheet }>()
+  // A telephone draws only what is near, and near is nearer in smaller squares.
+  const side = small ? CELL / 2 : CELL, cells = new Map<string, { marks: Sheet; tracks: Sheet }>()
   const cellAt = (x: number, z: number): { marks: Sheet; tracks: Sheet } => {
-    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`
+    const key = `${Math.floor(x / side)},${Math.floor(z / side)}`
     let cell = cells.get(key)
     if (!cell) { cell = { marks: new Sheet(), tracks: new Sheet() }; cells.set(key, cell) }
     return cell
