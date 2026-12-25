@@ -4,6 +4,7 @@
  * room's own metres (`belfryBells.ts`), and the bells move here, by the angles they are given.
  */
 import { COMMON, OUTPUT } from '../glsl'
+import { dusky } from '../nightSky'
 import { BELLS, HUNG, OPENINGS, ROOM } from './belfryBells'
 import { yokeOf } from './belfryCast'
 import { MATTER } from './belfryClay'
@@ -232,7 +233,7 @@ vec3 lanterns(vec3 p, vec3 N, vec3 V, float sharpness, bool bronze, bool own, in
   return FLAME * sum;
 }
 /** The evening outside: the glow of the city low down, and blue above. */
-vec3 dusk(vec3 d) { return mix(vec3(0.200, 0.142, 0.118), vec3(0.042, 0.066, 0.128), smoothstep(-0.10, 0.42, d.y)) + vec3(0.17, 0.095, 0.04) * smoothstep(0.05, -0.35, d.y); }
+vec3 dusk(vec3 d) { return mix(${dusky(0.2, 0.142, 0.118)}, ${dusky(0.042, 0.066, 0.128)}, smoothstep(-0.10, 0.42, d.y)) + vec3(0.17, 0.095, 0.04) * smoothstep(0.05, -0.35, d.y); }
 /** What a ray meets that leaves a point of the room: through an opening the evening, or else stone with the lanterns on it. */
 vec3 around(vec3 p, vec3 d, float soft) {
   vec2 o = frontOf(abs(p.x) > HALF ? vec2(p.x, 0.0) : abs(p.z) > HALF ? vec2(0.0, p.z) : vec2(0.0));

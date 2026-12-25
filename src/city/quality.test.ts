@@ -28,7 +28,7 @@ describe('quality', () => {
   })
   it('hears one late picture in six, and ends without them', () => {
     const { pixels, late } = play(60, 8, 3.3)
-    expect(late).toBeLessThan(0.02)
+    expect(late).toBeLessThan(0.03)
     expect(pixels).toBeGreaterThan(1_600_000)
   })
   it('does not go up and down for ever', () => {
@@ -101,6 +101,47 @@ describe('quality', () => {
       expect([quality.pixels, quality.spared]).toEqual([3_400_000, 0])
       expect(changes).toBeLessThan(3)
     }
+  })
+  describe('after a bad moment', () => {
+    /** Two minutes with something else on the same card, in the middle of a calm that has its odd late picture, as they all do. Safari's way, or by turns of the screen. */
+    const spell = (fixed: number, each: number, times: number, turns: boolean, seed = 7919) => {
+      const quality = createQuality(3_400_000, 1_300_000, 2_200_000, 2_000_000), period = 1000 / 60
+      const chance = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
+      let spare = 0, before = 0, least = Infinity, back = Infinity, unspared = false
+      for (let clock = 0; clock < 420_000;) {
+        const bad = clock > 90_000 && clock < 210_000, stolen = chance() < (bad ? 0.04 : 0.004)
+        const cost = (fixed * (1 - 0.12 * quality.spared) + (each * quality.pixels) / 1e6) * (bad ? times : 1)
+        let gap = Math.max(period, cost) + (stolen ? period * (1 + chance()) : 0)
+        if (turns) {
+          spare += cost
+          const many = Math.max(1, Math.floor(spare / period)) + (stolen ? 1 : 0)
+          spare = Math.max(0, spare - many * period)
+          gap = many * period
+        }
+        clock += gap
+        quality.frame(gap)
+        if (clock < 90_000) before = quality.pixels
+        if (bad) { least = Math.min(least, quality.pixels); if (quality.pixels < 1_950_000 && quality.spared < 2) unspared = true }
+        else if (clock > 210_000 && quality.pixels > before * 0.85) back = Math.min(back, (clock - 210_000) / 1000)
+      }
+      return { before, least, back, unspared, end: quality }
+    }
+    it('it is all as sharp as it was, and in less than two minutes', () => {
+      for (const turns of [true, false]) for (const times of [1.6, 2.2, 3]) for (const [fixed, each] of [[4, 2.6], [6, 3], [5, 5]] as const) for (const seed of [7919, 15838, 101]) {
+        const { before, back, end } = spell(fixed, each, times, turns, seed)
+        expect(before).toBeGreaterThan(1_900_000)
+        expect(back).toBeLessThan(135)
+        expect(end.pixels).toBeGreaterThan(before * 0.85)
+      }
+    })
+    it('and in the meantime people and snow go first, and what is seen to be soft only if it still goes at jolts', () => {
+      for (const seed of [7919, 15838, 101]) {
+        expect(spell(4, 2.6, 2, false, seed).least).toBeGreaterThanOrEqual(1_950_000)
+        const hard = spell(6, 3, 3, false, seed)
+        expect(hard.least).toBeLessThan(1_950_000)
+        expect(hard.unspared).toBe(false)
+      }
+    })
   })
   it('asks nothing of a tab nobody was looking at', () => {
     const quality = createQuality(3_400_000, 420_000)

@@ -1,5 +1,6 @@
 import { PLANTS } from './lawnPlants'
 import { TURF } from './lawnTurf'
+import { dusky } from './nightSky'
 import { MIDDLE } from './playerWindow'
 
 /**
@@ -833,7 +834,7 @@ void main() {
     graze *= graze;
     vec3 R = reflect(V, normalize(N + T * facet.x * 0.05 + vec3(0.0, facet.y * 0.07, 0.0)));
     float fres = (mat > 3.5 ? 0.20 : mix(0.11, 0.075, smoothstep(0.05, 0.2, px))) + 0.75 * graze * graze, west = max(dot(R.xz, vec2(-0.86, 0.51)), 0.0);
-    vec3 above = mix(vec3(0.15, 0.15, 0.20) + vec3(0.30, 0.13, 0.07) * west * west * west, uSkyLight * 0.85, smoothstep(0.0, 0.45, R.y));
+    vec3 above = mix(${dusky(0.15, 0.15, 0.2)} + ${dusky(0.3, 0.13, 0.07, 'west')} * west * west * west, uSkyLight * 0.85, smoothstep(0.0, 0.45, R.y));
     vec3 below = uSkyLight * (0.35 + 0.5 * (close && px < 0.05 ? smoothstep(0.35, 0.65, noise(vP.xz * 0.21 + R.xz * 6.0)) : fract(facet.x * 7.0))) + (close && px < 0.05 ? streetLight(vP.xz + R.xz * 7.0).rgb * 0.35 : m.rgb * 0.2);
     color += gloss * fres * mix(below, above, smoothstep(-0.12, 0.02, R.y + facet.y * 0.1));
   }
@@ -1186,13 +1187,13 @@ void main() {
   light *= 1.0 + 0.45 * snow;
   vec3 color = albedo * light * dark + glow;
   #ifdef LITE
-  color += gloss * vec3(0.022, 0.025, 0.036);
+  color += gloss * ${dusky(0.022, 0.025, 0.036)};
   #else
   if (gloss > 0.02) {
     // Glass gives back what is opposite: from the air the roofs and the lit street, from the ground the last of the sky.
     float graze = 1.0 - max(-dot(V, N), 0.0);
     graze *= graze;
-    vec3 seen = mix(uSkyLight * (0.35 + 0.5 * fract(facet * 7.0)) + m.rgb * 0.2, vec3(0.15, 0.15, 0.20), smoothstep(-0.12, 0.02, V.y));
+    vec3 seen = mix(uSkyLight * (0.35 + 0.5 * fract(facet * 7.0)) + m.rgb * 0.2, ${dusky(0.15, 0.15, 0.2)}, smoothstep(-0.12, 0.02, V.y));
     color += gloss * ((mat > 3 ? 0.20 : 0.077) + 0.75 * graze * graze) * seen;
   }
   #endif
@@ -1267,7 +1268,7 @@ void main() {
   albedo = mix(albedo, white, mix(mix(0.05, 0.26, smoothstep(0.07, 0.25, px)), 1.0, snow.x) * uSnow);
   // Among taller ones, less sky.
   float shut = 1.0 / (1.0 + 0.030 * max((1.0 / max(m.a, 0.02) - 1.0) / 0.11 - vP.y, 0.0));
-  vec3 light = uSkyLight * facing * shut + m.rgb * exp(-vP.y * 0.16) * 0.8 + vec3(0.05, 0.032, 0.018) * m.a;
+  vec3 light = uSkyLight * facing * shut + m.rgb * exp(-vP.y * 0.16) * 0.8 + ${dusky(0.05, 0.032, 0.018)} * m.a;
   gl_FragColor = vec4(air(albedo * light, vP), 1.0);
 ${OUTPUT}
 }
@@ -1528,15 +1529,15 @@ const float MOON = 0.0225; // half its width: five times the real one, as a long
 void main() {
   vec3 d = normalize(vRay);
   float up = max(d.y, 0.0);
-  vec3 zenith = vec3(0.020, 0.036, 0.082), mid = vec3(0.045, 0.072, 0.135);
+  vec3 zenith = ${dusky(0.02, 0.036, 0.082)}, mid = ${dusky(0.045, 0.072, 0.135)};
   vec3 color = mix(mid, zenith, smoothstep(0.05, 0.75, up));
   // Where the sun went: the last of it, low in the south west.
   float west = max(dot(normalize(d.xz + 1e-4), normalize(vec2(-0.86, 0.51))), 0.0);
-  color += vec3(0.22, 0.095, 0.055) * pow(west, 5.0) * exp(-up * 9.0);
+  color += ${dusky(0.22, 0.095, 0.055, 'west')} * pow(west, 5.0) * exp(-up * 9.0);
   float shut = deck(d), off = distance(d, uMoon), thin = shut * (1.0 - shut) * 4.0;
-  color = mix(color, vec3(0.075, 0.078, 0.105) + vec3(0.075, 0.042, 0.022) * exp(-up * 3.2), shut * 0.72);
+  color = mix(color, ${dusky(0.075, 0.078, 0.105)} + ${dusky(0.075, 0.042, 0.022)} * exp(-up * 3.2), shut * 0.72);
   // Thin cloud near the moon carries its light; thick cloud does not.
-  color += vec3(0.145, 0.175, 0.235) * uMoonSun.w * (thin * 0.8 + shut * 0.25) * exp(-off * 9.0);
+  color += ${dusky(0.145, 0.175, 0.235, 'moon')} * uMoonSun.w * (thin * 0.8 + shut * 0.25) * exp(-off * 9.0);
   if (uStrike.z > 0.002) {
     // Lit from inside, behind the sierras: bright where it is thin, and its heart dark.
     vec2 q = d.xz / (up + 0.10);
@@ -1592,7 +1593,7 @@ void main() {
   R.y = max(R.y, 0.02);
   float steep = max(-V.y, 0.02), fres = 0.03 + 0.97 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
   vec4 here = streetLight(p);
-  vec3 sky = mix(vec3(0.075, 0.095, 0.15), vec3(0.03, 0.05, 0.10), smoothstep(0.1, 0.7, R.y)) * 1.1;
+  vec3 sky = mix(${dusky(0.075, 0.095, 0.15)}, ${dusky(0.03, 0.05, 0.1)}, smoothstep(0.1, 0.7, R.y)) * 1.1;
   float held = uMirrorTo.z * vBank.w;
   vec3 shown = sky;
   if (held > 0.0) {
@@ -1684,7 +1685,7 @@ vec3 across(vec3 p, vec3 R, float soft) {
   vec2 w = vec2((q.x + q.z) * 0.36, q.y / 3.2), f = abs(fract(w) - 0.5);
   float lit = step(0.6, hash2(floor(w) + 7.0)) * smoothstep(0.30 + soft, 0.22 - soft * 0.5, f.x) * smoothstep(0.42 + soft, 0.34 - soft * 0.5, f.y);
   vec3 front = vec3(0.040, 0.034, 0.034) + vec3(0.9, 0.58, 0.30) * mix(lit, 0.12, min(1.0, soft * 2.0));
-  vec3 dusk = mix(vec3(0.17, 0.16, 0.20), vec3(0.05, 0.085, 0.17), smoothstep(0.1, 0.8, R.y));
+  vec3 dusk = mix(${dusky(0.17, 0.16, 0.2)}, ${dusky(0.05, 0.085, 0.17)}, smoothstep(0.1, 0.8, R.y));
   float blur = 0.3 + soft * 6.0;
   return mix(vec3(0.17, 0.12, 0.075), mix(front, dusk, smoothstep(12.0 - blur, 12.6 + blur, q.y + 3.0 * hash1(floor((q.x + q.z) * 0.07)))), smoothstep(-blur, blur, q.y));
 }
@@ -1774,14 +1775,14 @@ void main() {
       float close = 1.0 - smoothstep(0.025, 0.05, px), fold = 0.5 + 0.5 * sin(at.x * 41.0 + 1.6 * sin(at.x * 9.0 + warm * 30.0) + 0.5 * sin(at.y * 1.7)), drawn = smoothstep(0.02, 0.09, abs(at.x) - 0.42 * fract(warm * 7.7) * (0.35 + 0.65 * smoothstep(0.2, 2.2, at.y)));
       vec2 off = at - vec2(0.0, 1.9);
       glow *= mix(1.0, (0.62 + 0.75 * exp(-dot(off, off) * 0.55)) * mix(0.80, 0.70 + 0.42 * fold, drawn), close * lit);
-      glow += close * ((1.0 - lit) * vec3(0.040, 0.047, 0.066) * drawn * (0.45 + 0.75 * fold) + across(vP, R, 0.03) * (0.10 + 0.55 * fres));
+      glow += close * ((1.0 - lit) * ${dusky(0.04, 0.047, 0.066)} * drawn * (0.45 + 0.75 * fold) + across(vP, R, 0.03) * (0.10 + 0.55 * fres));
     }
     else
     #endif
     {
       // Farther, a curtain is a paler half of the pane, and the dusk lies along the top of it.
       float drawn = fract(warm * 7.7);
-      glow += (1.0 - lit) * (vec3(0.030, 0.035, 0.050) * step(0.35, drawn) * (0.5 + drawn) + vec3(0.050, 0.062, 0.095) * (0.25 + 0.75 * fract(warm * 3.1)));
+      glow += (1.0 - lit) * (${dusky(0.03, 0.035, 0.05)} * step(0.35, drawn) * (0.5 + drawn) + ${dusky(0.05, 0.062, 0.095)} * (0.25 + 0.75 * fract(warm * 3.1)));
       glow *= 1.0 - 0.35 * lit * smoothstep(0.35, 0.65, noise(uv * 0.9 + warm * 9.0));
     }
     #ifndef DISTANT
@@ -1791,7 +1792,7 @@ void main() {
       glow = mix(evening(floor(warm * 8.0), at, slide, 0.5, mix(vec3(1.0, 0.62, 0.30), vec3(1.0, 0.82, 0.58), warm), warm, px), glow, smoothstep(0.15, 0.20, px));
     }
     #endif
-    glow += mix(vec3(0.075, 0.095, 0.15), vec3(0.03, 0.05, 0.10), smoothstep(0.0, 0.6, R.y)) * fres * 1.6;
+    glow += mix(${dusky(0.075, 0.095, 0.15)}, ${dusky(0.03, 0.05, 0.1)}, smoothstep(0.0, 0.6, R.y)) * fres * 1.6;
   } else if (kind == 7) {
     // A curtain wall: panes of blue mirror, a few offices still working.
     vec2 cell = vec2(1.35, 1.75), f = abs(fract(uv / cell) - 0.5) * cell;
@@ -1801,7 +1802,7 @@ void main() {
     float room = hash2(vec2(floor(pane.x / 3.0), floor(pane.y / 2.0)) + 3.0), work = step(0.86, room) * step(0.5, mod(pane.y, 2.0));
     vec3 R = reflect(V, normalize(N + (vec3(hash2(pane), hash2(pane + 5.0), hash2(pane + 9.0)) - 0.5) * 0.035));
     float fres = 0.28 + 0.72 * pow(1.0 - max(dot(-V, N), 0.0), 4.0);
-    vec3 sky = mix(vec3(0.20, 0.20, 0.26), vec3(0.045, 0.085, 0.19), smoothstep(-0.05, 0.55, R.y)) + vec3(0.30, 0.20, 0.12) * exp(-abs(R.y) * 9.0);
+    vec3 sky = mix(${dusky(0.2, 0.2, 0.26)}, ${dusky(0.045, 0.085, 0.19)}, smoothstep(-0.05, 0.55, R.y)) + vec3(0.30, 0.20, 0.12) * exp(-abs(R.y) * 9.0);
     // The paint's tone darkens the mirror: some towers go nearly black at night.
     glow = sky * vec3(0.45, 0.85, 1.7) * fres * (1.0 - 0.6 * line) * min(1.0, vPaint.a * 2.0) + vec3(1.0, 0.86, 0.62) * work * 0.42 * (1.0 - line);
     albedo *= 0.6;
@@ -2034,7 +2035,7 @@ void main() {
   float edge = length((p - cameraPosition) / uBox) * 2.0;
   vAlpha = min(1.0, wanted / 1.4) * (1.0 - smoothstep(0.7, 1.0, edge)) * smoothstep(0.35, 1.4, far) * 0.85;
   vec3 m = texture2D(uLight, (p.xz - uMapMin) / 3072.0).rgb;
-  vLit = vec3(0.17, 0.20, 0.27) + m * m * 1.9 * exp(-max(p.y - 6.0, 0.0) * 0.12);
+  vLit = ${dusky(0.17, 0.2, 0.27)} + m * m * 1.9 * exp(-max(p.y - 6.0, 0.0) * 0.12);
 }
 `
 export const SNOW_FRAGMENT = /* glsl */ `

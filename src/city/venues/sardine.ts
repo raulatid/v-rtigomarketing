@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { WATER_LEVEL } from '../format'
 import { COMMON, OUTPUT } from '../glsl'
 import type { Shared } from '../materials'
+import { dusky } from '../nightSky'
 import { handOver } from '../shape'
 
 type Vec3 = readonly [number, number, number]
@@ -222,7 +223,7 @@ void main() {
   light += beam(vP) * max(dot(N, normalize(to)), 0.0) * 1.3;
   light *= 1.0 - 0.45 * deep;
   // It shines as worn bronze does: a little everywhere, and like glass where it is wet.
-  vec3 R = reflect(V, N), sky = mix(vec3(0.090, 0.090, 0.120), vec3(0.028, 0.048, 0.105), smoothstep(-0.05, 0.6, R.y));
+  vec3 R = reflect(V, N), sky = mix(${dusky(0.09, 0.09, 0.12)}, ${dusky(0.028, 0.048, 0.105)}, smoothstep(-0.05, 0.6, R.y));
   float fres = 0.10 + 0.90 * pow(1.0 - max(dot(-V, N), 0.0), 5.0), glint = pow(max(dot(R, normalize(vec3(-0.25, -0.55, 0.45))), 0.0), mix(14.0, 60.0, wet));
   vec3 color = albedo * light + (sky * (0.45 + 1.4 * wet) + lamps * glint * mix(0.8, 3.4, wet)) * fres * (0.6 + 0.8 * grain * fine + 0.4 * (1.0 - fine));
   color += beam(vP) * pow(max(dot(R, normalize(to)), 0.0), 24.0) * mix(0.25, 1.2, wet);

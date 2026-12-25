@@ -6,6 +6,7 @@ import {
 } from './glsl'
 import { paintFolk } from './folk'
 import { MAP_MIN } from './format'
+import { NIGHT, NIGHT_AIR } from './nightSky'
 import { rooftopMaterial } from './rooftops'
 import { VEHICLE_FRAGMENT, VEHICLE_VERTEX } from './vehicleShader'
 import { Sparing } from './sparing'
@@ -26,10 +27,10 @@ export function createShared() {
     uTime: { value: 0 },
     uHeight: { value: 900 },
     uSnow: { value: 1 },
-    uSkyLight: { value: new THREE.Vector3(0.105, 0.145, 0.235) },
-    uFogNear: { value: new THREE.Vector3(0.115, 0.098, 0.108) },
-    uFogFar: { value: new THREE.Vector3(0.062, 0.078, 0.122) },
-    uFogDensity: { value: 0.0011 },
+    uSkyLight: { value: new THREE.Vector3(...NIGHT) },
+    uFogNear: { value: new THREE.Vector3(...NIGHT_AIR.near) },
+    uFogFar: { value: new THREE.Vector3(...NIGHT_AIR.far) },
+    uFogDensity: { value: NIGHT_AIR.density as number },
     uBeam: { value: new THREE.Vector4(0, -100, 0, 0) },
     uBeamTo: { value: new THREE.Vector3(0, 0, 1) },
   }

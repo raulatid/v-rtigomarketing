@@ -5,6 +5,7 @@
  * the air, and the doors slide without moving a vertex.
  */
 import { COMMON, OUTPUT } from './glsl'
+import { dusky } from './nightSky'
 
 /** Half the length of each module, joints included. `MODULES` in `tramTrain.ts` says the same. */
 const HALVES = 'const float HALF[5] = float[5](4.1, 2.95, 2.1, 2.95, 4.1);'
@@ -91,7 +92,7 @@ vec3 street(vec3 p, vec3 R, bool close) {
     vec2 cell = vec2((h.x + h.z) / 2.7, h.y / 3.05), f = abs(fract(cell) - 0.5);
     fronts += vec3(1.0, 0.62, 0.32) * step(0.62, hash2(floor(cell))) * smoothstep(0.27, 0.19, f.x) * smoothstep(0.35, 0.27, f.y) * 0.42;
   }
-  vec3 sky = mix(vec3(0.115, 0.11, 0.135), vec3(0.045, 0.062, 0.115), smoothstep(0.15, 0.9, R.y));
+  vec3 sky = mix(${dusky(0.115, 0.11, 0.135)}, ${dusky(0.045, 0.062, 0.115)}, smoothstep(0.15, 0.9, R.y));
   return mix(l * 0.26 + uSkyLight * 0.30, mix(fronts, sky, smoothstep(10.0, 13.5, h.y)), smoothstep(-0.07, 0.03, R.y));
 }
 

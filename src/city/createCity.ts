@@ -64,17 +64,18 @@ export interface CityOptions {
 }
 
 /**
- * Pixels drawn: the most, past which nobody sees them and everybody pays; the least, under which it shows too much; and
- * with how many it begins, until it is known what they cost here. It flows first, and then it is as sharp as it can be.
+ * Pixels drawn: the most, past which nobody sees them and everybody pays; the least, for whoever goes at jolts otherwise; with
+ * how many it begins, until it is known what they cost here; and those under which it is seen to be soft. Before that, snow and
+ * people are left out: a sharp city with fewer of them is better than a full one that is not.
  */
-const PIXELS = { full: [3_400_000, 1_000_000, 2_200_000], light: [2_600_000, 700_000, 1_300_000], phone: [2_300_000, 420_000, 1_300_000] } as const
+const PIXELS = { full: [3_400_000, 1_300_000, 2_200_000, 2_000_000], light: [2_600_000, 700_000, 1_300_000, 1_300_000], phone: [2_300_000, 700_000, 1_300_000, 1_050_000] } as const
 /**
  * The same inside a building, which is a room and not a city: it costs far less, and there is small print to be read. It has
  * its own count, or whoever arrives from a city that had to be drawn coarse would read it coarse too.
  */
-const INDOORS = { full: [4_200_000, 1_400_000, 3_000_000], light: [3_200_000, 1_100_000, 2_100_000], phone: [3_000_000, 1_000_000, 2_300_000] } as const
+const INDOORS = { full: [4_200_000, 1_400_000, 3_000_000, 1_400_000], light: [3_200_000, 1_100_000, 2_100_000, 1_100_000], phone: [3_000_000, 1_000_000, 2_300_000, 1_000_000] } as const
 /** And aboard of something that goes about the city, as the wheel, each on its own: so that the city is not left coarse on getting off. */
-const ABOARD = { full: [2_600_000, 900_000, 1_600_000], light: [1_800_000, 600_000, 1_000_000], phone: [1_900_000, 420_000, 1_000_000] } as const
+const ABOARD = { full: [2_600_000, 1_100_000, 1_600_000, 1_600_000], light: [1_800_000, 600_000, 1_000_000, 1_000_000], phone: [1_900_000, 600_000, 1_000_000, 900_000] } as const
 /** No screen shows more than this many of them for each of its CSS pixels, however fine it is: in the city, and indoors. */
 const FINEST = { phone: [2.6, 3], desk: [2, 2] } as const
 /** Metres from which a telephone is spared what is painted on the roads. */
@@ -300,6 +301,7 @@ export async function createCity(options: CityOptions) {
    * The long shaders, for what is seen from close by. Each is the longest stop there is: one at a time, and only with nobody
    * turning the city. Until they are here the short ones are drawn.
    */
+  let sharpened = false
   const sharpen = async (): Promise<void> => {
     if (small) return
     const near = [materials.ground, materials.monument, materials.lace]
@@ -311,6 +313,7 @@ export async function createCity(options: CityOptions) {
       // And drawn with once, on something small, or the first street would stop to wait for it.
       await arrivals.sendAll(one)
     }
+    sharpened = true
     materials.beside.ready = !spared
   }
   const finish = (): Promise<void> => (whole ??= gather().then(sharpen).catch((error: unknown) => console.error('[city] it stays as it is', error)))
@@ -343,24 +346,29 @@ export async function createCity(options: CityOptions) {
   })().catch((error: unknown) => { fetching = null; throw error }))
 
   // --- The picture's size ---------------------------------------------------------------
-  const counted = ([most, least, start]: readonly [number, number, number]): Quality => createQuality(most, least, start), sort = phone ? 'phone' : strength
-  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort]), cabins = new Map<DoorId, Quality>(), finest = FINEST[phone ? 'phone' : 'desk']
+  const counted = ([most, least, start, soft]: readonly [number, number, number, number], things?: number): Quality => createQuality(most, least, start, soft, things), sort = phone ? 'phone' : strength
+  const quality = counted(PIXELS[sort]), room = counted(INDOORS[sort], 0), cabins = new Map<DoorId, Quality>(), finest = FINEST[phone ? 'phone' : 'desk']
   const cabin = (id: DoorId): Quality => { const own = cabins.get(id) ?? counted(ABOARD[sort]); cabins.set(id, own); return own }
   let ratio = 0, spared = 0, now = quality
-  /** What is left out when with the least pixels it was still too much: first what falls and what goes about, and then what is told from close by. */
+  /** The size has to be looked at again, before the next picture. After one it would wipe it, and what is shown is what there is: a black flash. */
+  let unfit = false
+  /** Whose count goes for the city: indoors, the one it was left with. */
+  const city = (): Quality => (now === room ? quality : now)
+  /** What is left out so that the picture is not soft: first what falls and what goes about, and then what is told from close by. */
   const spare = (): void => {
-    spared = quality.spared
+    spared = city().spared
     for (const { geometry } of snowfall) geometry.setDrawRange(0, Math.round(geometry.getAttribute('position').count / (1 + spared)))
     life?.spare(spared)
     tiles.street.plain = spared > 0
-    materials.beside.ready &&= !spared
+    materials.beside.ready = sharpened && !spared
+    if (!phone) for (const cell of roads?.children ?? []) cell.visible = true
   }
   const resize = (): void => {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight)
     // Under one of each, on a slow computer with a large screen, before going at jolts.
     ratio = Math.max(0.6, Math.min(devicePixelRatio, finest[now === room ? 1 : 0], Math.sqrt(now.pixels / (width * height))))
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(width, height, false)
+    // All at once, and only if it is another: each time it is asked for, all its memory is, and the picture there was goes with it.
+    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) renderer.setDrawingBufferSize(width, height, ratio)
     camera.aspect = width / height
     // Upright screens keep the width of what they see, not its height.
     const tall = camera.aspect < 1
@@ -606,6 +614,7 @@ export async function createCity(options: CityOptions) {
     frame = requestAnimationFrame(tick)
     const seconds = time / 1000, gap = seconds - before
     before = seconds
+    if (unfit) { unfit = false; resize() }
     step(seconds, Math.min(0.05, Math.max(0.001, gap)))
     arrivals.warm()
     const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && !visits.coming ? cabin(visits.id) : quality
@@ -617,8 +626,8 @@ export async function createCity(options: CityOptions) {
     }
     draw()
     // While things are still coming, a late picture says nothing of what this computer can do.
-    if (complete && !visits.coming && now.frame(gap * 1000)) resize()
-    if (quality.spared !== spared) spare()
+    if (complete && !visits.coming && now.frame(gap * 1000)) unfit = true
+    if (city().spared !== spared) spare()
   }
   resize()
   fly(ENTRY)
@@ -665,7 +674,8 @@ export async function createCity(options: CityOptions) {
     renderer.setScissorTest(false)
     for (const object of culled) object.frustumCulled = true
     picture()
-    if (quality.measured(Math.min(picture(), picture(), picture()) * RELIEVED)) resize()
+    // And drawn again: the curtain is already going up, and it would do so on an empty picture.
+    if (quality.measured(Math.min(picture(), picture(), picture()) * RELIEVED)) { resize(); draw() }
   }
 
   return {
@@ -676,7 +686,9 @@ export async function createCity(options: CityOptions) {
     get rider(): Ground['rider'] | null { return ground?.rider ?? null },
     prepare,
     nameAt: createNamer(paths),
-    resize, step, near, draw, settle, air, enter, climbTo,
+    /** The window has changed. */
+    resize(): void { if (running) unfit = true; else resize() },
+    step, near, draw, settle, air, enter, climbTo,
     /** Has a building made ready, and the belfry after it, so that going in is only flying there. */
     expect: async <K extends VenueId>(id: K, items: ItemsOf<K>): Promise<void> => {
       await Promise.race([soon, gather()])

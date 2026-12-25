@@ -5,6 +5,7 @@
  * what it posts into the files of `public/city`. To be run again whenever the city's first frame changes.
  */
 import * as THREE from 'three'
+import { dusky } from '/src/city/nightSky.ts'
 
 /** Pixels of the finished plate. The wide one reaches past 21:9, so that `cover` always fits it by its height, as the camera does. */
 export const PLATES = { wide: [2304, 960], tall: [1180, 1576] }
@@ -18,7 +19,7 @@ const CUTS = [
   ['vec3 light = wash + (', 'vec3 light = ('],
   ['air(albedo * light + glow, vP)', 'air(albedo * light, vP)'],
   ['color += vColor.rgb * burn * 2.2;', ''],
-  ['+ vec3(0.05, 0.032, 0.018) * m.a', ''],
+  [`+ ${dusky(0.05, 0.032, 0.018)} * m.a`, ''],
   ['color += vPart.w * vec3(1.5, 0.82, 0.3)', 'color += 0.0 * vec3(1.5, 0.82, 0.3)'],
   ['albedo * light + burn + shine', 'albedo * light + shine'],
   ['color += glow;', ''],
@@ -27,7 +28,7 @@ const CUTS = [
   ['vLamp += vec3(0.115, 0.082, 0.055)', 'vLamp += 0.0 * vec3(0.115, 0.082, 0.055)'],
   ['vLamp += vec3(0.24, 0.15, 0.07)', 'vLamp += 0.0 * vec3(0.24, 0.15, 0.07)'],
   // The clouds are only orange because of the town under them.
-  ['vec3(0.075, 0.078, 0.105) + vec3(0.075, 0.042, 0.022) * exp(-up * 3.2)', 'vec3(0.052, 0.062, 0.098)'],
+  [`${dusky(0.075, 0.078, 0.105)} + ${dusky(0.075, 0.042, 0.022)} * exp(-up * 3.2)`, dusky(0.052, 0.062, 0.098)],
   ['color += vec3(1.0, 0.62, 0.3) * lamp *', 'color += 0.0 * lamp *'],
   ['color += vec3(0.050, 0.030, 0.016) * town * exp(-away * 0.00016);', ''],
   ['gl_FragColor = vec4(vLamp.rgb, vLamp.a *', 'gl_FragColor = vec4(vLamp.rgb, 0.0 *'],

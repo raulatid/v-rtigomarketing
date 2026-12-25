@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { COMMON, OUTPUT } from './glsl'
 import type { Shared } from './materials'
 import { buildMonteagudo } from './monteagudo'
+import { dusky } from './nightSky'
 import { buildSierra, PLAIN_AIR, sierraLamps } from './sierra'
 import { groundAt } from './sierraRelief'
 import type { Turns } from './turns'
@@ -66,9 +67,9 @@ void main() {
   vec2 q0 = vec2(along + y * 0.55, y * 1.15) * 0.0021;
   float a = fbm(q0) * 0.7 + fbm(q0 * 3.1 + 5.0) * 0.3, b = fbm(q0 + vec2(0.16, 0.05)) * 0.7 + fbm(q0 * 3.1 + vec2(5.3, 5.1)) * 0.3;
   float side = clamp((a - b) * 5.0, -1.0, 1.0);
-  vec3 rock = vec3(0.020, 0.027, 0.047) * (1.0 + 0.5 * side);
+  vec3 rock = ${dusky(0.02, 0.027, 0.047)} * (1.0 + 0.5 * side);
   float white = smoothstep(150.0, 620.0, y + (a - 0.5) * 520.0) * uSnow;
-  vec3 color = mix(rock, vec3(0.098, 0.122, 0.188) * (1.0 + 0.4 * side), white * 0.75);
+  vec3 color = mix(rock, ${dusky(0.098, 0.122, 0.188)} * (1.0 + 0.4 * side), white * 0.75);
   float haze = 1.0 - exp(-far / 15000.0);
   // The foot is lost in the breath of the plain.
   haze = mix(haze, 1.0, exp(-max(y, 0.0) * 0.014));
@@ -95,7 +96,7 @@ void main() {
   float far = length(p), away = distance(p, cameraPosition.xz);
   float town = texture2D(uTowns, p / ${(2 * 14000).toFixed(1)} + 0.5).r * step(far, 13500.0);
   // Orchards, and fields under the snow between them.
-  vec3 field = mix(vec3(0.030, 0.038, 0.048), vec3(0.084, 0.105, 0.158), smoothstep(0.40, 0.60, fbm(p * 0.005) * 0.4 + fbm(p * 0.023) * 0.6) * uSnow);
+  vec3 field = mix(${dusky(0.03, 0.038, 0.048)}, ${dusky(0.084, 0.105, 0.158)}, smoothstep(0.40, 0.60, fbm(p * 0.005) * 0.4 + fbm(p * 0.023) * 0.6) * uSnow);
   vec3 color = mix(field, uFogFar, 1.0 - exp(-away * ${PLAIN_AIR}));
   color += vec3(0.050, 0.030, 0.016) * town * exp(-away * 0.00016);
   gl_FragColor = vec4(color, 1.0);

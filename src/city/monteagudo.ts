@@ -14,6 +14,7 @@ import {
   type Flood, type Vec,
 } from './monteagudoModel'
 import { streetLamps, village } from './monteagudoVillage'
+import { dusky } from './nightSky'
 
 /**
  * Times its real size, standing on the same spot. As it is, the Christ would be two pixels of a laptop: whoever looks at
@@ -339,7 +340,7 @@ void main() {
   if (kind != ${ROCK}) bed = smoothstep(0.48, 0.76, N.y + 0.62 * rough) * white;
   albedo = mix(albedo, vec3(0.74, 0.80, 0.90), bed * uSnow * (kind == ${HOUSE} ? mix(0.6, 0.92, close) : 0.92));
   // The sky, the moon that comes up behind it, and the glare of the city on the side it sees.
-  vec3 night = uSkyLight * (0.55 + 0.45 * N.y) + vec3(0.200, 0.235, 0.310) * max(dot(N, MOON), 0.0) + vec3(0.050, 0.044, 0.046) * max(0.3 + 0.7 * dot(N, CITY), 0.0);
+  vec3 night = uSkyLight * (0.55 + 0.45 * N.y) + ${dusky(0.2, 0.235, 0.31)} * max(dot(N, MOON), 0.0) + ${dusky(0.05, 0.044, 0.046)} * max(0.3 + 0.7 * dot(N, CITY), 0.0);
   // A lamp has no edge: one a pixel wide would jump from one to the next.
   vec3 color = kind == ${LAMP} ? mix(uFogFar * 0.8, vLit.rgb, smoothstep(0.30, 1.0, dot(N, CITY)) * 0.9 + 0.1 * close) : albedo * (light + night * (kind == ${ROCK} ? mix(0.25, 1.0, open) : kind == ${HOUSE} ? 0.62 + 0.38 * N.y : 1.0)) + glow;
   // Air before it, and less before what shines. Its foot is lost in the breath of the plain.

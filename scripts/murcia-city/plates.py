@@ -18,7 +18,7 @@ NAMES = {'lit': 'poster', 'dark': 'dusk', 'map': 'dusk-map'}
 
 # What the night leaves of each colour, in linear light: over the town, and along the horizon, where the day goes last.
 # The page undoes it (`night` in src/home/loading/shaders.ts): the two are one function.
-NIGHT, LAST, BAND = (0.17, 0.30, 0.54), (0.62, 0.95, 1.30), 0.12
+NIGHT, LAST, BAND = (0.30, 0.50, 0.85), (0.80, 1.15, 1.50), 0.12
 
 
 def linear(v):

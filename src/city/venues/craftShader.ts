@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { WATER_LEVEL } from '../format'
 import { COMMON, OUTPUT } from '../glsl'
 import type { Shared } from '../materials'
+import { dusky } from '../nightSky'
 
 /** What a face is made of. `Clay.who` carries it. */
 export const MADE = { paint: 0, varnish: 1, plank: 2, brass: 3, iron: 4, rope: 5, cloth: 6, rubber: 7, glow: 8, glass: 9, snow: 10, card: 11, dial: 12, leather: 13, screen: 14, bulb: 15 } as const
@@ -99,7 +100,7 @@ ${lights}
 ${dials}
 /** What there is that way for something polished: the sky, the fronts of the town along it, and the dark water. */
 vec3 about(vec3 d, float soft) {
-  vec3 sky = mix(vec3(0.085, 0.098, 0.150), vec3(0.030, 0.050, 0.105), smoothstep(0.0, 0.7, d.y));
+  vec3 sky = mix(${dusky(0.085, 0.098, 0.15)}, ${dusky(0.03, 0.05, 0.105)}, smoothstep(0.0, 0.7, d.y));
   float off = distance(d, uMoon);
   sky += vec3(0.8, 0.86, 1.0) * uMoonShare * (0.5 * exp(-off * 9.0) + 5.0 * exp(-off * off * mix(2200.0, 60.0, soft)));
   vec3 town = streetLight(vP.xz + d.xz * 16.0).rgb * 0.34 + vec3(0.030, 0.030, 0.038);

@@ -5,6 +5,7 @@
  */
 import type * as THREE from 'three'
 import { COMMON, OUTPUT } from '../glsl'
+import { dusky } from '../nightSky'
 import { LEFT, OF } from './wheelCabin'
 import { CABIN, DECK, DRAWN, LED, LIT, PLATFORM, RIM, SIZE, SPOKE, TURN, WAVE, WHEEL } from './wheelPlan'
 
@@ -46,7 +47,7 @@ vec3 ledsAt(vec3 p, vec3 n, float soft) {
   return sum;
 }
 /** The night a ray goes out to: the snow and the lamps under it, blue above. */
-vec3 night(vec3 d) { return mix(vec3(0.115, 0.086, 0.076), vec3(0.046, 0.067, 0.120), smoothstep(-0.06, 0.30, d.y)) + vec3(0.115, 0.066, 0.028) * smoothstep(0.02, -0.30, d.y); }
+vec3 night(vec3 d) { return mix(${dusky(0.115, 0.086, 0.076)}, ${dusky(0.046, 0.067, 0.12)}, smoothstep(-0.06, 0.30, d.y)) + vec3(0.115, 0.066, 0.028) * smoothstep(0.02, -0.30, d.y); }
 /** And the leds it meets on its way: where it goes through the two sides of the wheel. Near, one tells each from the next. */
 vec3 ledsAlong(vec3 p, vec3 d) {
   vec3 sum = vec3(0.0);

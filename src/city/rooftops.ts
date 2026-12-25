@@ -8,6 +8,7 @@ import type { Mesh } from './cityWorker'
 import { heightOf } from './format'
 import { COMMON, OUTPUT } from './glsl'
 import { refaced } from './landmarks/remade'
+import { dusky } from './nightSky'
 import { seeded } from './shape'
 
 /** Metres from the eye. Over the last of them things sink into the roof, instead of going out. */
@@ -142,7 +143,7 @@ ${OUTPUT}
   albedo = mix(albedo, vec3(0.70, 0.765, 0.87) * (0.92 + 0.16 * noise(vP.xz * 2.1)), snow * uSnow);
   shine *= 1.0 - snow;
   float facing = 0.84 + 0.20 * N.y + 0.34 * dot(N.xz, vec2(-0.86, 0.51)), shut = 1.0 / (1.0 + 0.030 * max((1.0 / max(m.a, 0.02) - 1.0) / 0.11 - vP.y, 0.0));
-  vec3 light = uSkyLight * facing * shut + m.rgb * exp(-vP.y * 0.16) * 0.8 + vec3(0.05, 0.032, 0.018) * m.a;
+  vec3 light = uSkyLight * facing * shut + m.rgb * exp(-vP.y * 0.16) * 0.8 + ${dusky(0.05, 0.032, 0.018)} * m.a;
   vec3 color = albedo * light + shine * uSkyLight * (0.16 + 0.7 * pow(1.0 - max(-dot(V, N), 0.0), 3.0)) + burn * (1.0 - snow) * vec3(0.95, 0.62, 0.30) * (0.35 + 0.5 * noise(vP.xz * 0.7));
   gl_FragColor = vec4(air(color, vP), vThin);
 ${OUTPUT}

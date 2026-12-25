@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { COMMON } from '../glsl'
 import { fronts, GLASS_TOP } from '../landmarks/towersPlan'
+import { dusky } from '../nightSky'
 import { panesOf, ROW } from './towersPage'
 import type { Shared } from '../materials'
 
@@ -78,7 +79,7 @@ void main() {
   vec3 tilt = (vec3(hash2(pane), hash2(pane + 5.0), hash2(pane + 9.0)) - 0.5) * 0.045;
   vec3 R = reflect(V, normalize(N + tilt));
   float fres = 0.22 + 0.78 * pow(1.0 - max(dot(-V, N), 0.0), 4.0);
-  vec3 sky = mix(vec3(0.20, 0.20, 0.26), vec3(0.045, 0.085, 0.19), smoothstep(-0.05, 0.55, R.y)) + vec3(0.30, 0.20, 0.12) * exp(-abs(R.y) * 9.0);
+  vec3 sky = mix(${dusky(0.2, 0.2, 0.26)}, ${dusky(0.045, 0.085, 0.19)}, smoothstep(-0.05, 0.55, R.y)) + vec3(0.30, 0.20, 0.12) * exp(-abs(R.y) * 9.0);
   sky += vec3(0.10, 0.08, 0.08) * smoothstep(0.35, 0.8, fbm(R.xz / (abs(R.y) + 0.2) * 3.0)) * step(0.0, R.y);
   // The city over the river of roofs, upside down in it.
   vec2 town = vec2(atan(R.x, R.z) * 60.0, R.y * 90.0);

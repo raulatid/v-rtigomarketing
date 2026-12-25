@@ -15,6 +15,8 @@ La portada abre directamente sobre la Murcia real, de noche, nevando y en Navida
 - **Las mallas de la ciudad sueltan su copia en memoria al subir a la gráfica** (`handOver` en `src/city/shape.ts`): unos 90 MB que un móvil no tiene de sobra. El suelo no, porque lo vuelve a leer el mobiliario.
 - La ciudad es three.js sin R3F, con su propio renderer. No comparte nada con la del universo: por eso `createCity.ts` está en las excepciones de `checks/render-ownership.ts`.
 
+**La noche es cerrada** (25-12-2026). Con el resplandor del principio el aire era un velo gris que parecía falta de nitidez y se comía las luces. Lo oscura que es se dice en un solo sitio, `src/city/nightSky.ts`: `NIGHT` (luz del cielo), `NIGHT_AIR` (color y espesor del aire) y `dusky()` para los cielos que cada sombreador lleva escritos. Lo que da luz no tiene número ahí: cuanto más oscuro lo de alrededor, más arde. Quien la cambie tiene que volver a sacar las seis láminas de carga (`scripts/murcia-city/plates.py`), o el telón se abre con un salto de claro a oscuro.
+
 ## Por qué
 
 Lo pidió Raúl: entrar en Murcia sin esperas y que se reconozca. Acercar el primer plano se probó y se deshizo: desde lejos la ciudad impresiona más.

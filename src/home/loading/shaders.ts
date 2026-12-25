@@ -12,7 +12,7 @@ const vec3 GOLD = vec3(1.0, 0.62, 0.24);
 const float FALL = 1.05;
 uniform float uHorizon;
 /** What the night has left of each colour, written into the dark plate by plates.py: divided by it, the town has its evening sky again. */
-vec3 night(float y) { float d = (y - uHorizon) / 0.12; return mix(vec3(0.17, 0.30, 0.54), vec3(0.62, 0.95, 1.30), exp(-d * d)); }
+vec3 night(float y) { float d = (y - uHorizon) / 0.12; return mix(vec3(0.30, 0.50, 0.85), vec3(0.80, 1.15, 1.50), exp(-d * d)); }
 `
 
 export const FULL = /* glsl */ `#version 300 es
@@ -290,7 +290,7 @@ void main() {
   float alpha = min(1.0, wanted / 1.4) * (1.0 - smoothstep(0.7, 1.0, edge)) * smoothstep(0.35, 1.4, far) * 0.85 * uFade;
   vec2 at = vec2(0.5) + vec2(0.5, -0.5) * e.xy / (max(far, 0.1) * uTan);
   float gold = uSwarm * 0.5 / (1.0 + dot(uEye.xz + p.xz, uEye.xz + p.xz) / 26000.0);
-  vFlake = vec4(mix(vec3(0.33, 0.42, 0.62), vec3(0.553, 0.592, 0.671), uShare) + GOLD * gold, alpha * step(far, metres(texture(uWhen, clamp(at, 0.0, 1.0)).g)));
+  vFlake = vec4(mix(vec3(0.20, 0.26, 0.40), vec3(0.315, 0.351, 0.423), uShare) + GOLD * gold, alpha * step(far, metres(texture(uWhen, clamp(at, 0.0, 1.0)).g)));
 }
 `
 export const FLAKE = /* glsl */ `#version 300 es

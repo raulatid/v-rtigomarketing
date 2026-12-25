@@ -8,6 +8,7 @@ import { pines, shrine, shrineFloods, TERRACE_LAMPS } from './fuensanta'
 import { COMMON, OUTPUT } from './glsl'
 import type { Shared } from './materials'
 import { BRICK, CONCRETE, EARTH, HOUSE, IRON, Model, PANE, ROCK, STATUE, TILE, TREE, mix, smooth, type Flood, type Vec } from './monteagudoModel'
+import { dusky } from './nightSky'
 import { seeded } from './shape'
 import { TERRACE, groundAt } from './sierraRelief'
 import type { Turns } from './turns'
@@ -172,7 +173,7 @@ const HEAD = /* glsl */ `
 const vec3 MOON = vec3(0.740, 0.404, -0.538), CITY = vec3(-0.19, 0.17, -0.967); // which way each of them is
 uniform sampler2D uTowns;
 vec3 nightOn(vec3 N) {
-  return uSkyLight * (0.42 + 0.42 * N.y) + vec3(0.225, 0.262, 0.345) * max(dot(N, MOON), 0.0) + vec3(0.046, 0.040, 0.042) * max(0.3 + 0.7 * dot(N, CITY), 0.0);
+  return uSkyLight * (0.42 + 0.42 * N.y) + ${dusky(0.225, 0.262, 0.345)} * max(dot(N, MOON), 0.0) + ${dusky(0.046, 0.04, 0.042)} * max(0.3 + 0.7 * dot(N, CITY), 0.0);
 }
 // One and the same air for the hill and for what is lit on it: as much of it as there are metres, and lower down the breath of
 // the plain, with the glow of its towns. What it adds, and in w how much of what is behind it goes through.

@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { COMMON, OUTPUT } from '../glsl'
 import type { Shared } from '../materials'
+import { dusky } from '../nightSky'
 import { APART } from './craftShader'
 import { onDesk } from './heliDesk'
 import { SCREENS } from './heliShape'
@@ -196,7 +197,7 @@ void main() {
     a = 0.05 + 0.10 * edge;
   } else {
     // From outside it is dark glass with the night on it, and behind it what the cabin has lit.
-    vec3 town = streetLight(vP.xz + R.xz * 16.0).rgb * 0.30 + vec3(0.026, 0.028, 0.036), sky = mix(vec3(0.070, 0.082, 0.125), vec3(0.030, 0.050, 0.105), clamp(R.y, 0.0, 1.0));
+    vec3 town = streetLight(vP.xz + R.xz * 16.0).rgb * 0.30 + vec3(0.026, 0.028, 0.036), sky = mix(${dusky(0.07, 0.082, 0.125)}, ${dusky(0.03, 0.05, 0.105)}, clamp(R.y, 0.0, 1.0));
     c = mix(town, sky, smoothstep(0.05, 0.35, R.y)) * (0.10 + 0.90 * edge);
     a = 0.30 + 0.45 * edge;
   }

@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { BANK_VERTEX, COMMON, OUTPUT } from '../glsl'
 import type { Materials, Shared } from '../materials'
+import { dusky } from '../nightSky'
 import { seeded } from '../shape'
 import type { Turns } from '../turns'
 import { HULL } from './boatPlan'
@@ -208,10 +209,10 @@ vec2 slopes(vec2 p) { return (texture2D(uRipples, p).xy - 0.50196) * 3.75; }
 vec3 heaven(vec3 d) {
   float up = max(d.y, 0.0);
   vec2 q = d.xz / (up + 0.16), drift = vec2(0.010, 0.006) * uTime;
-  vec3 c = mix(vec3(0.045, 0.072, 0.135), vec3(0.020, 0.036, 0.082), smoothstep(0.05, 0.75, up));
+  vec3 c = mix(${dusky(0.045, 0.072, 0.135)}, ${dusky(0.02, 0.036, 0.082)}, smoothstep(0.05, 0.75, up));
   float shut = smoothstep(0.40, 0.66, noise(q * 1.3 + drift) * 0.62 + noise(q * 3.7 + drift * 2.0) * 0.38), off = distance(d, uMoon);
-  c = mix(c, vec3(0.075, 0.078, 0.105) + vec3(0.075, 0.042, 0.022) * exp(-up * 3.2), shut * 0.72);
-  c += vec3(0.145, 0.175, 0.235) * uMoonShare * (shut * (1.0 - shut) * 3.2 + shut * 0.25) * exp(-off * 9.0) + vec3(0.78, 0.83, 0.95) * uMoonShare * 0.12 * exp(-off * 20.0);
+  c = mix(c, ${dusky(0.075, 0.078, 0.105)} + ${dusky(0.075, 0.042, 0.022)} * exp(-up * 3.2), shut * 0.72);
+  c += ${dusky(0.145, 0.175, 0.235, 'moon')} * uMoonShare * (shut * (1.0 - shut) * 3.2 + shut * 0.25) * exp(-off * 9.0) + vec3(0.78, 0.83, 0.95) * uMoonShare * 0.12 * exp(-off * 20.0);
   return mix(uFogFar, c, smoothstep(-0.02, 0.17, d.y));
 }
 void main() {
