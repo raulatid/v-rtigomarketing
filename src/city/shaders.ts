@@ -7,11 +7,46 @@ import * as THREE from 'three'
 
 /** How many may be on their way at once, if nobody says otherwise. */
 const TOGETHER = 2
+/** With this many at once, somebody is waiting for them. */
+const HURRIED = 4
 /** Pictures waited for one of them; from there on it is written when it is drawn, as it would be without all this. */
 const PATIENCE = 240
+/** And milliseconds the others stand aside for it. */
+const LOST = 4000
+/** Pictures one stands aside for whoever is sending. */
+const STANDS = 90
 
 type Programs = { currentProgram?: { isReady(): boolean } }
 export const programsOf = (renderer: THREE.WebGLRenderer, { material }: THREE.Mesh) => [material].flat().map((one) => (renderer.properties.get(one) as Programs).currentProgram)
+
+/**
+ * The card has one line for everything: the shaders to be written, and what is drawn for the first time, which takes its place at the
+ * end of it. With a couple of long ones being written, the first picture of anything new stood still for a quarter of a second, and
+ * the city with it. So they take turns: nothing new is drawn while something is being written, and the other way round.
+ */
+export class Press {
+  private static readonly of = new WeakMap<object, Press>()
+  static for(renderer: object): Press { return this.of.get(renderer) ?? this.of.set(renderer, new Press()).get(renderer)! }
+  /** How many are sending what they have to the card. */
+  private senders = 0
+  private readonly writing = new Map<{ isReady(): boolean }, number>()
+
+  get sending(): boolean { return this.senders > 0 }
+  /** Asked for, and on its way. */
+  asked(programs: Iterable<{ isReady(): boolean } | undefined>): void { for (const one of programs) if (one) this.writing.set(one, performance.now()) }
+  /** Whether something is being written. One that never comes is not waited for. */
+  get busy(): boolean {
+    for (const [one, since] of this.writing) if (one.isReady() || performance.now() - since > LOST) this.writing.delete(one)
+    return this.writing.size > 0
+  }
+  /** Nobody asks for anything new until this is over. */
+  async send(work: () => Promise<void>): Promise<void> {
+    this.senders += 1
+    try { await work() } finally { this.senders -= 1 }
+  }
+  /** Until nothing is being written. */
+  async clear(rest: () => Promise<unknown>): Promise<void> { while (this.busy) await rest() }
+}
 
 /** One of each: two pieces of the same material may need two shaders, if one is a crowd or has colours of its own. */
 export function kinds(object: THREE.Object3D): THREE.Mesh[] {
@@ -32,16 +67,20 @@ export interface Writer { renderer: THREE.WebGLRenderer; camera: THREE.Camera; /
 
 /** `what`: a piece, or one of each of its `kinds`. `scene`: where it will be drawn. `target`: on what, if it is not the screen. */
 export async function writeShaders({ renderer, camera, rest, together = () => TOGETHER }: Writer, what: THREE.Object3D | readonly THREE.Mesh[], scene: THREE.Object3D, target: THREE.WebGLRenderTarget | null = null): Promise<void> {
+  const press = Press.for(renderer)
   let coming: { mesh: THREE.Mesh; since: number }[] = [], turn = 0
   const arrived = (): void => { coming = coming.filter(({ mesh, since }) => turn - since < PATIENCE && !programsOf(renderer, mesh).every((one) => !one || one.isReady())) }
   const wait = async (most: () => number): Promise<void> => { while (coming.length > most()) { await rest(); turn += 1; arrived() } }
   for (const mesh of what instanceof THREE.Object3D ? kinds(what) : what) {
+    // With somebody waiting at the door, nobody is waited for; and never for long: whoever is sending may be waiting for a hand to rest.
+    for (let stood = 0; press.sending && together() < HURRIED && stood < STANDS; stood += 1) { await rest(); turn += 1; arrived() }
     const { children } = mesh, drawing = renderer.getRenderTarget()
     // On its own: what hangs from it has its turn.
     mesh.children = []
     renderer.setRenderTarget(target)
     try { renderer.compile(mesh, camera, scene as THREE.Scene) } finally { mesh.children = children; renderer.setRenderTarget(drawing) }
     coming.push({ mesh, since: turn })
+    press.asked(programsOf(renderer, mesh) as ({ isReady(): boolean } | undefined)[])
     arrived()
     await wait(() => together() - 1)
   }

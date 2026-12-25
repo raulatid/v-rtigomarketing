@@ -10,7 +10,7 @@ import type { Service } from '../../content/types'
 import { MAP_MIN, MAP_SIZE } from '../format'
 import { Mason } from '../landmarks/mason'
 import { raise } from '../landmarks/raise'
-import { kinds, programsOf, type Writer, writeShaders } from '../shaders'
+import { kinds, Press, programsOf, type Writer, writeShaders } from '../shaders'
 import { siteType } from './board'
 import { DOORS, doorLeaf, FACADE, FLOOD, gateLeaf, onArch, PORCH, STEPS, through } from './theatreDoors'
 import { type Act, cue } from './theatreCue'
@@ -173,7 +173,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
    */
   let indoors = false
   const known = new Set<string>(), met = new Set<unknown>()
-  const taste = async (what: THREE.Object3D): Promise<void> => {
+  const press = Press.for(renderer), taste = (what: THREE.Object3D): Promise<void> => press.send(async () => {
     const tastes: THREE.Mesh[] = []
     what.traverse((one) => {
       const mesh = one as THREE.Mesh, key = `${mesh.geometry?.id} ${(mesh.material as THREE.Material)?.id}`
@@ -182,6 +182,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       tastes.push(mesh)
     })
     while (tastes.length) {
+      await press.clear(frame)
       const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one)))), where = indoors ? inside : scene
       const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
         for (const one of programsOf(renderer, mesh)) met.add(one)
@@ -198,7 +199,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
         for (const bit of few) { where.remove(bit); bit.geometry.setDrawRange(bit.userData.start as number, bit.userData.many as number); if (bit instanceof THREE.InstancedMesh) bit.dispose() }
       }
     }
-  }
+  })
 
   // The way in goes first, with nothing of the house: a second's work, and whoever comes flying finds the doors at the end of it.
   await writeShaders(writer, city, scene)
@@ -228,7 +229,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       for (const texture of made.prints) { renderer.initTexture(texture); await frame() }
       await taste(aside)
       made.group.remove(trial)
-      await made.rehearse(camera, aside, frame)
+      await press.send(async () => { await press.clear(frame); await made.rehearse(camera, aside, frame) })
     } catch (error) { made.dispose(); throw error }
     inside.add(hall.group, made.group)
     if (at !== index) made.show(index)

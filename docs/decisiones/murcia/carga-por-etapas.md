@@ -106,3 +106,25 @@ Se descartó calentar los programas mientras llegan los datos: el primer dibujo 
 
 **Se ha roto si** la cifra de carga se queda quieta con la ciudad a medias (alguien ha llamado a `compileAsync`, `isReady` o
 `render` antes de tiempo) o si pasados unos segundos sigue habiendo muros con `farWall` lejos de la cámara (`relieve` no ha acabado).
+
+## Lo que llega después, por turnos (25-12-2026)
+
+Los diez primeros segundos con la ciudad ya abierta daban tirones de hasta 0,2 s, y casi ninguno tenía una pieza grande a la
+que echarle la culpa. Se buscó cronometrando cada llamada a la tarjeta: era la misma cola del apartado anterior. Mientras se
+escribían los programas del teatro, la ciudad estrenaba una pieza del campanario, y ese primer dibujo esperaba a todos los demás.
+
+- **Escribir y estrenar no coinciden nunca** (`Press`, en `shaders.ts`): con algo escribiéndose no se dibuja nada nuevo, y con alguien mandando piezas no se pide otro programa.
+- **Quien está entrando en un sitio no espera a nadie**, y nadie se aparta más de 90 imágenes: quien manda puede estar esperando a que se suelte la ciudad.
+- **Todo lo que dibuje algo por primera vez fuera de `arrivals`** tiene que ir dentro de `press.send` y esperar a `press.clear` (así lo hace el teatro en `taste`).
+
+Primera visita en un M1, trece segundos desde que abre, vueltas alternas de las dos versiones:
+
+| | Antes | Ahora |
+| --- | --- | --- |
+| Ordenador: tiempo parado en total | 0,78 a 0,95 s | 0,30 a 0,36 s |
+| Ordenador: el peor parón | 147 a 161 ms | 62 a 72 ms |
+| Tamaño de móvil: tiempo parado en total | 0,70 a 0,79 s | 0,19 s |
+| Tamaño de móvil: el peor parón | 136 a 205 ms | 64 ms |
+
+Se descartó repartir la talla de los monumentos en dos trabajadores: ahorra un 40 % de esa talla, pero solo la espera quien
+vuelve, y una décima como mucho.

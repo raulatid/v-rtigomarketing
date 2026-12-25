@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { kinds, writeShaders } from './shaders'
+import { kinds, Press, writeShaders } from './shaders'
 
 /** A card that takes some pictures to write each shader, and says how many it had at once. */
 function card(pictures: number) {
@@ -48,5 +48,35 @@ describe('writing shaders', () => {
     const lost = card(Infinity)
     await writeShaders(lost.writer, pieces(2), new THREE.Scene())
     expect(lost.now).toBeLessThan(400)
+  })
+})
+
+describe('one line for everything', () => {
+  const program = (ready = false) => { const one = { ready, isReady: () => one.ready }; return one }
+  it('says that something is being written until it is, and one press is that of its card', () => {
+    const card = {}, press = Press.for(card), one = program()
+    press.asked([one, undefined])
+    expect(Press.for(card).busy).toBe(true)
+    expect(Press.for({}).busy).toBe(false)
+    one.ready = true
+    expect(press.busy).toBe(false)
+  })
+  it('asks for nothing new while somebody is sending, unless there is somebody at the door', async () => {
+    const patient = card(0), hurried = card(0), all = pieces(1)
+    let done = (): void => {}
+    for (const { writer } of [patient, hurried]) void Press.for(writer.renderer).send(() => new Promise((over) => { const before = done; done = () => { before(); over() } }))
+    const waiting = writeShaders(patient.writer, all, new THREE.Scene())
+    await writeShaders({ ...hurried.writer, together: () => 16 }, all, new THREE.Scene())
+    expect([patient.asked.length, hurried.asked.length]).toEqual([0, 1])
+    done()
+    await waiting
+    expect(patient.asked).toHaveLength(1)
+  })
+  it('does not stand aside for ever', async () => {
+    const stuck = card(0)
+    void Press.for(stuck.writer.renderer).send(() => new Promise(() => {}))
+    await writeShaders(stuck.writer, pieces(1), new THREE.Scene())
+    expect(stuck.asked).toHaveLength(1)
+    expect(stuck.now).toBeLessThan(200)
   })
 })

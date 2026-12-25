@@ -5,7 +5,7 @@
  */
 import type * as THREE from 'three'
 import type { Extra } from './extra'
-import { programsOf, writeShaders } from './shaders'
+import { Press, programsOf, writeShaders } from './shaders'
 import { byTurns, type Turns } from './turns'
 
 interface Stage {
@@ -75,7 +75,7 @@ export function createVanguard(renderer: THREE.WebGLRenderer, camera: THREE.Came
 }
 
 export function createArrivals({ renderer, scene, camera, pause, calm = pause, joined }: Stage, builders: readonly (() => Extra | Turns<Extra> | Promise<Extra | Turns<Extra>>)[]) {
-  const waiting: Extra[] = [], line: THREE.Mesh[] = [], known = new WeakSet<object>()
+  const press = Press.for(renderer), waiting: Extra[] = [], line: THREE.Mesh[] = [], known = new WeakSet<object>()
   let next = 0, all: Promise<void> | null = null
   /** Builds the next one, a little in each picture if it can be left halfway. False when there are none left. */
   const ahead = async (): Promise<boolean> => {
@@ -87,6 +87,7 @@ export function createArrivals({ renderer, scene, camera, pause, calm = pause, j
   }
   /** Before a picture, on a corner of it that it will paint over: a few of those in line, and no more than one that the card has to get ready for. */
   const warm = (): void => {
+    if (!line.length || press.busy) return
     for (let few = 0; few < 4 && line.length; few += 1) {
       const mesh = line[0]!, fresh = programsOf(renderer, mesh).filter((one) => one && !known.has(one)) as object[]
       if (fresh.length && few) return
@@ -98,7 +99,7 @@ export function createArrivals({ renderer, scene, camera, pause, calm = pause, j
     }
   }
   /** Sends every piece of this to the card, a little in each picture, whether it is in the city yet or not. Its shaders are written. */
-  const sendAll = async (object: THREE.Object3D): Promise<void> => {
+  const sendAll = (object: THREE.Object3D): Promise<void> => press.send(async () => {
     line.push(...drawn(object))
     while (line.length) {
       const before = line.length
@@ -106,7 +107,7 @@ export function createArrivals({ renderer, scene, camera, pause, calm = pause, j
       // Nobody is drawing.
       if (line.length === before) warm()
     }
-  }
+  })
   const bring = async (): Promise<void> => {
     let first = true
     while (waiting.length || await ahead()) {
@@ -117,10 +118,12 @@ export function createArrivals({ renderer, scene, camera, pause, calm = pause, j
       if (!extra) continue
       await writeShaders({ renderer, camera, rest: pause }, extra.object, scene)
       await calm()
-      await sendAll(extra.object)
-      scene.add(extra.object)
-      joined(extra)
-      await pause()
+      await press.send(async () => {
+        await sendAll(extra.object)
+        scene.add(extra.object)
+        joined(extra)
+        await pause()
+      })
     }
   }
   return {
