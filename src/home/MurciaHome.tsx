@@ -14,7 +14,7 @@ import { LazyBlog, prefetchBlog } from '../components/LazyBlog'
 import { LegalPanel } from '../components/LazyLegalPanel'
 import { SiteHeader } from '../components/SiteHeader'
 import { SiteMenuLayer, SiteMenuStage } from '../components/SiteMenu'
-import { sectionAsked, SiteNav } from '../components/SiteNav'
+import { SiteNav } from '../components/SiteNav'
 import { HOME_HEADLINE, type LegalDocId } from '../content/site'
 import type { CaseStudy } from '../content/types'
 import type { HeaderMenuState } from '../corner-logo/headerMenuTiming'
@@ -33,6 +33,7 @@ import { saidSoFar } from './loading/plates'
 import { drawCityMap, paintMinimap } from './minimap'
 import { Sheet } from './Sheet'
 import { useAirControls } from './useAirControls'
+import { useAsked } from './useAsked'
 import { useRideControls } from './useRideControls'
 import './home.css'
 
@@ -207,12 +208,14 @@ export function MurciaHome() {
   }), [city])
   useRideControls(city, canvas, stick, riding && !busy && !blogOpen, rideActions)
   // Every way into a building: pressed in the city, or asked for in the header. Without the city, the plain sheet.
-  const goInto = useCallback((id: VenueId): void => {
+  const into = useCallback((id: VenueId): void => {
     setOpen(null)
     if (city) { setRiding(false); city.enter(id, content[id]); canvas?.focus() }
     else if (id !== 'blog') setOpen(id)
     else nav.openBlogIndex()
   }, [city, canvas, content, nav])
+  // Asked for while it loads, it waits: the plain sheet is only for when there will be no city.
+  const { asked, ask: goInto, forget } = useAsked(city !== null || failed, into)
   /** What is pressed in the city itself: also what is in no menu. */
   const goTo = useCallback((id: PlaceId): void => {
     if (!isDoor(id)) { goInto(id); return }
@@ -235,24 +238,15 @@ export function MurciaHome() {
     // The street is fetched and built now, not before: from the air nobody needs it.
     void city?.prepare().then(() => { setRiding(true); canvas?.focus() }).catch((error: unknown) => console.error('[home] the street did not load', error)).finally(() => setBoarding(false))
   }
-  // Somebody came for one section: into it as soon as there is a city, or its sheet if there is none.
-  const asked = useRef(sectionAsked(location.hash))
-  useEffect(() => {
-    if (!asked.current || (!city && !failed)) return
-    const id = asked.current
-    asked.current = null
-    history.replaceState(history.state, '', location.pathname + location.search)
-    goInto(id)
-  }, [city, failed, goInto])
 
   const leaveBlog = (): void => { if (!nav.exitToSceneByHistory()) window.location.assign('/') }
   const ask = useCallback(() => { setOpen(null); setContactRequest((n) => n + 1) }, [])
-  const onContactOpen = useCallback((value: boolean) => { setContactOpen(value); if (value) setOpen(null) }, [])
+  const onContactOpen = useCallback((value: boolean) => { setContactOpen(value); if (value) { setOpen(null); forget() } }, [forget])
   const shortcut = (which: Exclude<Open, null>) => (): void => setOpen(which)
   /** Which of the buildings with something to read. There is none of it past the `DOORS`. */
   const section = visit && !isDoor(visit.id) ? visit.id : null, before = visit && section && content[section][visit.index]
   const sections = (
-    <SiteNav current={section} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
+    <SiteNav current={section ?? asked} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
   )
 
   return (
@@ -269,7 +263,7 @@ export function MurciaHome() {
           tone="dark"
           hasActions
           brand={
-            <a className="home-mark" href="/" aria-label="Vértigo, inicio" onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); setRiding(false); city?.visits.leave() } }}>
+            <a className="home-mark" href="/" aria-label="Vértigo, inicio" onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); setRiding(false); forget(); city?.visits.leave() } }}>
               <svg viewBox="0 0 397 400" aria-hidden="true">
                 <path fill="currentColor" d="M33.7 13.6 7.7 39.4l4.7 3.4c92.3 67.2 193 82.8 292.7 45.5 30.2-11.3 63.8-30.1 85-47.4L354.1.2l-3.4 2.3c-37.9 26-78.1 42.2-118.4 47.7-19.1 2.6-39.4 2.9-58.5.7-26.4-3-52.3-10.2-77.5-21.7C79.3 21.5 62.2 11.4 49.9 1.8L47.5 0Z" />
                 <path fill="currentColor" d="M34.5 99.7 168.6 399.5h62.5L365 99.7l-6 2.9c-20.4 10.2-45.7 20.3-65.4 26l-2.5.9-45.5 101.1-45.4 101.2-45.6-101.1L109.1 129.3l-1.7-.3c-13.6-2.4-43.2-14.2-69.4-27.7Z" />
