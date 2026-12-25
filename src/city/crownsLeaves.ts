@@ -3,7 +3,7 @@
  * because what tells a tree from a stone at a hundred metres is its outline.
  */
 import * as THREE from 'three'
-import { handOverPicture, seeded } from './shape'
+import { handOverPicture, seeded, wipe } from './shape'
 
 /** Which layer of the pile holds which bough. */
 export const SHEET = { orange: 0, orange2: 1, plane: 2, plane2: 3, fig: 4, fig2: 5, laurel: 6, cypress: 7, frond: 8, dates: 9, jacaranda: 10, pine: 11 } as const
@@ -205,6 +205,7 @@ export function paintBoughs(side: number, cell: number): { boughs: THREE.DataArr
   boughs.wrapS = boughs.wrapT = THREE.RepeatWrapping
   for (let row = 0; row < 2; row += 1) for (let column = 0; column < 4; column += 1) fill(loose, sheet.width, column * cell, row * cell, cell)
   const old = new THREE.DataTexture(loose, sheet.width, sheet.height)
+  wipe(canvas, sheet)
   for (const texture of [boughs, old]) {
     texture.magFilter = THREE.LinearFilter
     texture.minFilter = THREE.LinearMipmapLinearFilter

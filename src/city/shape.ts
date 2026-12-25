@@ -62,12 +62,15 @@ export function seeded(seed: number): () => number {
 }
 
 function forget(this: THREE.BufferAttribute): void { (this as { array: unknown }).array = null }
+/** A canvas nobody needs any more keeps its pixels until the browser thinks of collecting it, and that may be never: emptied, they go at once. */
+export const wipe = (...canvases: HTMLCanvasElement[]): void => { for (const one of canvases) one.width = one.height = 0 }
 /** For a picture nobody paints on or reads again: the same, and what one takes is what thirty buildings do. */
 export function handOverPicture<T extends THREE.Texture>(texture: T): T {
   texture.onUpdate = () => {
-    const { width, height, depth } = texture.image as { width: number; height: number; depth?: number }
+    const image = texture.image as { width: number; height: number; depth?: number }, { width, height, depth } = image
     texture.onUpdate = () => {}
     texture.source.data = { width, height, depth }
+    if (image instanceof HTMLCanvasElement) wipe(image)
   }
   return texture
 }

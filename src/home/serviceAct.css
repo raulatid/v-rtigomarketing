@@ -21,24 +21,35 @@
 .home-act button { pointer-events: auto; }
 
 .home-act__say { top: calc(50% - 37.2 * var(--u)); width: calc(64 * var(--u)); }
+/* The service, by its name: the largest thing that is read. */
 .home-act h2 {
   font-family: var(--font-display);
-  font-size: calc(7.3 * var(--u));
+  font-size: calc(13 * var(--u));
   font-weight: 600;
-  line-height: 0.98;
+  line-height: 0.94;
   letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.home-act__words .home-act__claim {
+  max-width: none;
+  margin-top: calc(1.8 * var(--u));
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: max(17px, calc(3.5 * var(--u)));
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .home-act__words p {
-  max-width: calc(54 * var(--u));
-  margin-top: calc(2.4 * var(--u));
+  margin-top: calc(2.2 * var(--u));
   color: rgba(255, 255, 255, 0.8);
   font-size: max(15px, calc(2.2 * var(--u)));
   line-height: 1.42;
   text-wrap: pretty;
 }
 .home-act__ask {
-  margin-top: calc(3.4 * var(--u));
+  margin-top: calc(3 * var(--u));
   min-height: max(44px, calc(5.8 * var(--u)));
   padding: 0 calc(4 * var(--u));
   border: 0;
@@ -122,8 +133,10 @@
   .home-act > :not(.home-act__proof), .home-act__say > * { left: 50%; translate: -50% 0; }
   /* All of it on the pelmet: its hem is 56.7 up. */
   .home-act__words { bottom: calc(50% + 57.8 * var(--u)); width: min(91vw, calc(130 * var(--u))); }
-  .home-act h2 { font-size: calc(7.8 * var(--u)); line-height: 1; }
-  .home-act[data-set='page'] h2 { font-size: calc(7.4 * var(--u)); }
+  .home-act h2 { font-size: calc(13 * var(--u)); }
+  .home-act__words .home-act__claim { margin-top: calc(1 * var(--h)); font-size: max(17px, calc(4.6 * var(--u))); }
+  /* The logo and the button of the header are right over it: there is room for a name and a sentence. */
+  .home-act__words .home-act__lead { display: none; }
   .home-act__words p { max-width: none; margin-top: calc(1.1 * var(--h)); font-size: max(14px, calc(3.6 * var(--u))); line-height: 1.32; text-wrap: balance; }
   .home-act__proof { left: calc(50% + 27.5 * var(--u)); top: calc(50% - 19 * var(--u)); width: calc(21 * var(--u)); font-size: max(14px, calc(3.4 * var(--u))); text-align: left; }
   .home-act[data-set='page'] .home-act__proof { left: 50%; top: calc(50% - 40 * var(--u)); width: calc(52 * var(--u)); font-size: max(14px, calc(3.7 * var(--u))); }
@@ -145,9 +158,10 @@
   .home-act__ask { bottom: calc(38px + env(safe-area-inset-bottom)); min-height: 54px; }
   .home-visit[data-show='services'] .home-visit__turn { bottom: calc(35px + env(safe-area-inset-bottom)); }
 }
-/* A telephone too short for all of it, as they are with the bars of their browser: the headline says it alone. */
+/* A telephone too short for all of it, as they are with the bars of their browser. */
 @media (min-aspect-ratio: 473/1000) and (max-aspect-ratio: 11/10) and (max-width: 560px), (max-aspect-ratio: 11/10) and (max-height: 720px) {
-  .home-act__words p { display: none; }
+  .home-act h2 { font-size: calc(11 * var(--u)); }
+  .home-act__words .home-act__claim { font-size: max(15px, calc(4.4 * var(--u))); }
   .home-act__line { font-size: 0; }
   .home-act__line strong { font-size: 14px; white-space: nowrap; }
   .home-act__client img { height: calc(7 * var(--u)); }
@@ -170,6 +184,8 @@
   .home-act__ask { min-height: 44px; padding: 0 24px; }
 }
 @media (max-aspect-ratio: 11/10) and (max-height: 600px) {
+  .home-act h2 { font-size: calc(13 * var(--u)); }
+  .home-act__words .home-act__claim { display: none; }
   .home-act > .home-act__label { top: calc(50% + 47.2 * var(--u)); }
   .home-act__win { top: calc(50% + 52.4 * var(--u)); }
 }
@@ -188,17 +204,17 @@
 }
 /* Lying down, the letters stop shrinking before the stage does: what is said gives way in turn, and nothing meets. */
 @media (min-aspect-ratio: 11/10) and (max-height: 719px), (min-aspect-ratio: 11/10) and (max-width: 1151px) {
-  .home-act h2 { font-size: calc(6.4 * var(--u)); }
+  .home-act h2 { font-size: calc(12 * var(--u)); }
   .home-act__words p { max-width: none; font-size: 14px; }
   .home-act__ask { margin-top: calc(2.6 * var(--u)); }
 }
 @media (min-aspect-ratio: 11/10) and (max-height: 590px), (min-aspect-ratio: 11/10) and (max-width: 945px) {
-  .home-act__words p { display: none; }
+  .home-act__words .home-act__lead { display: none; }
   .home-act__names button { font-size: 14px; }
 }
 @media (min-aspect-ratio: 11/10) and (max-height: 480px), (min-aspect-ratio: 11/10) and (max-width: 768px) {
   .home-act__say { top: max(74px, calc(50% - 37.2 * var(--u))); }
-  .home-act[data-set='page'] h2 { font-size: calc(5.4 * var(--u)); }
+  .home-act__words .home-act__claim { display: none; }
   .home-act__line { font-size: 0; }
   .home-act__line strong { font-size: 14px; white-space: nowrap; }
   .home-act blockquote { max-width: none; font-size: 14px; }

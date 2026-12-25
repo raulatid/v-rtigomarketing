@@ -1,7 +1,7 @@
 /** What the acts are made with: their materials, the light that all of them share, and what the stage asks of each. */
 import * as THREE from 'three'
 import type { Materials } from '../materials'
-import type { Colour } from '../shape'
+import { type Colour, handOverPicture } from '../shape'
 import type { Type } from './board'
 import { LINES, PHONE_FRAGMENT, PHONE_VERTEX, RIG, SOLID_FRAGMENT, SOLID_VERTEX } from './theatreActShader'
 import type { Act } from './theatreCue'
@@ -93,7 +93,7 @@ export function createKit(renderer: THREE.WebGLRenderer, noise: { value: THREE.T
       return image
     },
     texture(source: HTMLCanvasElement): THREE.CanvasTexture {
-      const texture = keep(new THREE.CanvasTexture(source))
+      const texture = keep(handOverPicture(new THREE.CanvasTexture(source)))
       texture.colorSpace = THREE.SRGBColorSpace
       texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
       prints.push(texture)

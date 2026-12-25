@@ -17,6 +17,7 @@ El contenido de la agencia vive dentro de tres edificios de Murcia, y se entra p
 - **Se sabe dónde pulsar sin leer nada:** focos de estreno sobre los tres (`beacons.ts`), que crecen al pasar el puntero.
 - **El contenido sale de donde siempre** (casos, servicios y blog generados). La página lo lee además en voz alta en una región `aria-live`, porque dentro del lienzo no lo ve un lector de pantalla.
 - **Tres cifras puestas a mano, de momento** (`src/home/clientFigures.ts`): Gesa +105% de crecimiento en IA, PcComponentes +450% en leads y Locking +70% en leads cualificados. Las dio Raúl y son las mismas de `/seo/murcia/`. Solo se usan si el caso no tiene ninguna en el gestor; al rellenarlas allí, estas dejan de contar.
+- **En el escenario, lo más grande es el nombre del servicio** (Raúl, 25-12-2026): GEO, SEO y Diseño web. La frase que vende va debajo, más pequeña (`claim` en `src/home/acts.ts`), y el párrafo solo sale donde cabe: en un teléfono de pie chocaba con la cabecera. En GEO salen tres clientes: Gesa, PentestingTeam y Fiscalisy. Las cifras de los dos últimos son de SEO y GEO juntos, y el texto no las atribuye solo a la IA.
 - **Sin ciudad, sin edificios:** si no hay WebGL, la cabecera abre los paneles de texto y la ruta del blog.
 
 ## Por qué

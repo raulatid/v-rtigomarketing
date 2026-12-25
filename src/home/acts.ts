@@ -18,17 +18,22 @@ const logo = (file: string, width: number, height: number): Win['logo'] => ({ sr
 /** A client, and how the CMS may call it. */
 interface Client extends Win { known: RegExp | null }
 
-const WRITTEN: Readonly<Record<Exclude<SetName, 'plain'>, Pick<Act, 'headline' | 'lead' | 'proof'> & { wins: readonly Client[] }>> = {
+const WRITTEN: Readonly<Record<Exclude<SetName, 'plain'>, Pick<Act, 'headline' | 'claim' | 'lead' | 'proof'> & { wins: readonly Client[] }>> = {
   answer: {
-    headline: 'Cuando pregunten a la IA, que te nombre a ti.',
+    headline: 'GEO',
+    claim: 'Cuando pregunten a la IA, que te nombre a ti.',
     lead: 'Hacemos que ChatGPT, Gemini, Perplexity y Google recomienden tu empresa justo cuando tu cliente está eligiendo.',
     proof: 'Somos nuestro primer caso de éxito.',
     wins: [
       { name: 'Gesa Mediación', known: /\bgesa\b/, figure: '+105%', label: 'de crecimiento en IA', line: 'La correduría de seguros que ya es referencia en la IA.', logo: logo('gesa.webp', 319, 88) },
+      // Both work on the two at once, and their figures are of the two: neither is said to come from the AI alone.
+      { name: 'PentestingTeam', known: /\bpentesting ?team\b/, figure: '+114%', label: 'en búsquedas de marca', line: 'Referente en ciberseguridad en España y Latinoamérica.', logo: logo('pentestingteam.webp', 317, 104) },
+      { name: 'Fiscalisy', known: /\bfiscalisy\b/, figure: '+262,9%', label: 'de crecimiento', line: 'La asesoría fiscal que crece con SEO y GEO a la vez.', logo: logo('fiscalisy.webp', 419, 92) },
     ],
   },
   results: {
-    headline: 'Primero tú. Después, tu competencia.',
+    headline: 'SEO',
+    claim: 'Primero tú. Después, tu competencia.',
     lead: 'SEO en tu ciudad, en toda España y en otros países, para que te encuentren quienes ya buscan lo que vendes.',
     proof: null,
     wins: [
@@ -39,7 +44,8 @@ const WRITTEN: Readonly<Record<Exclude<SetName, 'plain'>, Pick<Act, 'headline' |
     ],
   },
   page: {
-    headline: 'Tu web no debería parecer la de todo el mundo.',
+    headline: 'Diseño web',
+    claim: 'Tu web no debería parecer la de todo el mundo.',
     lead: 'Diseño a medida, rápido y pensado para que quien entra acabe llamando.',
     proof: 'Esto que estás viendo también es una web nuestra.',
     wins: [
@@ -60,7 +66,7 @@ function figured({ known, ...win }: Client, cases: readonly CaseStudy[]): Win {
 export function staged(services: readonly Service[], cases: readonly CaseStudy[]): Act[] {
   return services.map((service) => {
     const set = setFor(service.title)
-    if (set === 'plain') return { ...service, set, headline: service.title, lead: service.body.split(/\n\s*\n/)[0]!.trim(), proof: null, wins: [] }
+    if (set === 'plain') return { ...service, set, headline: service.title, claim: null, lead: service.body.split(/\n\s*\n/)[0]!.trim(), proof: null, wins: [] }
     const { wins, ...words } = WRITTEN[set]
     return { ...service, set, ...words, wins: wins.map((win) => figured(win, cases)) }
   })

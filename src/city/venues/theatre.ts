@@ -105,7 +105,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     uRelief: { value: relief as THREE.Texture }, uPainting: { value: pictures as THREE.Texture }, uNoise: shared.uNoise as { value: THREE.Texture },
   }
   const stuff = new THREE.ShaderMaterial({ uniforms, vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide })
-  const acts = items.map((item): Act => ('set' in item ? item as Act : { ...item, set: 'plain', headline: item.title, lead: item.body, proof: null, wins: [] }))
+  const acts = items.map((item): Act => ('set' in item ? item as Act : { ...item, set: 'plain', headline: item.title, claim: null, lead: item.body, proof: null, wins: [] }))
   const writer: Writer = { renderer, camera, rest: frame, together: host.together }
   /** The same shaders again, for the target where the boards see the stage. */
   const forBoards = (whose: Stage): Promise<unknown> => {

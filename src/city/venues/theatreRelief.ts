@@ -1,6 +1,6 @@
 /** Two sheets painted by hand, stroke by stroke: the carving and castings of the house, and its painted ceiling. */
 import * as THREE from 'three'
-import { seeded } from '../shape'
+import { handOverPicture, seeded, wipe } from '../shape'
 
 type Pen = CanvasRenderingContext2D
 const BANDS = 8
@@ -135,7 +135,7 @@ export function paintRelief(size: number, anisotropy: number): THREE.CanvasTextu
   texture.wrapS = THREE.RepeatWrapping
   texture.colorSpace = THREE.NoColorSpace
   texture.anisotropy = anisotropy
-  return texture
+  return handOverPicture(texture)
 }
 
 /** Where each picture is on the painted sheet: from left and from below, and its size, in shares. */
@@ -207,6 +207,7 @@ function soften(pen: Pen, canvas: HTMLCanvasElement, x: number, y: number, w: nu
   half.getContext('2d')!.drawImage(canvas, x * unit, y * unit, w * unit, h * unit, 0, 0, half.width, half.height)
   pen.globalAlpha = 0.75
   pen.drawImage(half, x, y, w, h)
+  wipe(half)
   pen.globalAlpha = 1
 }
 function sky(pen: Pen, w: number, h: number, random: () => number, tones: readonly string[], n: number): void {
@@ -300,5 +301,5 @@ export function paintPictures(size: number, anisotropy: number): THREE.CanvasTex
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = anisotropy
-  return texture
+  return handOverPicture(texture)
 }

@@ -11,7 +11,14 @@ describe('the acts of the Romea', () => {
   it('are known by the title, whatever the id, and any other service has a sober one', () => {
     expect(['GEO', 'SEO ', 'Diseño web', 'DISEÑO Y DESARROLLO WEB', 'Posicionamiento web', 'Geolocalización', 'Identidad de marca', ''].map(setFor)).toEqual(['answer', 'results', 'page', 'page', 'results', 'plain', 'plain', 'plain'])
     const [other] = staged([service('Identidad de marca', 'Primer párrafo.\n\nSegundo.')], [])
-    expect(other).toMatchObject({ set: 'plain', headline: 'Identidad de marca', lead: 'Primer párrafo.', wins: [] })
+    expect(other).toMatchObject({ set: 'plain', headline: 'Identidad de marca', claim: null, lead: 'Primer párrafo.', wins: [] })
+  })
+
+  it('are called by the service in the largest letters, and GEO names its three clients', () => {
+    const acts = staged(THREE, [])
+    expect(acts.map(({ headline }) => headline)).toEqual(['GEO', 'SEO', 'Diseño web'])
+    expect(acts.every(({ claim }) => claim)).toBe(true)
+    expect(acts[0]!.wins.map(({ name }) => name)).toEqual(['Gesa Mediación', 'PentestingTeam', 'Fiscalisy'])
   })
 
   it('take the figure from the CMS when it has one, with its own label', () => {

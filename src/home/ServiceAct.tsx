@@ -47,7 +47,8 @@ export function ServiceAct({ act, busy, onAsk, onTurn }: Props) {
       <div className="home-act__say">
         <div className="home-act__words" aria-live="polite">
           <h2>{said.headline}</h2>
-          <p>{said.lead}</p>
+          {said.claim && <p className="home-act__claim">{said.claim}</p>}
+          <p className="home-act__lead">{said.lead}</p>
         </div>
         <button type="button" className="home-act__ask" onClick={onAsk}>Contacto</button>
       </div>

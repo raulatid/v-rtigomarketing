@@ -73,6 +73,8 @@ export function openCurtain(host: HTMLElement, shown = 0): Curtain {
     cancelAnimationFrame(counting)
     letGo()
     kept?.remove()
+    // Removed is not let go of: whoever holds the curtain would hold a whole window of pixels.
+    if (kept) kept.width = kept.height = 0
     settle?.()
   }
 
@@ -154,7 +156,9 @@ export function openCurtain(host: HTMLElement, shown = 0): Curtain {
           setTimeout(dispose, stay ? COVERED + 200 : COVERED)
           resolve()
         }
-        tell({ type: 'lift' })
+        // The last lights are for a city that comes: they would count up to a hundred.
+        if (stay) settle()
+        else tell({ type: 'lift' })
       }))
     },
     dispose,

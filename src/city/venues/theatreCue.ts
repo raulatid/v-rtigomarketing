@@ -22,7 +22,10 @@ export type SetName = 'answer' | 'results' | 'page' | 'plain'
 /** A service with its part written: which set it plays on, what it says and who it worked for. */
 export interface Act extends Service {
   set: SetName
+  /** What is offered, in the largest letters: its name and nothing else. */
   headline: string
+  /** Why anybody would want it, in one sentence. */
+  claim: string | null
   lead: string
   /** What goes with the object on the stage, and is read next to it. */
   proof: string | null

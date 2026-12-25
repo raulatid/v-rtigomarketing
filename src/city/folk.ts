@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { handOverPicture } from './shape'
 
 /**
  * Who is at home. A sheet of four by three figures, a hundred dots to the metre, that WALL_FRAGMENT stands behind some of
@@ -235,5 +236,5 @@ export function paintFolk(): THREE.CanvasTexture {
   texture.premultiplyAlpha = true
   texture.minFilter = THREE.LinearMipmapLinearFilter
   texture.generateMipmaps = true
-  return texture
+  return handOverPicture(texture)
 }

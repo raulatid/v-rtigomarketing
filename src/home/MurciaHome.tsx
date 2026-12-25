@@ -358,7 +358,7 @@ export function MurciaHome() {
         {open === 'services' && (
           <Sheet title="Servicios" onClose={() => setOpen(null)}>
             <ul className="home-list">
-              {content.services.map((act) => <li key={act.id}><h3>{act.headline}</h3><p>{act.lead}</p></li>)}
+              {content.services.map((act) => <li key={act.id}><h3>{act.headline}</h3>{act.claim && <p>{act.claim}</p>}<p>{act.lead}</p></li>)}
             </ul>
             <button type="button" className="home-sheet__ask" onClick={ask}>Contacto</button>
           </Sheet>

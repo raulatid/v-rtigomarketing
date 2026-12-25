@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { seeded } from './shape'
+import { handOverPicture, seeded, wipe } from './shape'
 
 /**
  * The sheet of surfaces (`textures.py`), in four columns of cells of 512, or of 256 in the one for phones. The first sixteen are a layer each: asphalt, pavement
@@ -58,7 +58,9 @@ function paintTracks(side: number): Uint8ClampedArray {
   walk(2, 7, 0.4, 60, 0.21, 0.06, 0.5, paw, 60)
   // The bicycle: the front wheel wanders over the track of the back one.
   for (const lean of [0, 0.05]) for (let i = 0; i < 260; i += 1) print(i * 0.06, 3 + Math.sin(i * 0.0368) * 0.8 + lean * Math.sin(i * 0.11), 0.05, [[0, 0, 0.09, 0.035]], 46)
-  return g.getImageData(0, 0, side, side).data
+  const { data } = g.getImageData(0, 0, side, side)
+  wipe(canvas)
+  return data
 }
 
 /**
@@ -127,7 +129,9 @@ function paintHistory(side: number): Uint8ClampedArray {
       lay(x + (k ? between(-1.5, 1.5) * size : 0), y + (k ? between(-1.3, 1.3) * size : 0), 2.2, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone})`; g.fill(path) })
     }
   }
-  return g.getImageData(0, 0, side, side).data
+  const { data } = g.getImageData(0, 0, side, side)
+  wipe(canvas)
+  return data
 }
 
 export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture> {
@@ -147,6 +151,7 @@ export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture>
     for (let k = 0, o = layer * bytes + channel; k < bytes; k += 4) data[o + k] = grey[k]!
   }
   for (const [drawn, layer] of [[paintTracks(side), 17], [paintHistory(side), 16]] as const) for (let k = 0, o = layer * bytes + 3; k < bytes; k += 4) data[o + k] = drawn[k]!
+  wipe(canvas)
   const texture = new THREE.DataArrayTexture(data, side, side, LAYERS)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   texture.minFilter = THREE.LinearMipmapLinearFilter
@@ -191,7 +196,7 @@ export function paintSigns(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.NoColorSpace
   texture.anisotropy = 4
-  return texture
+  return handOverPicture(texture)
 }
 
 /** Value noise in green and three octaves of it in red, over 32 cells that meet at the edges. */
