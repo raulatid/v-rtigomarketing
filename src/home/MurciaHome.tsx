@@ -21,6 +21,7 @@ import type { HeaderMenuState } from '../corner-logo/headerMenuTiming'
 import { prefersReducedMotion } from '../platform/motionPreference'
 import type { Act } from '../city/venues/theatreCue'
 import { staged } from './acts'
+import { createAgain } from './again'
 import { inOrder, withFigures } from './clientFigures'
 import { CREDITS } from './credits'
 import { SCOOTER } from './homeScene'
@@ -41,8 +42,6 @@ import './home.css'
 const SoundToggle = lazy(() => import('../components/SoundToggle').then((module) => ({ default: module.SoundToggle })))
 
 type Open = 'services' | 'cases' | 'credits' | 'places' | null
-/** Milliseconds: a graphics card that lets go comes back at once, or when the browser forgives the page, which takes it two minutes. */
-const RETRY = [1500, 20_000, 130_000] as const
 interface Loaded { city: City; map: HTMLCanvasElement | null; places: typeof import('../city/places').PLACES; /** There is a wheel. */ festive: boolean }
 interface Content { services: Act[]; cases: CaseStudy[]; blog: Items['blog'] }
 
@@ -65,6 +64,7 @@ export function MurciaHome() {
   const [failed, setFailed] = useState(false)
   /** Which canvas this is: each one gets a go when the graphics card lets go of the one before. */
   const [attempt, setAttempt] = useState(0)
+  const [again] = useState(() => createAgain(document))
   const [riding, setRiding] = useState(false)
   const [boarding, setBoarding] = useState(false)
   const [visit, setVisit] = useState<VisitState | null>(null)
@@ -102,7 +102,9 @@ export function MurciaHome() {
       event.preventDefault()
       dropped = true
       void curtain.lift(true)
-      city?.run(false)
+      // At once, not when there is another: it was most likely for want of memory.
+      city?.dispose()
+      city = null
       setVisit(null)
       setNear(false)
       setRiding(false)
@@ -110,11 +112,7 @@ export function MurciaHome() {
       setFailed(true)
       retry()
     }
-    let again = 0
-    const retry = (): void => {
-      const wait = RETRY[attempt]
-      if (wait !== undefined) again = window.setTimeout(() => { setFailed(false); setAttempt(attempt + 1) }, wait)
-    }
+    const retry = (): void => again.fell(() => { setFailed(false); setAttempt(attempt + 1) })
     canvas.addEventListener('webglcontextlost', lost)
     void (async () => {
       try {
@@ -140,6 +138,7 @@ export function MurciaHome() {
         city.settle()
         await curtain.lift()
         if (gone || dropped) return
+        again.stands()
         setLoaded({ city, map, places: places.PLACES, festive })
         void city.expect('services', shown.services)
       } catch (error) {
@@ -148,12 +147,12 @@ export function MurciaHome() {
         setFailed(true)
         void curtain.lift(true)
         // Without a graphics card there is no use in asking again: the painted city and the plain sheets have it all.
-        if ((error as Error).name !== 'NoCard') retry()
+        if (!dropped && (error as Error).name !== 'NoCard') retry()
       }
     })()
     return () => {
       gone = true
-      clearTimeout(again)
+      again.stop()
       canvas.removeEventListener('webglcontextlost', lost)
       curtain.dispose()
       city?.dispose()

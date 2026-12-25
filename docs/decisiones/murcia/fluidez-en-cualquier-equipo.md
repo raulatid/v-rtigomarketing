@@ -31,11 +31,13 @@ Quien recibía la portada la veía a tirones. Medido con el motor de Safari y so
 - **Los muros que dan la espalda solo se descartan a más de 440 metros.** Más cerca se ve el interior de los petos de las azoteas, y sin él aparecen huecos de uno o dos puntos.
 - **Las luces de Navidad van en trozos de 128 metros en el teléfono** (`festival.ts`), y no de 512: su pantalla es tan estrecha que de 36.000 triángulos pedidos solo 5.500 caían dentro. Se probó a juntar las bombillas lejanas en trazos y las campanas se volvían garabatos.
 - **El equipamiento de las azoteas no se recorta en el teléfono.** Se construye la primera vez que alguien se acerca; con menos alcance, ese trabajo pasaba de la carga al vuelo.
+- **Si la tarjeta suelta el dibujo, la ciudad vuelve sola** (`src/home/again.ts`, 25-12-2026). A un teléfono con poca memoria le pasa cualquier día. Se ve la Murcia pintada, el menú abre las hojas de siempre, lo que quedaba de la ciudad se suelta en ese momento y a los tres segundos hay otra. Si la ciudad aguantó 30 segundos, los intentos empiezan de cero: antes se gastaban para toda la visita, el segundo corte tardaba 20 segundos y al cuarto la página ya no lo intentaba. Con la página escondida no se construye nada hasta que alguien la mira.
 - **Un ensayo que falla no cuesta una imagen** (`arrivals.ts`): se avisa en la consola y se sigue con el resto.
 
 ## Cómo se comprueba
 
-- `seen.test.ts`, `strength.test.ts`, `quality.test.ts`, `shaders.test.ts`, `arrivals.test.ts` y `turns.test.ts`.
+- `seen.test.ts`, `strength.test.ts`, `quality.test.ts`, `shaders.test.ts`, `arrivals.test.ts`, `turns.test.ts` y `again.test.ts` (en `src/home`).
+- El corte se provoca en la consola: `document.querySelector('.home-city__canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`.
 - A mano, siempre con sombreadores nuevos: en un segundo intento el navegador ya los tiene y todo parece ir bien.
 
 ## Consecuencias

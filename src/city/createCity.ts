@@ -154,6 +154,8 @@ export async function createCity(options: CityOptions) {
     masons.onmessage = ({ data }: MessageEvent<Seen | Landmark | null>) => { if (data && 'river' in data) resolve(data); else put(data) }
   })
   order({ base: folder, small })
+  // If the card lets go before it is finished, whoever asked for it builds another, and nobody would send these two home.
+  canvas.addEventListener('webglcontextlost', () => { worker.terminate(); masons.terminate() }, { once: true })
   const [sheet, above] = picturesFor(base, phone), pictures = Promise.all([loadSurfaces(sheet), loadImage(above)])
   // Whoever is still building when one of them fails is told of it further down.
   for (const one of [reading, carving, pictures]) one.catch(() => {})
