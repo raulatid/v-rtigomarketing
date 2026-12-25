@@ -1,5 +1,6 @@
 /** What the public buildings of the last seventy years share: plain walls with one window over and over, and flat roofs behind a parapet. */
 import { closer, type Frame, WORLD } from './santoDomingoKit'
+import { heightOf } from '../format'
 import { GLASS, type Mason, paint, type Paint, type Point } from './mason'
 import type { Row } from './conventKit'
 
@@ -111,3 +112,59 @@ export function coolers(m: Mason, f: Frame, at: readonly (readonly [u: number, d
   closer(m, 1, () => { for (const [u, d, w] of at) { hut(m, f, [u - w / 2, u + w / 2, d - 0.6, d + 0.6], y, y + 1.3, STEEL, LID); f.stand(m, 'front', u - w / 2, u + w / 2, d - 0.6, d + 0.6); m.panel(0.15, w - 0.15, y + 0.2, y + 1.1, 0.03, HATCH) } })
 }
 const LID = paint(0xb9bab6, 'plaster')
+
+export interface Skin { wall: Paint; coping: Paint; roof: Paint }
+/**
+ * A body under a flat roof, on a ring of the frame with its outside to the right: its walls from
+ * `from` up, which may change from side to side, its parapet and its deck. A side that starts no
+ * lower than the roof is one that another body hides.
+ */
+export function mass(m: Mason, f: Frame, ring: readonly Point[], from: number | ((side: number) => number), top: number, { wall, coping, roof }: Skin, face?: (l: number, side: number) => void, brow = 0.9): void {
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, y0 = typeof from === 'number' ? from : from(i)
+    if (y0 >= top) return
+    const l = m.at(f.at(a[0], a[1]), f.at(b[0], b[1])), y = top + brow
+    lifts(m, 0, l, y0, y, wall)
+    m.back(0, l, top, y, -0.25, wall)
+    m.quad([0, y, 0], [l, y, 0], [l, y, -0.25], [0, y, -0.25], coping, 0.5, 0.9)
+    face?.(l, i)
+  })
+  flat(m, f, ring, top, roof, 0.85)
+}
+/** The ring of a rectangle, for `mass`: its sides are the front, the right, the back and the left. */
+export const block = (u0: number, u1: number, d0: number, d1: number): Point[] => [[u0, d1], [u1, d1], [u1, d0], [u0, d0]]
+
+/** Where a storey starts, the first being nought. */
+export const level = (k: number): number => (k ? heightOf(k) : 0)
+export interface Storeys { pitch: number; w: number; sill: Paint; blind?: Paint; one?: number; low?: number; high?: number; skip?: (u: number, storey: number) => boolean }
+/** Rows of the same window, storey by storey, over the course that carries their sills. */
+export function storeys(m: Mason, l: number, first: number, last: number, { pitch, w, sill, blind, one = 4, low = 1, high = 2.5, skip }: Storeys): void {
+  const n = Math.floor((l - 0.6) / pitch), margin = (l - n * pitch) / 2
+  for (let k = first; k < last; k += 1) {
+    const y = level(k) + (k ? 0 : 0.5)
+    for (let i = 0; i < n; i += 1) { const u = margin + (i + 0.5) * pitch; if (!skip?.(u, k)) light(m, u, w, y + low, y + high, one, blind) }
+    if (n) closer(m, 1, () => m.box(0, l, y + low - 0.14, y + low, 0, 0.09, sill))
+  }
+}
+
+const NIGHT = paint(0x39424f, 'plaster')
+export interface Ribbon { bay: number; blank: Paint; every?: number; one?: number; blind?: Paint; d?: number; sheet?: Paint }
+/** A window from end to end: a dark sheet, that is all of it from afar, with its panes and, one in `every`, a blank panel between them. Given its own `sheet`, nobody has curtains and only the lit panes are laid. */
+export function ribbon(m: Mason, u0: number, u1: number, y0: number, y1: number, { bay, blank, every = 3, one = 5, blind, d = 0, sheet }: Ribbon): void {
+  const n = Math.max(1, Math.round((u1 - u0) / bay)), w = (u1 - u0) / n
+  m.panel(u0, u1, y0, y1, d + 0.03, sheet ?? NIGHT)
+  for (let i = 0; i < n; i += 1) {
+    const u = u0 + (i + 0.5) * w
+    if (every && i % every === every - 1) closer(m, 1, () => m.panel(u - w / 2, u + w / 2, y0, y1, d + 0.07, blank))
+    else if (!sheet) light(m, u, w - 0.14, y0, y1, one, blind, d + 0.02)
+    else { const tone = late(m, one); if (tone > 0.62) pane(m, u, w - 0.14, { y0, y1 }, d + 0.07, tone); closer(m, 2, () => m.panel(u + w / 2 - 0.04, u + w / 2 + 0.04, y0, y1, d + 0.09, blank)) }
+  }
+}
+/** A window with a round head, laid on the wall: its trim, its pane and what is left of the arch in one piece. */
+export function arched(m: Mason, u: number, w: number, y0: number, y1: number, one: number, trim: Paint): void {
+  const tone = late(m, one), h = w / 2, spring = y1 - h * 0.85, head = (o: number, d: number, p: Paint): void => m.quad([u - h - o, spring, d], [u + h + o, spring, d], [u + h * 0.5 + o * 0.7, y1 + o, d], [u - h * 0.5 - o * 0.7, y1 + o, d], p, p === trim ? 0.5 : tone)
+  closer(m, 1, () => { m.panel(u - h - 0.16, u + h + 0.16, y0 - 0.12, spring, 0.03, trim); head(0.16, 0.03, trim) })
+  m.slim = tone < 0.62
+  m.glaze({ u, y0, y1, w }, () => { m.panel(u - h, u + h, y0, spring, 0.06, GLASS, tone); head(0, 0.06, GLASS) })
+  m.slim = false
+}

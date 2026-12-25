@@ -3,6 +3,7 @@ import type { CityIndex } from '../format'
 import { cathedral } from './cathedral'
 import { santoDomingo } from './churches'
 import { bishopsPalace, bullring, moneo, townHall, victoria } from './civic'
+import { alfonsoX } from './alfonsoX'
 import { apart, type Cut } from './cut'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
@@ -51,10 +52,18 @@ import { inacua } from './inacua'
 import { barracks } from './barracks'
 import { agua } from './agua'
 import { digs } from './digs'
+import { diocesan } from './diocesan'
 import { chamber } from './chamber'
 import { europa } from './europa'
 import { gaya } from './gaya'
+import { laVega } from './laVega'
+import { nineFloors } from './nineFloors'
+import { pergola } from './pergola'
+import { postOffice } from './postOffice'
 import { rex } from './rex'
+import { sevenCrowns } from './sevenCrowns'
+import { veronicasChurch } from './veronicasChurch'
+import { waterBoard } from './waterBoard'
 import { centrofama } from './centrofama'
 import { jesusMaria } from './jesusMaria'
 import { rincon } from './rincon'
@@ -119,10 +128,13 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
       BUILDERS[name]?.(m, plans[0]!, index.courts[name] ?? [])
       if (name === 'ayuntamiento') glorieta(m)
       if (name === 'almudi') plano(m)
-      if (name === 'arqueologico') moralesMeseguer(m)
+      if (name === 'arqueologico') { moralesMeseguer(m); alfonsoX(m) }
+      if (name === 'derecho') pergola(m)
+      if (name === 'veronicas') veronicasChurch(m)
       if (name === 'sanlorenzo') { europa(m); rex(m) }
       if (name === 'sanbartolome') chamber(m)
       if (name === 'catalina') gaya(m)
+      if (name === 'sanmiguel') { nineFloors(m); waterBoard(m) }
       if (name === 'santaana') { jesusMaria(m); centrofama(m) }
       if (name === 'sanjuan') rincon(m)
       if (name === 'palaciosanesteban') digs(m)
@@ -140,8 +152,8 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
   carve('tornel', (m) => { tornel(m); tiles(m, TORNEL_TILES); besideVictoria(m) })
   carve('constancia', constancia)
   carve('atalayas', (m) => { atalayas(m); tiles(m, TOWERS_TILES); ridged(m, TOWERS_HOUSES, CLAY); sportsPalace(m) })
-  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m); reinaSofia(m) })
-  carve('zaraiche', (m) => { zaraiche(m); oldPrison(m) })
+  carve('condomina', (m) => { condomina(m); tiles(m, RING_TILES); laFama(m); folded(m); courts(m); reinaSofia(m); sevenCrowns(m); diocesan(m) })
+  carve('zaraiche', (m) => { zaraiche(m); oldPrison(m); postOffice(m); laVega(m) })
   carve('santaclara', santaClara)
   carve('obras', works)
   carve('barrio', barrio)
