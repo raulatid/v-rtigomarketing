@@ -6,8 +6,8 @@
 import type * as THREE from 'three'
 import { COMMON, OUTPUT } from '../glsl'
 import { dusky } from '../nightSky'
-import { LEFT, OF } from './wheelCabin'
-import { CABIN, DECK, DRAWN, LED, LIT, PLATFORM, RIM, SIZE, SPOKE, TURN, WAVE, WHEEL } from './wheelPlan'
+import { HEM, HITHER, LEFT, LOWERED, OF, SEAM } from './wheelCabin'
+import { CABIN, DECK, DRAWN, FRAME, LED, LIT, PLATFORM, RIM, SIZE, SPOKE, TURN, WAVE, WHEEL } from './wheelPlan'
 
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${+n.toFixed(6)}`)
 
@@ -65,7 +65,7 @@ vec3 ledsAlong(vec3 p, vec3 d) {
   }
   return sum;
 }
-const vec3 LAMP = vec3(1.0, 0.74, 0.47);
+const vec3 LAMP = vec3(1.0, 0.74, 0.47), GOLD = vec3(1.0, 0.55, 0.23);
 /** The band of light under the ceiling of a cabin, on a face inside it: one line to each side. */
 float coveAt(vec3 p, vec3 n) {
   float sum = 0.0;
@@ -78,6 +78,13 @@ float coveAt(vec3 p, vec3 n) {
     sum += max(dot(n, to) / d, 0.0) / (d + 0.10);
   }
   return sum;
+}
+/** And how it washes what it runs along, too near it for a cosine to tell: the ceiling, the lining it is let into, and the posts under it. */
+float washAt(vec3 p, vec3 n) {
+  vec2 off = max(vec2(HALF, DEEP) - ${f(FRAME)} - abs(p.xz), 0.0);
+  float under = max(-0.451 - p.y, 0.0);
+  if (n.y < -0.6) return dot(exp(-off * 11.0), vec2(1.10)) + dot(exp(-off * 3.4), vec2(0.10));
+  return (0.75 * exp(-abs(p.y + 0.451) * 34.0) + 0.42 * exp(-under * 4.5) + 0.10 * exp(-under * 1.2)) * exp(-min(off.x, off.y) * 9.0);
 }
 `
 
@@ -112,13 +119,19 @@ void main() {
   vSlot = aSlot;
   bool mine = abs(aSlot.x) < 0.5;
   if (mine && aKind.z > 0.5) { p.x += (aKind.z < ${LEFT}.5 ? -0.395 : 0.395) * uHang.z; vL = p; }
+  float turn = uMine + aSlot.x * TURN;
+  if (aKind.z > ${HITHER}.0 - 0.5) {
+    // The backs: low in the rider's; in the others, the one towards the rider goes down as they pass over or under, where nobody sees in.
+    float beyond = (cos(turn) - cos(uMine)) * RADIUS * (aKind.z < ${HITHER}.5 ? -1.0 : 1.0);
+    p.y -= mine ? ${f(LOWERED.mine)} : ${f(LOWERED.near)} * (1.0 - smoothstep(-0.35, 0.35, beyond));
+    vL = p;
+  }
   p *= SIZE;
   vec2 hang = mine ? uHang.xy : uLively * 0.011 * vec2(sin(uTime * 1.9 + aSlot.z * 40.0) * sin(uTime * 0.23 + aSlot.z * 9.0), sin(uTime * 2.1 + aSlot.z * 70.0));
   float c = cos(hang.x), s = sin(hang.x), e = cos(hang.y), g = sin(hang.y);
   p = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
   p = vec3(p.x, p.y * e + p.z * g, p.z * e - p.y * g);
   n = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
-  float turn = uMine + aSlot.x * TURN;
   p.xy += vec2(cos(turn), sin(turn)) * RADIUS;
 #else
   if (aKind.z > 0.5) {
@@ -178,7 +191,7 @@ void main() {
   if (of == ${OF.lamp}) {
     // Under the ceiling, the lamp of the cabin; outside, the cold band that goes round it.
     float ends = 0.86 + 0.14 * smoothstep(0.25, 0.5, abs(fract(vAt.x * 8.0) - 0.5));
-    glow = inside > 0.5 ? LAMP * (0.10 + 1.5 * vSlot.y) * ends : vec3(0.72, 0.82, 1.0) * 1.5 * ends;
+    glow = inside > 0.5 ? mix(LAMP, vec3(1.0, 0.90, 0.74), 0.25) * (0.55 + 1.35 * vSlot.y) * ends : vec3(0.72, 0.82, 1.0) * 1.5 * ends;
     albedo = vec3(0.3);
   } else if (of == ${OF.rubber}) { albedo = vec3(0.017, 0.018, 0.020); gloss = 0.035; sharpness = 9.0; }
   else if (of == ${OF.dark}) { albedo = vec3(0.022); gloss = 0.0; }
@@ -190,16 +203,25 @@ void main() {
     sharpness = 60.0;
   } else if (of == ${OF.bolt}) { albedo = vec3(0.24, 0.245, 0.25); gloss = 0.5; sharpness = 40.0; }
   else if (of == ${OF.channel}) { albedo = vec3(0.34, 0.35, 0.37); gloss = 0.2; }
-  else if (of == ${OF.wood}) {
-    // Ash under varnish, each slat from its own plank; the damp of every coat has greyed it.
-    float own = hash1(floor(vAt.x * 7.0) + 3.0), wave = noise(vec2(vAt.x * 9.0 + own * 7.0, vAt.y * 1.3 + own * 11.0)), grain = noise(vec2(vAt.x * 210.0 + 7.0 * wave, vAt.y * 2.3 + own * 20.0));
-    albedo = mix(vec3(0.150, 0.088, 0.046), vec3(0.330, 0.205, 0.112), 0.55 * wave + 0.45 * mix(0.5, smoothstep(0.2, 0.8, grain), near)) * (0.8 + 0.4 * own);
-    albedo *= 1.0 - 0.30 * near * smoothstep(0.58, 0.80, sharp(vec2(vAt.x * 640.0, vAt.y * 9.0)));
-    gloss = 0.30;
-    sharpness = 46.0;
-    N = bump(N, 0.00035 * near * grain);
+  else if (of == ${OF.hide}) {
+    // Brown hide over foam: pores and creases, the piping round what one sits on and leans against, and a seam from one seat to the next with a thread
+    // on either side. A line narrower than a dot is drawn a dot wide and as much fainter: from the next cabin they melt into the hide.
+    vec2 q = vec2(abs(vAt.x) - ${f(HEM - 0.05)}, 0.05 - vAt.y);
+    float past = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.05, hem = abs(past), seam = abs(abs(vAt.x) - ${f(SEAM)}), close = 1.0 - smoothstep(0.0012, 0.0045, px);
+    float line = max(0.0036, px), thin = 0.0036 / line, side = (hem - 0.0088) / line, cord = close * smoothstep(0.0068, 0.0036, hem), groove = thin * (exp(-side * side) + exp(-seam * seam / (line * line)));
+    float cloud = fbm(vAt * vec2(5.0, 7.0) + vSlot.z * 9.0 + 3.0), crease = noise(vAt * vec2(34.0, 21.0) + 5.0), pore = near > 0.0 ? sharp(vAt * 330.0) : 0.5;
+    float seat = (abs(vAt.x) - ${f(SEAM)}) > 0.0 ? abs(vAt.x) - ${f(SEAM * 2)} : vAt.x, worn = smoothstep(0.20, 0.03, abs(seat)) * smoothstep(0.02, 0.14, vAt.y) * smoothstep(0.42, 0.24, vAt.y);
+    float stitch = max(0.0011, px), beside = (seam - 0.0092) / stitch, thread = 0.0011 / stitch * exp(-beside * beside);
+    albedo = mix(vec3(0.172, 0.120, 0.088), vec3(0.300, 0.222, 0.165), 0.62 * cloud + 0.22 * crease + 0.16 * mix(0.5, pore, near)) * (1.0 + 0.16 * worn);
+    albedo *= (1.0 - 0.60 * min(groove, 1.0)) * (1.0 + cord * (0.10 + 0.24 * clamp(past / 0.005, -1.0, 1.0))) * (1.0 + 0.42 * thread);
+    // The cord is round, and takes the light on the side it comes from: said, and not worked out from one dot to the next, that on so thin a line came out in bits.
+    N = bump(N, close * 0.0011 * crease + near * 0.00032 * pore);
+    gloss = (0.34 - 0.12 * cloud + 0.10 * worn) * (1.0 - 0.6 * min(groove, 1.0));
+    sharpness = 13.0;
+    // It is darker where the seat meets the back.
+    if (inside > 0.5) open *= mix(0.42, 1.0, max(smoothstep(0.70, 0.60, abs(vL.x)), smoothstep(-1.655, -1.52, vL.y)));
   } else if (of == ${OF.deck}) {
-    // Chequered plate: bars crossed one way and the other, worn bright, with what the boots have brought in.
+    // Chequered plate: bars crossed one way and the other, worn bright, and in the cabin barely damp from the boots.
 #ifndef HUNG
     // The platform: plates of a metre and a half, the shadow of each cabin that goes by, and the snow of the queue: trodden before the doors, whole behind.
     vec2 seam = abs(fract(vP.xz / vec2(1.52, 1.2)) - 0.5) * vec2(1.52, 1.2);
@@ -213,11 +235,11 @@ void main() {
     vec2 q = vL.xz / 0.034, id = floor(q), w = fract(q) - 0.5;
     if (mod(id.x + id.y, 2.0) > 0.5) w = vec2(-w.y, w.x);
     vec2 bar = vec2(w.x + w.y, w.x - w.y) * 0.7071;
-    float lift = smoothstep(1.0, 0.72, length(bar * vec2(2.3, 8.5))), trod = fbm(vL.xz * 2.3 + 4.0) * smoothstep(0.75, 0.1, abs(vL.x)) * step(0.5, inside), slush = smoothstep(0.50, 0.66, trod + 0.22 * noise(vL.xz * 9.0));
+    float lift = smoothstep(1.0, 0.72, length(bar * vec2(2.3, 8.5)));
     albedo = mix(vec3(0.155, 0.160, 0.168), vec3(0.300, 0.305, 0.315), 0.65 * lift * near) * (0.72 + 0.5 * noise(vL.xz * 5.0));
     N = bump(N, 0.0013 * lift * near);
-    wet = slush;
-    albedo = mix(albedo * (1.0 - 0.45 * wet), vec3(0.40, 0.42, 0.46), 0.75 * smoothstep(0.70, 0.78, trod + 0.24 * noise(vL.xz * 17.0 + 3.0) + 0.10 * sharp(vL.xz * 90.0)));
+    wet = 0.22 * inside * smoothstep(0.25, 0.75, fbm(vL.xz * 1.7 + 4.0));
+    albedo *= 1.0 - 0.45 * wet;
     gloss = mix(0.30, 0.9, wet);
     sharpness = mix(20.0, 80.0, wet);
     N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.6 * wet));
@@ -243,13 +265,13 @@ void main() {
     glow = vec3(0.85, 0.92, 1.0) * near * smoothstep(0.985, 1.0, hash3(floor(vL * 420.0))) * 0.10;
   } else {
     // Paint: white from the oven on the cabins, two coats by hand on the iron.
-    bool iron = of == ${OF.iron};
+    bool iron = of == ${OF.iron}, post = of == ${OF.post};
     vec2 on = iron ? vec2(vP.x + vP.z, vP.y) : vAt;
     float cloud = fbm(on * 1.7 + 5.0), grit = near > 0.0 ? sharp(on * 420.0) : 0.5;
-    albedo = (iron ? vec3(0.62, 0.65, 0.69) : of == ${OF.lining} ? vec3(0.375, 0.385, 0.40) : vec3(0.60, 0.625, 0.655)) * (0.86 + 0.22 * cloud);
+    albedo = (iron ? vec3(0.62, 0.65, 0.69) : of == ${OF.lining} ? vec3(0.375, 0.385, 0.40) : post ? vec3(0.450, 0.462, 0.480) : vec3(0.60, 0.625, 0.655)) * (0.86 + 0.22 * cloud);
     if (iron) albedo *= mix(vec3(1.0), vec3(0.72, 0.63, 0.56), 0.18 * near * smoothstep(0.66, 0.80, noise(on * vec2(23.0, 5.0)) * 0.55 + 0.45 * sharp(on * 90.0)));
-    N = bump(N, near * (of == ${OF.lining} ? 0.00022 : 0.00008) * grit);
-    gloss = iron ? 0.16 : of == ${OF.lining} ? 0.07 : 0.30;
+    N = bump(N, near * (of == ${OF.lining} || post ? 0.00022 : 0.00008) * grit);
+    gloss = iron ? 0.16 : of == ${OF.lining} ? 0.07 : post ? 0.14 : 0.30;
     sharpness = 38.0;
   }
   // Snow on what lies level and stays level: not on what goes round.
@@ -266,7 +288,10 @@ void main() {
   // From below, the lamps on the snow of the square: a floodlight that dies away with the height.
   light += (street.rgb * upWall(high) * (0.15 + 0.24 * top) * mix(1.0, under, 0.8) + vec3(0.050, 0.034, 0.022) * (1.0 - 0.6 * top)) * open;
   light += ledsAt(vP, N, inside > 0.5 ? 0.35 : 0.12) * (inside > 0.5 ? 0.12 * open : 0.15) * under;
-  light += LAMP * lamp * 0.30;
+  light += (of == ${OF.hide} ? LAMP * 0.42 : of == ${OF.deck} ? LAMP * 0.30 : mix(LAMP, GOLD, 0.45) * (N.y < -0.6 ? 0.17 : 0.27)) * lamp;
+#ifdef HUNG
+  if (inside > 0.5) light += GOLD * washAt(vL, N) * mix(0.55, 1.25, vSlot.y);
+#endif
   vec3 R = reflect(V, N);
   float edge = pow(1.0 - max(dot(-V, N), 0.0), 5.0), back = 0.04 + 0.96 * edge;
   vec3 seen = night(R) * open;

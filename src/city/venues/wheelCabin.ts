@@ -1,20 +1,24 @@
 /**
- * A cabin of the wheel as whoever sits in it sees it: posts and seals, two benches of slats, a floor of chequered plate, a rail to
- * hold on to, a door of two leaves, a skylight and the snow that has settled outside. The seven nearest are this one, and are seen
+ * A cabin of the wheel as whoever sits in it sees it: posts and seals, two upholstered benches, a floor of chequered plate, a rail to
+ * hold on to, a door of two leaves, a skylight in its frame and the snow that has settled outside. The seven nearest are this one, and are seen
  * from outside. Everything to the measures it is drawn with (`DRAWN`): the card makes it larger. From the pin it hangs by: `x` along the avenue, `z` along the axle, the door towards the river (`wheelPlan.ts`).
  */
 import { seeded } from '../shape'
 import type { Turns } from '../turns'
 import { Clay, type Vec3 } from './belfryClay'
-import { DRAWN } from './wheelPlan'
+import { DRAWN, FRAME } from './wheelPlan'
 
 /** What a face is of: `wheelShader.ts` knows each by its number. It goes in what the belfry's clay keeps for its bells. */
-export const OF = { skin: 0, lining: 1, rubber: 2, wood: 3, deck: 4, steel: 5, lamp: 6, snow: 7, dark: 8, grille: 9, iron: 10, bolt: 11, channel: 12 } as const
-/** What it moves with: the cabin, or a leaf of its door. */
-export const BODY = 0, LEFT = 1, RIGHT = 2
+export const OF = { skin: 0, lining: 1, rubber: 2, hide: 3, deck: 4, steel: 5, lamp: 6, snow: 7, dark: 8, grille: 9, iron: 10, bolt: 11, channel: 12, post: 13 } as const
+/** What it moves with: the cabin, a leaf of its door, or the back of a bench, that goes down behind its seat: the one towards the Malecón and the one towards the cathedral. */
+export const BODY = 0, LEFT = 1, RIGHT = 2, HITHER = 3, YONDER = 4
+/** How far down a back goes: in the rider's cabin, for the city to be seen over it; in the others the near one, for the bench beyond it to be seen. */
+export const LOWERED = { mine: 0.305, near: 0.365 } as const
+/** Along the bench: where one seat ends and the next begins, and the piping of its ends. */
+export const SEAM = 0.238, HEM = 0.694
 const { half, deep, ceiling, lintel, sill, floor, foot, door } = DRAWN
-/** Its corners, and how thick its frame is. */
-const ROUND = 0.08, FRAME = 0.055, ARC = 5
+/** Its corners. */
+const ROUND = 0.08, ARC = 5
 /** The door hangs outside, and its leaves slide over the panes at its sides. */
 const LEAF = { near: 0.818, far: 0.845 } as const
 
@@ -92,7 +96,8 @@ export function layGlass(clay: Clay): void {
   clay.quad([-u, -0.262, w], [u, -0.262, w], [u, -0.262, -w], [-u, -0.262, -w], [0, 0])
 }
 
-export function* layCabin(clay: Clay): Turns<void> {
+/** `fine`: with its seats sunk where they are sewn and all the unevenness of its snow; without, on a telephone. */
+export function* layCabin(clay: Clay, fine = true): Turns<void> {
   const random = seeded(71), lumps = Array.from({ length: 400 }, () => random())
   clay.what = BODY
   clay.tone = [1, 1, 1]
@@ -109,14 +114,18 @@ export function* layCabin(clay: Clay): Turns<void> {
   clay.who = OF.deck
   clay.quad([-half + FRAME, floor, deep - FRAME], [half - FRAME, floor, deep - FRAME], [half - FRAME, floor, -deep + FRAME], [-half + FRAME, floor, -deep + FRAME], [0, 0])
   yield
-  band(clay, OF.lining, true, [[-FRAME, ceiling], [-FRAME, -0.444]])
-  band(clay, OF.lamp, true, [[-FRAME + 0.004, -0.444], [-FRAME + 0.004, -0.458]])
-  band(clay, OF.lining, true, [[-FRAME, -0.458], [-FRAME, lintel], [0.004, lintel]])
+  band(clay, OF.lining, true, [[-FRAME, ceiling], [-FRAME, -0.442]])
+  band(clay, OF.lamp, true, [[-FRAME, -0.442], [-FRAME, -0.461]])
+  band(clay, OF.lining, true, [[-FRAME, -0.461], [-FRAME, lintel], [0.004, lintel]])
   shell(clay, OF.skin, true, [[0.004, lintel], [0.022, -0.494], [0.03, -0.478]])
   band(clay, OF.lamp, true, [[0.03, -0.478], [0.034, -0.474], [0.034, -0.45], [0.03, -0.446]])
   shell(clay, OF.skin, true, [[0.03, -0.446], [0.028, -0.424], [0.012, -0.39], [-0.04, -0.345], [-0.15, -0.298], [-0.3, -0.27], [-0.36, -0.262]])
   band(clay, OF.rubber, true, [[-0.36, -0.262], [-0.366, -0.244], [-0.386, -0.244], [-0.392, -0.268]])
-  band(clay, OF.lining, true, [[-HATCH, -0.268], [-HATCH, ceiling], [-FRAME, ceiling]])
+  // The well of the skylight, and the frame that finishes it under the ceiling.
+  band(clay, OF.rubber, true, [[-HATCH - 0.012, -0.27], [-HATCH, -0.27], [-HATCH, -0.283]])
+  band(clay, OF.lining, true, [[-HATCH, -0.283], [-HATCH, ceiling - 0.018]])
+  band(clay, OF.post, true, [[-HATCH, ceiling - 0.018], [-HATCH + 0.008, ceiling - 0.026], [-HATCH + 0.066, ceiling - 0.026], [-HATCH + 0.08, ceiling]])
+  band(clay, OF.lining, true, [[-HATCH + 0.08, ceiling], [-FRAME, ceiling]])
   yield
   // --- Its frame ----------------------------------------------------------------------------------------------------------------
   const outer = round(0, false), inner = round(-FRAME, false)
@@ -124,14 +133,14 @@ export function* layCabin(clay: Clay): Turns<void> {
     const from = 1 + k * (ARC + 1), post = (ring: Ring, flip: boolean): void => clay.net(ARC, 1, (i, j) => { const [u, w] = ring[from + i]!.at; return { p: [u, j ? lintel : sill, w], u: i * 0.02, v: j * high } }, flip)
     clay.who = OF.skin
     post(outer, false)
-    clay.who = OF.lining
+    clay.who = OF.post
     post(inner, true)
     for (const [i, turned] of [[from, false], [from + ARC, true]] as const) {
       const [a, b] = outer[i]!.at, [c, d] = inner[i]!.at, ends = [[a, b], [c, d]] as const, [p, q] = turned ? [ends[1], ends[0]] : ends
       clay.quad([q[0], sill, q[1]], [p[0], sill, p[1]], [p[0], lintel, p[1]], [q[0], lintel, q[1]], [0, 0])
     }
   }
-  for (const s of [-1, 1]) { clay.who = OF.lining; clay.box(Math.min(s * door, s * jamb), Math.max(s * door, s * jamb), floor, lintel, deep - FRAME, deep, 'yY') }
+  for (const s of [-1, 1]) { clay.who = OF.post; clay.box(Math.min(s * door, s * jamb), Math.max(s * door, s * jamb), floor, lintel, deep - FRAME, deep, 'yY') }
   for (const { origin, right, back, wide, tall } of PANES) seal(clay, origin, right, back, wide, tall)
   yield
   // --- The door: its sill, its rail outside, and two leaves with a seal where they meet ---------------------------------------
@@ -156,19 +165,20 @@ export function* layCabin(clay: Clay): Turns<void> {
   }
   clay.what = BODY
   yield
-  // --- Two benches, and a rail before the windows -------------------------------------------------------------------------------
-  for (const s of [-1, 1]) {
-    clay.who = OF.wood
-    for (let k = 0; k < 5; k += 1) { const a = s * (0.392 + k * 0.081), b = s * (0.392 + k * 0.081 + 0.069), drop = k ? 0 : 0.004; plank(clay, Math.min(a, b), Math.max(a, b), -1.684 - drop, -1.66 - drop, -0.715, 0.715, k * 1.7 + (s + 1) * 5) }
-    clay.who = OF.steel
-    for (const w of [-0.6, 0, 0.6]) clay.box(Math.min(s * 0.4, s * 0.785), Math.max(s * 0.4, s * 0.785), -1.704, -1.6845, w - 0.02, w + 0.02, 'Y')
+  // --- Two upholstered benches, and a rail before the windows -------------------------------------------------------------------------------
+  for (const s of [-1, 1] as const) {
+    clay.who = OF.hide
+    cushion(clay, s, SEAT, fine)
+    clay.what = s < 0 ? HITHER : YONDER
+    cushion(clay, s, BACK, fine)
+    clay.what = BODY
     clay.who = OF.grille
     const u = s * 0.455
-    if (s > 0) clay.quad([u, floor, -0.745], [u, floor, 0.745], [u, -1.704, 0.745], [u, -1.704, -0.745], [0, 0])
-    else clay.quad([u, floor, 0.745], [u, floor, -0.745], [u, -1.704, -0.745], [u, -1.704, 0.745], [0, 0])
-    rail(clay, [s * (half - 0.1), -1.43, -0.66], [s * (half - 0.1), -1.43, 0.66], [s, 0, 0])
+    if (s > 0) clay.quad([u, floor, -0.745], [u, floor, 0.745], [u, -1.74, 0.745], [u, -1.74, -0.745], [0, 0])
+    else clay.quad([u, floor, 0.745], [u, floor, -0.745], [u, -1.74, -0.745], [u, -1.74, 0.745], [0, 0])
+    rail(clay, [s * (half - 0.1), RAIL, -0.66], [s * (half - 0.1), RAIL, 0.66], [s, 0, 0], fine)
   }
-  rail(clay, [-0.66, -1.43, -deep + 0.1], [0.66, -1.43, -deep + 0.1], [0, 0, -1])
+  rail(clay, [-0.66, RAIL, -deep + 0.1], [0.66, RAIL, -deep + 0.1], [0, 0, -1], fine)
   yield
   // --- What it hangs by: two plates and a collar round the pin -------------------------------------------------------------------
   for (const w of [-0.52, 0.52]) {
@@ -185,30 +195,51 @@ export function* layCabin(clay: Clay): Turns<void> {
   const lump = (i: number, j: number): number => (lumps[(i * 13 + j * 7) % 400]! - 0.35) * 0.016
   shell(clay, OF.snow, true, [[0.0, -0.372], [-0.022, -0.34], [-0.06, -0.312], [-0.14, -0.272], [-0.24, -0.246], [-0.315, -0.238], [-0.35, -0.258]], (i, j) => (j === 0 || j === 6 ? 0 : lump(i, j)))
   clay.who = OF.snow
+  const HEAP = fine ? 4 : 3
   for (const [n, { origin: [x, y, z], right: [a, , c], back: [e, , g], wide }] of PANES.entries()) {
     // Heaped by the wind: more in one corner than in the other, and thin where the glass is warm.
-    const many = Math.round(wide * 34), at = (t: number): number => lumps[(Math.floor(t) + n * 31) % 400]!, wave = (t: number): number => { const k = t % 1, s = k * k * (3 - 2 * k); return at(t) * (1 - s) + at(t + 1) * s }
+    const many = Math.round(wide * (fine ? 28 : 18)), at = (t: number): number => lumps[(Math.floor(t) + n * 31) % 400]!, wave = (t: number): number => { const k = t % 1, s = k * k * (3 - 2 * k); return at(t) * (1 - s) + at(t + 1) * s }
     const heap = (i: number): number => { const t = i / many, end = Math.min(1, 14 * Math.min(t, 1 - t)); return 0.004 + end * (0.008 + 0.05 * wave(t * wide * 5.2) * wave(t * wide * 2.1 + 40) + 0.006 * wave(t * wide * 17 + 90) + 0.03 * Math.exp(-(n % 2 ? t : 1 - t) * wide * 6)) }
-    clay.net(many, 4, (i, j) => {
-      const t = i / many, k = j / 4, out = 0.004 + 0.024 * k, h = heap(i) * Math.sqrt(1 - k * k * 0.98)
+    clay.net(many, HEAP, (i, j) => {
+      const t = i / many, k = j / HEAP, out = 0.004 + 0.024 * k, h = heap(i) * Math.sqrt(1 - k * k * 0.98)
       return { p: [x + a * wide * t - e * out, y + 0.001 + h, z + c * wide * t - g * out], u: t * wide, v: k * 0.03 }
     }, true)
   }
 }
 
-/** A slat with its edges eased. */
-function plank(clay: Clay, u0: number, u1: number, y0: number, y1: number, w0: number, w1: number, at: number): void {
-  const e = 0.005
-  clay.quad([u0 + e, y1, w1], [u1 - e, y1, w1], [u1 - e, y1, w0], [u0 + e, y1, w0], [at, 0])
-  clay.quad([u1 - e, y1, w1], [u1, y1 - e, w1], [u1, y1 - e, w0], [u1 - e, y1, w0], [at + 0.07, 0])
-  clay.quad([u0, y1 - e, w1], [u0 + e, y1, w1], [u0 + e, y1, w0], [u0, y1 - e, w0], [at - 0.005, 0])
-  clay.box(u0, u1, y0, y1 - e, w0, w1, 'Yy')
+/**
+ * The two cushions of a bench, cut across: how far from the middle of the cabin and how high, from under its front edge over it and to
+ * the end. `piped`: at which of its points its piping is sewn, and from there it is measured, `ahead` or back, over the side one sits on
+ * or leans against. The seat, and a back that leans a little.
+ */
+interface Cut { way: readonly (readonly [number, number])[]; piped: number; ahead: 1 | -1 }
+const SEAT: Cut = { way: [[0.385, -1.752], [0.366, -1.74], [0.36, -1.708], [0.366, -1.676], [0.384, -1.656], [0.42, -1.646], [0.54, -1.64], [0.65, -1.648], [0.72, -1.664]], piped: 4, ahead: 1 }
+const BACK: Cut = { way: [[0.702, -1.7], [0.688, -1.61], [0.69, -1.5], [0.702, -1.36], [0.714, -1.25], [0.721, -1.218], [0.735, -1.2], [0.753, -1.197], [0.768, -1.207], [0.775, -1.232], [0.776, -1.55], [0.776, -1.71]], piped: 4, ahead: -1 }
+/** One of them along the axle, on the side `s`: rounded at its ends, and sunk where it is sewn. */
+function cushion(clay: Clay, s: -1 | 1, { way, piped, ahead }: Cut, fine: boolean): void {
+  const end = 0.715, ends = fine ? [[-end, 0.02], [-end + 0.006, 0.008], [-end + 0.02, 0.001], [-end + 0.045, 0]] as const : [[-end, 0.02], [-end + 0.01, 0.004], [-end + 0.045, 0]] as const, sewn = [[SEAM - 0.02, 0], [SEAM, 0.008], [SEAM + 0.02, 0]] as const
+  const half_ = [...ends, ...(fine ? [...sewn].reverse().map(([w, sunk]) => [-w, sunk] as const) : [])], rows = [...half_, ...[...half_].reverse().map(([w, sunk]) => [-w, sunk] as const)]
+  const run = way.map(() => 0)
+  way.forEach(([d, y], i) => { if (i) run[i] = run[i - 1]! + Math.hypot(d - way[i - 1]![0], y - way[i - 1]![1]) })
+  /** From the piping, over the side one sits on or leans against. */
+  const over = (i: number): number => ahead * (run[i]! - run[piped]!)
+  // Which way is in, at each of its points.
+  const inward = way.map((_, i) => { const [a, b] = way[Math.max(0, i - 1)]!, [c, d] = way[Math.min(way.length - 1, i + 1)]!, long = Math.hypot(c - a, d - b); return [(d - b) / long, (a - c) / long] as const })
+  // The top corners of a back are rounded, seen from the front.
+  const crown = Math.max(...way.map(([, y]) => y)), round_ = (w: number): number => { const k = Math.max(0, 0.045 - end + Math.abs(w)); return ahead < 0 ? 0.045 - Math.sqrt(Math.max(0, 0.045 ** 2 - k * k)) : 0 }
+  const at = (i: number, j: number): Vec3 => { const [d, y] = way[i]!, [w, sunk] = rows[j]!, [a, b] = inward[i]!; return [s * (d + a * sunk), y + b * sunk - round_(w) * Math.max(0, 1 - (crown - y) / 0.12), w] }
+  clay.net(way.length - 1, rows.length - 1, (i, j) => ({ p: at(i, j), u: rows[j]![0], v: over(i) }), s > 0)
+  for (const [j, out] of [[0, -1], [rows.length - 1, 1]] as const) {
+    const ring = way.map((_, i) => clay.vertex(at(i, j), [0, 0, out], out * end, over(i)))
+    for (let i = 1; i + 1 < ring.length; i += 1) if (s * out > 0) clay.face(ring[0]!, ring[i + 1]!, ring[i]!); else clay.face(ring[0]!, ring[i]!, ring[i + 1]!)
+  }
 }
-/** A tube before a window, on three feet. */
-function rail(clay: Clay, from: Vec3, to: Vec3, out: Vec3): void {
+/** How high it is, and a tube before a window, on three feet that stand on its sill. */
+const RAIL = -1.4
+function rail(clay: Clay, from: Vec3, to: Vec3, out: Vec3, fine: boolean): void {
   clay.who = OF.steel
-  clay.rod(from, to, 0.0135, 10)
-  for (const t of [0.08, 0.5, 0.92]) { const p = from.map((c, i) => c + (to[i]! - c) * t) as [number, number, number]; clay.rod(p, [p[0] + out[0] * 0.05, p[1] - 0.05, p[2] + out[2] * 0.05], 0.007, 7) }
+  clay.rod(from, to, 0.0165, fine ? 12 : 9)
+  for (const t of [0.08, 0.5, 0.92]) { const p = from.map((c, i) => c + (to[i]! - c) * t) as [number, number, number]; clay.rod(p, [p[0] + out[0] * 0.044, sill - 0.004, p[2] + out[2] * 0.044], 0.008, fine ? 7 : 5) }
 }
 /** A disc with its edge, across the axle. */
 export function collar(clay: Clay, w: number, wide: number, r: number, u = 0, y = 0, sides = 16): void {

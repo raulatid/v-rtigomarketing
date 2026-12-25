@@ -53,7 +53,7 @@ export const openWheel: OpenVenue<never> = async (host) => {
 
   // --- What it is made of, a little at a time: the flight is still on -------------------------------------------------
   const solid = new Clay(), panes = new Clay(), iron = new Clay()
-  await byTurns(layCabin(solid), frame)
+  await byTurns(layCabin(solid, !small), frame)
   layGlass(panes)
   await frame()
   await byTurns(layIron(iron, !small), frame)

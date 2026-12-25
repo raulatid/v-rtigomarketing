@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { Clay } from './belfryClay'
+import { HITHER, layCabin, LOWERED, OF, YONDER } from './wheelCabin'
 import { along, bringing, CABIN, clearance, clearFlight, DECK, DRAWN, FIGS, GATE, GOES, gateFrom, gazeAt, Hanging, leanAt, leaving, LEGS, LOW, PACE, pinAt, PLATFORM, RIDE, rideAt, RIM, seated, SIZE, STANDING, toCity, toWheel, TURN, Turning, type Vec3, wayIn, wayOut, WHEEL } from './wheelPlan'
 
 const { PI, abs, min, max, hypot, sin, cos } = Math
@@ -150,7 +152,18 @@ describe('the eyes of whoever rides', () => {
     for (const turn of [0, PI / 4, PI / 2]) { expect(abs(gazeAt(turn).yaw - way)).toBeLessThan(0.3); expect(abs(gazeAt(turn, true).yaw - way)).toBeLessThan(0.26) }
     // Nothing moves between sitting down and the first of it.
     expect(gazeAt(LOW, false, true).yaw).toBeCloseTo(gazeAt(-0.1).yaw, 2)
+    // On an upright screen the next cabin is in the picture on sitting down, and one turns from it to the cathedral as slowly as from anything else.
+    const pin = pinAt(LOW), next = pinAt(LOW + TURN), eye = seated(gazeAt(LOW, true, true).yaw, true)
+    expect(abs(Math.atan2(next[0] - pin[0] - eye[0], -eye[2]) - gazeAt(LOW, true, true).yaw) * 180 / PI).toBeLessThan(3)
+    for (let turn = LOW; turn < LOW + 1.9; turn += 0.01) {
+      const d = gazeAt(turn + 0.001, true, true).yaw - gazeAt(turn, true, true).yaw
+      expect(d).toBeGreaterThanOrEqual(-1e-9)
+      expect(((d / 0.001) * rideAt(turn) * 180) / PI).toBeLessThan(20)
+    }
+    expect(gazeAt(LOW + 1.2, true, true).yaw).toBeCloseTo(gazeAt(LOW, false, true).yaw, 6)
     expect(gazeAt(LOW + 1e-6).yaw + PI * 2).toBeCloseTo(gazeAt(LOW - 1e-6).yaw, 3)
+    // And each time round it is there again.
+    for (const upright of [false, true]) expect(abs(gazeAt(LOW, upright).yaw - gazeAt(LOW, upright, true).yaw)).toBeLessThan(0.33)
     let round = 0
     for (const turn of TURNS) {
       const step = 0.001, d = gazeAt(turn + step).yaw - gazeAt(turn).yaw, turned = Math.atan2(sin(d), cos(d))
@@ -160,6 +173,34 @@ describe('the eyes of whoever rides', () => {
       round += (turned / step) * ((PI * 2) / TURNS.length)
     }
     expect(abs(round - PI * 2)).toBeLessThan(0.15)
+  })
+})
+
+describe('its benches', () => {
+  const laid = (fine: boolean): Clay => { const clay = new Clay(), turns = layCabin(clay, fine); while (!turns.next().done); return clay }
+  /** From the lowest to the highest of what one of the backs is made of. */
+  const back = (clay: Clay, which: number): [number, number] => {
+    const { kind, position } = clay as unknown as { kind: number[]; position: number[] }, high = position.filter((_, i) => i % 3 === 1 && kind[((i - 1) / 3) * 4 + 1] === OF.hide && kind[((i - 1) / 3) * 4 + 2] === which)
+    return [min(...high), max(...high)]
+  }
+
+  it('have a back that is out of the way of whoever looks out, and into the next cabin', () => {
+    for (const fine of [true, false]) for (const which of [HITHER, YONDER]) {
+      const [low, high] = back(laid(fine), which)
+      // One leans against it up to the shoulder blades.
+      expect(high).toBeGreaterThan(DRAWN.sill + 0.3)
+      expect(high).toBeLessThan(DRAWN.lintel - 0.6)
+      // In the rider's it takes four fingers of the window and no more, and in the others the near one takes none.
+      expect(high - LOWERED.mine).toBeLessThan(DRAWN.sill + 0.06)
+      expect(high - LOWERED.near).toBeLessThan(DRAWN.sill)
+      // And it does not come out by the floor.
+      expect(low - max(LOWERED.mine, LOWERED.near)).toBeGreaterThan(DRAWN.floor)
+    }
+  })
+
+  it('cost a telephone less than the slats did', () => {
+    expect(laid(false).triangles).toBeLessThan(5014)
+    expect(laid(true).triangles).toBeLessThan(6100)
   })
 })
 

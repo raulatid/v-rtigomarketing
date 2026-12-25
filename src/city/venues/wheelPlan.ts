@@ -29,6 +29,8 @@ export const SIZE = 1.25
  * its roof, its ceiling, the top and the bottom of its windows, its floor and its underside.
  */
 export const DRAWN = { half: 0.84, deep: 0.8, roof: -0.21, ceiling: -0.42, lintel: -0.5, sill: -1.55, floor: -2.08, foot: -2.17, door: 0.4 } as const
+/** How thick its walls and its posts are. */
+export const FRAME = 0.055
 /** And as it hangs. It fits between the rims, and by a hand's breadth over the platform. */
 export const CABIN = Object.fromEntries(Object.entries(DRAWN).map(([name, metres]) => [name, metres * SIZE])) as Readonly<Record<keyof typeof DRAWN, number>>
 /** The top of the platform, half its length and half its width, and half the way in through its rail. */
@@ -129,14 +131,15 @@ export const SIGHTS = { cathedral: 1.93, bridge: 5.67 } as const
 const since = (turn: number): number => (((turn - LOW) % (PI * 2)) + PI * 2) % (PI * 2)
 /**
  * Where whoever has not taken hold of the view looks, for the turn of the cabin: the cathedral all the way up; at the top the roofs, with
- * the tower at the side of them, clear of the next cabin; then round by the market and the Malecón on the way down, and at the bottom by
- * the footbridge and the river to the cathedral again. Always the same way round, and never faster than one turns one's head. `upright`:
- * a screen that shows less to the sides keeps the tower nearer the middle. `first`: just sitting down, with the cathedral ahead.
+ * the tower at the side of them, clear of the next cabin; then round by the market and the Malecón on the way down, by the footbridge and
+ * the river, and at the bottom the next cabin again with the cathedral behind it, as on sitting down. Always the same way round, and never faster than one turns one's head. `upright`:
+ * a screen that shows less to the sides keeps the tower nearer the middle. `first`: just sitting down, with the cathedral ahead; on such a
+ * screen, at the next cabin, that would be cut in half, until it has gone up out of the picture.
  */
 export function gazeAt(turn: number, upright = false, first = false): { yaw: number; pitch: number } {
   const { cathedral, bridge } = SIGHTS, whole = PI * 2, t = since(turn), over = upright ? 0.32 : 0.5
-  const round = (at: number): number => cathedral + over * smooth((at - 1.5) / 1.6) + (bridge - cathedral - over) * smooth((at - 3.35) / 2.2) + (cathedral + whole - bridge) * smooth((at - 5.5) / 2.15)
-  return { yaw: first && t < 2 ? cathedral : t < 2 ? round(t + whole) - whole : round(t), pitch: 0.085 * cos(t) - 0.03 }
+  const round = (at: number): number => cathedral + over * smooth((at - 1.5) / 1.6) + (bridge - cathedral - over) * smooth((at - 3.12) / 1.85) + (cathedral + whole - bridge) * smooth((at - 4.85) / 1.8)
+  return { yaw: first && t < 2 ? cathedral - (upright ? 0.35 * (1 - smooth((t - 0.2) / 0.8)) : 0) : t < 2 ? round(t + whole) - whole : round(t), pitch: 0.085 * cos(t) - 0.03 }
 }
 /** And how far one leans to see it: on the way up towards the door, or the tower would be behind the corner post, and at the top to the other window, or a spoke of the wheel and the next cabin would be before it. */
 export const leanAt = (turn: number): number => { const t = since(turn); return 0.4 * smooth((t - 0.4) / 0.7) - 1.12 * smooth((t - 1.8) / 1.1) + 0.72 * smooth((t - 3.6) / 1) }
