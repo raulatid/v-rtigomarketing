@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
+import { Garlands } from './garlands'
 import { squareAtChristmas } from './landmarks/santoDomingoNavidad'
 import { sunk } from './landmarks/underpassPlan'
 import { buildMarkets } from './markets'
@@ -14,7 +15,8 @@ import { along, type Path, type Spot, type Terrain } from './paths'
 import { GREAT_TREE } from './season'
 import { box, part, rod, weld, type Colour } from './shape'
 import { spill } from './spill'
-import { arc, type At, type Change, type Rgb, Trace, traceMaterial } from './trace'
+import { thinLast } from './stalls'
+import { arc, type At, type Change, type Rgb, traceMaterial } from './trace'
 
 const GOLD: Rgb = [1.35, 0.8, 0.3], ICE: Rgb = [0.62, 0.86, 1.25], WHITE: Rgb = [1.15, 1.05, 0.88], RED: Rgb = [1.6, 0.12, 0.07], GREEN: Rgb = [0.12, 1.0, 0.28]
 const dim = (c: Rgb, by: number): Rgb => [c[0] * by, c[1] * by, c[2] * by]
@@ -28,10 +30,8 @@ type Place = readonly [x: number, z: number, turn: number]
 /** A frame to draw a street's ornament in: metres across it, up, and along it. */
 type Frame = (across: number, up: number, on?: number) => At
 
-const PIECE = 128
 export function buildFestival({ light, trees }: CityData, paths: Path[], terrain: Terrain, materials: Materials, small = false): THREE.Group {
-  // In smaller pieces for a telephone, whose picture is so narrow that most of a larger one falls outside of it.
-  const group = new THREE.Group(), trace = new Trace(small ? PIECE : undefined)
+  const group = new THREE.Group(), trace = new Garlands()
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }, hung = new Set<string>()
   let count = 0
   for (const path of paths) {
@@ -91,36 +91,58 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
   return group
 
   /** Gran Vía: three lobes that overlap, the middle one of ice and the outer ones of gold, each of three lines, and globes hung in them. */
-  function scallops(at: Frame, width: number, seed: number): void {
+  function scallops(at: Frame, width: number, seed: number): void { trace.either(at(0, 8), () => lobes(at, width, seed, false), () => lobes(at, width, seed, true)) }
+  /** `plain`: two lines where there are three, half as many stretches in each, and all the light of the three. */
+  function lobes(at: Frame, width: number, seed: number, plain: boolean): void {
     const w = Math.min(width, 27), base = 7.6, a = at(0, 0), b = at(1, 0), across = [b[0] - a[0], b[2] - a[2]] as const
     cable(at, width, base)
     for (const [t, r, colour] of [[-0.31 * w, 0.19 * w, GOLD], [0.31 * w, 0.19 * w, GOLD], [0, 0.235 * w, ICE]] as const) {
       const lobe = at(t, base), wave: Change = { to: dim(colour, 0.5), pace: 1.1, phase: seed * 0.9 + t, edge: 0.5 }
-      for (const inner of [0, 0.62, 1.24]) if (r > inner + 1) trace.path(arc(lobe, across, r - inner, 0, Math.PI, 12), dim(colour, inner ? 0.75 : 1.1), 0.34, () => wave)
+      if (plain) { for (const inner of [0.2, 1.04]) if (r > inner + 1) trace.path(arc(lobe, across, r - inner, 0, Math.PI, 6), dim(colour, 1.32), 0.34, () => ({ ...wave, to: dim(colour, 0.76) })) }
+      else for (const inner of [0, 0.62, 1.24]) if (r > inner + 1) trace.path(arc(lobe, across, r - inner, 0, Math.PI, 12), dim(colour, inner ? 0.75 : 1.1), 0.34, () => wave)
     }
     const big = seed % 2 ? 1 : -1
-    globe(at(0.31 * w * big, base + 1.5), 0.95, GOLD)
-    globe(at(-0.31 * w * big, base + 1.4), 0.55, WHITE)
-    globe(at(0, base + 2.1), 0.7, ICE)
+    globe(at(0.31 * w * big, base + 1.5), 0.95, GOLD, plain)
+    globe(at(-0.31 * w * big, base + 1.4), 0.55, WHITE, plain)
+    globe(at(0, base + 2.1), 0.7, ICE, plain)
   }
-  function globe([x, y, z]: At, r: number, colour: Rgb): void {
+  function globe([x, y, z]: At, r: number, colour: Rgb, plain = false): void {
+    if (plain) {
+      // As much light on fewer lines: what the three circles and the glow inside add up to.
+      const rings = r > 0.6 ? 2 : 1, much = (0.926 + 0.252 * r) / (0.295 * rings)
+      for (let k = 0; k < rings; k += 1) trace.path(arc([x, y, z], [Math.cos(0.6 + (k * Math.PI) / 2), Math.sin(0.6 + (k * Math.PI) / 2)], r, 0, Math.PI * 2, 6), dim(colour, much / 1.2), 0.216)
+      return
+    }
     for (let k = 0; k < 3; k += 1) trace.path(arc([x, y, z], [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)], r, 0, Math.PI * 2, 8), colour, 0.18)
     trace.dot([x, y, z], dim(colour, 0.7), r * 2.4)
   }
   /** The other avenues: two arcs of gold, one of ice between them and a star. */
   function arches(at: Frame, width: number, seed: number): void {
-    const n = 12, bow = (rise: number, base: number): At[] => Array.from({ length: n + 1 }, (_, i) => { const a = (Math.PI * i) / n; return at(-Math.cos(a) * width * 0.5, base + Math.sin(a) * rise) })
+    trace.either(at(0, 8), () => bows(at, width, seed, 12), () => bows(at, width, seed, 7))
+  }
+  function bows(at: Frame, width: number, seed: number, n: number): void {
+    const bow = (rise: number, base: number): At[] => Array.from({ length: n + 1 }, (_, i) => { const a = (Math.PI * i) / n; return at(-Math.cos(a) * width * 0.5, base + Math.sin(a) * rise) })
     trace.path(bow(2.6, 7.4), GOLD, 0.34)
     trace.path(bow(1.8, 7.4), ICE, 0.26, (i) => ({ to: dim(ICE, 0.35), pace: 1.8, phase: i * 1.6, edge: 0.4 }))
     star(at, 0, 8.4, Math.min(1.3, width * 0.13), seed % 2 ? RED : WHITE)
   }
-  function star(at: Frame, t: number, y: number, r: number, colour: Rgb): void {
+  function star(at: Frame, t: number, y: number, r: number, colour: Rgb, plain = false): void {
+    if (plain) {
+      for (let i = 0; i < 3; i += 1) { const a = Math.PI / 2 + (i * Math.PI) / 3, c = Math.cos(a) * r * 0.85, s = Math.sin(a) * r * 0.85; trace.line(at(t - c, y - s), at(t + c, y + s), dim(colour, 1.38 + 0.45 * r), 0.2) }
+      return
+    }
     trace.path(Array.from({ length: 11 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / 5, reach = i % 2 ? r * 0.42 : r; return at(t + Math.cos(a) * reach, y + Math.sin(a) * reach) }), colour, 0.2)
     trace.dot(at(t, y), dim(colour, 0.7), r * 1.7)
   }
   function cable(at: Frame, width: number, y: number): void { trace.line(at(-width / 2, y), at(width / 2, y), dim(WHITE, 0.4), 0.12) }
   /** A chandelier of light: two crowns, the ribs that join them and drops under the lower one. */
-  function chandelier([x, y, z]: At, size: number): void {
+  function chandelier(at: At, size: number): void { trace.either(at, () => crowned(at, size), () => hinted(at, size)) }
+  function hinted([x, y, z]: At, size: number): void {
+    const low: At[] = Array.from({ length: 9 }, (_, i) => [x + Math.cos((i / 8) * Math.PI * 2) * 1.55 * size, y - 2 * size, z + Math.sin((i / 8) * Math.PI * 2) * 1.55 * size])
+    trace.path(low, dim(GOLD, 1.42), 0.26)
+    for (const i of [0, 2, 4, 6]) { trace.line(low[i]!, [x, y, z], dim(GOLD, 1.42), 0.18); trace.line(low[i]!, [x, y - 2.9 * size, z], dim(GOLD, 1.3), 0.16) }
+  }
+  function crowned([x, y, z]: At, size: number): void {
     const ring = (r: number, h: number, n: number): At[] => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r * size, y + h * size, z + Math.sin((i / n) * Math.PI * 2) * r * size])
     const low = ring(1.55, -2, 12), high = ring(0.8, -1, 6)
     trace.path(low, GOLD, 0.26)
@@ -134,28 +156,39 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     }
   }
   /** Platería: a ribbon of ice wound across the street, and stars among its turns. */
-  function ribbon(at: Frame, width: number): void {
-    const n = Math.max(16, Math.round(width * 4)), turns = Math.max(2, Math.round(width / 2.6))
+  function ribbon(at: Frame, width: number): void { const turns = Math.max(2, Math.round(width / 2.6)); trace.either(at(0, 6.4), () => wound(at, width, turns, Math.max(16, Math.round(width * 4)), false), () => wound(at, width, turns, turns * 6, true)) }
+  function wound(at: Frame, width: number, turns: number, n: number, plain: boolean): void {
     for (const side of [0, Math.PI]) {
-      trace.path(Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * turns * Math.PI * 2 + side; return at((i / n - 0.5) * width, 6.4 + Math.sin(a) * 0.8, Math.cos(a) * 0.8) }), side ? dim(ICE, 0.45) : ICE, 0.24, (i) => ({ to: dim(ICE, side ? 0.2 : 0.4), pace: 1.5, phase: -i * 0.35, edge: 0.5 }))
+      trace.path(Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * turns * Math.PI * 2 + side; return at((i / n - 0.5) * width, 6.4 + Math.sin(a) * 0.8, Math.cos(a) * 0.8) }), side ? dim(ICE, 0.45) : ICE, 0.24, (i) => ({ to: dim(ICE, side ? 0.2 : 0.4), pace: 1.5, phase: -(plain ? (i / n) * Math.max(16, Math.round(width * 4)) : i) * 0.35, edge: 0.5 }))
     }
-    star(at, -width * 0.24, 6.1, 0.55, GOLD)
-    star(at, width * 0.2, 6.9, 0.45, WHITE)
+    star(at, -width * 0.24, 6.1, 0.55, GOLD, plain)
+    star(at, width * 0.2, 6.9, 0.45, WHITE, plain)
   }
   function garland(at: Frame, width: number, colours: readonly Rgb[]): void {
     const n = Math.max(6, Math.round(width / 0.8)), sag = (i: number): At => at((i / n - 0.5) * width, 6.6 - Math.sin((Math.PI * i) / n))
-    trace.path(Array.from({ length: n + 1 }, (_, i) => sag(i)), dim(GOLD, 0.35), 0.14)
-    for (let i = 0; i <= n; i += 1) trace.dot(sag(i), colours[i % colours.length]!, 0.75)
-    star(at, 0, 6.5, 0.6, GOLD)
+    trace.either(at(0, 6.5), () => {
+      trace.path(Array.from({ length: n + 1 }, (_, i) => sag(i)), dim(GOLD, 0.35), 0.14)
+      for (let i = 0; i <= n; i += 1) trace.dot(sag(i), colours[i % colours.length]!, 0.75)
+      star(at, 0, 6.5, 0.6, GOLD)
+    }, () => {
+      for (let i = 0; i <= n; i += 1) trace.dot(sag(i), dim(colours[i % colours.length]!, 1.25), 0.75)
+      star(at, 0, 6.5, 0.6, GOLD, true)
+    })
   }
   function curtain(at: Frame, width: number, seed: number): void {
     const n = Math.max(6, Math.round(width / 0.7)), top = (i: number): number => 6.8 - 0.8 * Math.sin((Math.PI * i) / n)
-    trace.path(Array.from({ length: n + 1 }, (_, i) => at((i / n - 0.5) * width, top(i))), dim(WHITE, 0.5), 0.14)
-    for (let i = 0; i <= n; i += 1) {
-      const t = (i / n - 0.5) * width, drop = 0.5 + 0.9 * Math.abs(Math.sin(i * 2.3 + seed))
-      trace.line(at(t, top(i)), at(t, top(i) - drop), ICE, 0.18, { to: dim(ICE, 0.4), pace: 1.7, phase: i * 2.1, edge: 0.4 })
-      trace.dot(at(t, top(i) - drop), WHITE, 0.5)
+    const drops = (colour: Rgb, to: Rgb, bulbs: boolean): void => {
+      for (let i = 0; i <= n; i += 1) {
+        const t = (i / n - 0.5) * width, drop = 0.5 + 0.9 * Math.abs(Math.sin(i * 2.3 + seed))
+        trace.line(at(t, top(i)), at(t, top(i) - drop), colour, 0.18, { to, pace: 1.7, phase: i * 2.1, edge: 0.4 })
+        if (bulbs) trace.dot(at(t, top(i) - drop), WHITE, 0.5)
+      }
     }
+    trace.either(at(0, 6.4), () => {
+      trace.path(Array.from({ length: n + 1 }, (_, i) => at((i / n - 0.5) * width, top(i))), dim(WHITE, 0.5), 0.14)
+      drops(ICE, dim(ICE, 0.4), true)
+      // From afar the wire and the lamps at the ends are only a whiter drop.
+    }, () => drops([1.33, 1.51, 1.8], [0.96, 0.99, 1.05], false))
   }
   /** A skirt of golden wires, white wings and a trumpet to the sky. */
   function angel(x: number, z: number, h: number, side: number): void {
@@ -180,6 +213,13 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     const mesh = new THREE.InstancedMesh(geometry, materials.prop, places.length), matrix = new THREE.Matrix4()
     places.forEach(([x, z, turn], i) => mesh.setMatrixAt(i, matrix.makeRotationY(turn).setPosition(x, 0, z)))
     mesh.matrixAutoUpdate = false
+    // From afar, only what is broader than a point of the screen there.
+    const far = [500, 230] as const, broad = thinLast(geometry, [0.32, 0.15]).reverse(), eye = new THREE.Vector3()
+    mesh.computeBoundingSphere()
+    mesh.onBeforeRender = (_renderer, _scene, camera) => {
+      const away = ((eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(mesh.boundingSphere!.center) - mesh.boundingSphere!.radius) * 2.36) / camera.projectionMatrix.elements[5]!, k = far.findIndex((metres) => away > metres)
+      geometry.setDrawRange(0, k < 0 ? Infinity : broad[k]!)
+    }
     group.add(mesh)
   }
 

@@ -104,6 +104,11 @@ function paintPicture(face: string, small: boolean): THREE.CanvasTexture {
 let sheet: Promise<THREE.CanvasTexture> | null = null
 /** Painted once, for the two of them. */
 export const sharedSheet = (small: boolean): Promise<THREE.CanvasTexture> => (sheet ??= siteType().then(({ display }) => paintPicture(display, small)))
+/** The next city paints its own: a picture kept here keeps with it every card it was ever on, and everything that was on them. */
+export const dropSheet = (): void => {
+  void sheet?.then((texture) => texture.dispose(), () => {})
+  sheet = null
+}
 
 /** The far wall of each room, by the light of its own lamps. */
 function furnish(pen: Pen): void {
@@ -395,6 +400,7 @@ export async function buildOffice({ data, shared, still, small }: ExtraHost): Pr
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }))
   object.name = 'office'
+  object.material.addEventListener('dispose', dropSheet)
   object.matrixAutoUpdate = false
   // On the snow of the pavement, and on whatever stands near.
   spill(data.light, [AX + UX * 4 - UZ * 2.4, AZ + UZ * 4 + UX * 2.4], 9, [0.012, 0.075, 0.85])

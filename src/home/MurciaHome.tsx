@@ -22,6 +22,7 @@ import { prefersReducedMotion } from '../platform/motionPreference'
 import type { Act } from '../city/venues/theatreCue'
 import { staged } from './acts'
 import { createAgain } from './again'
+import { watchRest } from './rest'
 import { inOrder, withFigures } from './clientFigures'
 import { CREDITS } from './credits'
 import { SCOOTER } from './homeScene'
@@ -64,6 +65,8 @@ export function MurciaHome() {
   const [failed, setFailed] = useState(false)
   /** Which canvas this is: each one gets a go when the graphics card lets go of the one before. */
   const [attempt, setAttempt] = useState(0)
+  /** Nobody has looked for a good while: there is no canvas, and nothing on the card. */
+  const [asleep, setAsleep] = useState(false)
   const [again] = useState(() => createAgain(document))
   const [riding, setRiding] = useState(false)
   const [boarding, setBoarding] = useState(false)
@@ -156,6 +159,8 @@ export function MurciaHome() {
       canvas.removeEventListener('webglcontextlost', lost)
       curtain.dispose()
       city?.dispose()
+      // What it was drawn on is let go of when the browser gets round to it, and until then it is as large as the window.
+      canvas.width = canvas.height = 1
       setLoaded(null)
     }
     // `attempt` always comes with a canvas of its own.
@@ -163,6 +168,19 @@ export function MurciaHome() {
 
   const city = loaded?.city ?? null
   const busy = open !== null || contactOpen || legalDoc !== null || menu !== 'closed'
+
+  useEffect(() => {
+    if (!city) return
+    // Without its canvas the city is taken down like any other time.
+    return watchRest(document, () => { setVisit(null); setNear(false); setRiding(false); setAsleep(true) })
+  }, [city])
+  useEffect(() => {
+    if (!asleep || blogOpen) return
+    const wake = (): void => { if (!document.hidden) { setAsleep(false); setAttempt((goes) => goes + 1) } }
+    wake()
+    document.addEventListener('visibilitychange', wake)
+    return () => document.removeEventListener('visibilitychange', wake)
+  }, [asleep, blogOpen])
 
   // `?medir`: how it goes on this device, in a corner of it.
   useEffect(() => {
@@ -286,7 +304,7 @@ export function MurciaHome() {
             <div className="home-city" data-ready={loaded !== null} data-riding={riding}>
               <div ref={poster} className="home-city__poster"><div className="home-city__dusk" /><Wait /></div>
               {!loaded && !failed && <div className="home-said" role="progressbar" aria-label="Cargando Murcia" aria-valuemin={0} aria-valuemax={100} />}
-              <canvas key={attempt} ref={setCanvas} className="home-city__canvas" tabIndex={-1} aria-label="Murcia en Navidad, vista en tres dimensiones" />
+              {!asleep && <canvas key={attempt} ref={setCanvas} className="home-city__canvas" tabIndex={-1} aria-label="Murcia en Navidad, vista en tres dimensiones" />}
             </div>
           </SiteMenuStage>
 

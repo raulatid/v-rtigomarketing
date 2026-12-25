@@ -5,6 +5,7 @@
  * and the show of the cases (`arena.ts`) stands on its measures.
  */
 import { type Flood, type Mason, paint, type Paint, type Point } from '../landmarks/mason'
+import { halfway } from '../landmarks/publicKit'
 
 /** Metres. Angles run from east to south, like the plans. */
 export const RING = { x: 527.9, z: -105.5, sand: 0.25, boards: 26, wall: 28.1, gallery: 41.9, back: 46.6, roof: 15.25 } as const
@@ -110,41 +111,50 @@ function side(m: Mason, i: number, angle: number): void {
   // A gate and its jambs take their whole side.
   if (!door && !pens) {
     strip(RING.wall, S, RING.wall, SEAT0, OCHRE, L, R, [0.6, 0.6, 1, 1])
-    strip(RING.wall, SEAT0, ROW0, SEAT0, STEP)
-    for (const [y, tall, p] of [[2.34, 0.16, BOARDS], [2.5, 0.2, YELLOW], [2.7, 0.16, BOARDS]] as const) strip(RING.wall + 0.05, y, RING.wall + 0.05, y + tall, p)
+    halfway(m, () => strip(RING.wall, SEAT0, ROW0, SEAT0, STEP))
+    for (const [y, tall, p] of [[2.34, 0.16, BOARDS], [2.5, 0.2, YELLOW], [2.7, 0.16, BOARDS]] as const) halfway(m, () => strip(RING.wall + 0.05, y, RING.wall + 0.05, y + tall, p))
   }
   solid(m, -edge(RING.wall) - 0.05, -edge(RING.wall) + 0.05, SEAT0, 2.98, flat(RING.wall) - 0.1, flat(RING.wall) + 0.02, BOARDS)
 
   // --- Stands -----------------------------------------------------------------------------------------------------------------
   // Swept by whoever clears them: a normal halfway up keeps the snow in patches.
   const swept: Local = [0, 0.69, 0.724]
-  for (let k = 0; k <= ROWS; k += 1) {
-    const y = seat(k), r = row(k), under = cuts.some((c) => k > c.k0 && k <= c.k1), over = cuts.some((c) => k >= c.k0 && k < c.k1)
-    const half = cuts.find((c) => k >= c.k0 && k <= c.k1)?.u1 ?? 0
-    m.flood = lamp(0.95, 0.72, 0.45, y - 0.7)
-    const body = shady && k > 0 ? SEAT : STONE
-    const split = (hole: boolean): (readonly [number, number])[] => {
-      const inner = aisle ? 0.6 : hole ? half : 0
-      return inner ? [[L, -inner], [inner, R]] : [[L, R]]
-    }
-    if (k > 0) for (const [u0, u1] of split(under)) strip(r, y - RISE, r, y, body, u0, u1, [0.55, 0.55, 1, 1])
-    if (k === ROWS) { strip(r, y, RING.gallery + 0.22, y, STEP); if (aisle) strip(r, y - RISE / 2, r, y, STEP, -0.6, 0.6); break }
-    for (const [u0, u1] of split(over)) {
-      // The seat, and behind it where the feet of the next row go.
-      strip(r, y, r + 0.46, y, shady ? SEAT : STONE, u0, u1, 1, swept)
-      strip(r + 0.46, y, r + TREAD, y, STONE, u0, u1, [0.9, 0.9, 0.5, 0.5])
-    }
-    if (!aisle) continue
-    if (k > 0) strip(r, y - RISE / 2, r, y, STEP, -0.6, 0.6, 0.8)
-    strip(r, y, r + TREAD / 2, y, STEP, -0.6, 0.6, 0.9, swept)
-    strip(r + TREAD / 2, y, r + TREAD / 2, y + RISE / 2, STEP, -0.6, 0.6, 0.8)
-    strip(r + TREAD / 2, y + RISE / 2, r + TREAD, y + RISE / 2, STEP, -0.6, 0.6, 0.9, swept)
-    for (const u of [-0.6, 0.6]) m.quad(at(r + TREAD / 2, y, u), at(r + TREAD, y, u), at(r + TREAD, y + RISE / 2, u), at(r + TREAD / 2, y + RISE / 2, u), STEP, 0.5, 0.6)
+  // From the other side of the river the rows are one slope: it lies under them, and they over it for whoever comes nearer.
+  const gap = cuts[0]?.u1
+  for (const [k0, k1] of [[1, ROWS / 2], [ROWS / 2, ROWS]] as const) {
+    m.flood = lamp(0.95, 0.72, 0.45, seat((k0 + k1) / 2) - 0.7)
+    for (const [u0, u1] of gap ? [[L, -gap - 0.3], [gap + 0.3, R]] as const : [[L, R]] as const) strip(row(k0) + 0.15, seat(k0 - 1), row(k1) + 0.15, seat(k1 - 1), shady ? SEAT : STONE, u0, u1, 0.8, swept)
   }
-  if (aisle) for (const u of [-0.62]) {
-    for (let k = 1; k < ROWS; k += 3) { const [v, , d] = at(row(k), 0, u); solid(m, v - 0.025, v + 0.025, seat(k), seat(k) + 0.95, d - 0.025, d + 0.025, BOARDS) }
-    m.quad(at(row(1), seat(1) + 0.9, u), at(row(13), seat(13) + 0.9, u), at(row(13), seat(13) + 0.97, u), at(row(1), seat(1) + 0.97, u), BOARDS)
+  const stands = (): void => {
+    for (let k = 0; k <= ROWS; k += 1) {
+      const y = seat(k), r = row(k), under = cuts.some((c) => k > c.k0 && k <= c.k1), over = cuts.some((c) => k >= c.k0 && k < c.k1)
+      const half = cuts.find((c) => k >= c.k0 && k <= c.k1)?.u1 ?? 0
+      m.flood = lamp(0.95, 0.72, 0.45, y - 0.7)
+      const body = shady && k > 0 ? SEAT : STONE
+      const split = (hole: boolean): (readonly [number, number])[] => {
+        const inner = aisle ? 0.6 : hole ? half : 0
+        return inner ? [[L, -inner], [inner, R]] : [[L, R]]
+      }
+      if (k > 0) for (const [u0, u1] of split(under)) strip(r, y - RISE, r, y, body, u0, u1, [0.55, 0.55, 1, 1])
+      if (k === ROWS) { strip(r, y, RING.gallery + 0.22, y, STEP); if (aisle) strip(r, y - RISE / 2, r, y, STEP, -0.6, 0.6); break }
+      for (const [u0, u1] of split(over)) {
+        // The seat, and behind it where the feet of the next row go.
+        strip(r, y, r + 0.46, y, shady ? SEAT : STONE, u0, u1, 1, swept)
+        strip(r + 0.46, y, r + TREAD, y, STONE, u0, u1, [0.9, 0.9, 0.5, 0.5])
+      }
+      if (!aisle) continue
+      if (k > 0) strip(r, y - RISE / 2, r, y, STEP, -0.6, 0.6, 0.8)
+      strip(r, y, r + TREAD / 2, y, STEP, -0.6, 0.6, 0.9, swept)
+      strip(r + TREAD / 2, y, r + TREAD / 2, y + RISE / 2, STEP, -0.6, 0.6, 0.8)
+      strip(r + TREAD / 2, y + RISE / 2, r + TREAD, y + RISE / 2, STEP, -0.6, 0.6, 0.9, swept)
+      for (const u of [-0.6, 0.6]) m.quad(at(r + TREAD / 2, y, u), at(r + TREAD, y, u), at(r + TREAD, y + RISE / 2, u), at(r + TREAD / 2, y + RISE / 2, u), STEP, 0.5, 0.6)
+    }
+    if (aisle) for (const u of [-0.62]) {
+      for (let k = 1; k < ROWS; k += 3) { const [v, , d] = at(row(k), 0, u); solid(m, v - 0.025, v + 0.025, seat(k), seat(k) + 0.95, d - 0.025, d + 0.025, BOARDS) }
+      m.quad(at(row(1), seat(1) + 0.9, u), at(row(13), seat(13) + 0.9, u), at(row(13), seat(13) + 0.97, u), at(row(1), seat(1) + 0.97, u), BOARDS)
+    }
   }
+  halfway(m, stands)
   for (const cut of cuts) hollow(m, at, cut, cut.k0 === 0)
 
   // --- The two galleries -----------------------------------------------------------------------------------------------------
@@ -152,16 +162,17 @@ function side(m: Mason, i: number, angle: number): void {
   for (const [y, top] of [[LOWER, UPPER - 0.4], [UPPER, 14.2]] as const) {
     m.flood = lamp(0.8, 0.56, 0.32, y - 0.2)
     // Its benches, and the wall behind them with its doors.
-    for (let k = 0; k < 3; k += 1) {
+    strip(g + 1.2, y, g + 4.1, y + 1.2, PLANKS, L, R, 0.6, [0, 0.4, 0.917])
+    halfway(m, () => { for (let k = 0; k < 3; k += 1) {
       const r = g + 1.1 + k * 0.95, high = y + 0.42 * (k + 1)
       strip(r, high - 0.42, r, high, PLANKS, L, R, [0.4, 0.4, 0.9, 0.9])
       strip(r, high, r + 0.95, high, PLANKS, L, R, 0.7, [0, 0.4, 0.917])
-    }
+    } })
     // Floor and ceiling begin where the beam ends, and the stands.
     strip(g + 0.22, y, g + 1.1, y, STEP, L, R, 0.7, [0, 0.4, 0.917])
     const w = edge(back)
     m.wall(-w, w, y + 1.26, top, flat(back), BACK, i % 2 ? [{ u: 0, y0: y + 1.26, y1: top - 0.4, w: 1.1, back: DARK, joinery: null, depth: 0.4 }] : [])
-    strip(g + 0.22, top, back, top, PLANKS, L, R, 0.75, [0, -0.5, 0.866])
+    halfway(m, () => strip(g + 0.22, top, back, top, PLANKS, L, R, 0.75, [0, -0.5, 0.866]))
     m.box(-0.13, 0.13, top - 0.14, top - 0.06, flat(g + 2.3) - 0.13, flat(g + 2.3) + 0.13, BULB)
   }
   // Columns at every joint, slim, with their white capitals and the bracket over them.
@@ -176,14 +187,13 @@ function side(m: Mason, i: number, angle: number): void {
   const f = flat(g + 0.12), w = edge(g + 0.12), spring = UPPER + 2.27
   // The floor's beam, the rails and, over the upper one, iron arches with their open work.
   m.box(-w, w, UPPER - 0.4, UPPER, f - 0.1, f + 0.12, OCHRE)
-  m.panel(-w, w, UPPER, UPPER + 0.95, f + 0.08, PALE_IRON)
+  halfway(m, () => { m.panel(-w, w, UPPER, UPPER + 0.95, f + 0.08, PALE_IRON); m.panel(-w, w, LOWER, LOWER + 0.9, f + 0.1, PALE_IRON) })
   m.box(-w, w, UPPER + 0.95, UPPER + 1.01, f + 0.05, f + 0.11, COLUMN)
-  m.panel(-w, w, LOWER, LOWER + 0.9, f + 0.1, PALE_IRON)
   m.box(-w, w, LOWER + 0.9, LOWER + 0.96, f + 0.07, f + 0.13, BOARDS)
   m.arch(0, spring, w - 0.1, 0.62, 0.1, f - 0.04, f + 0.05, COLUMN, 8)
   for (let k = 0; k < 8; k += 1) {
     const [p, q] = [k, k + 1].map((n) => { const a = Math.PI * (1 - n / 8); return [Math.cos(a) * (w - 0.02), spring + Math.sin(a) * 0.72] }) as [[number, number], [number, number]]
-    m.quad([p[0], p[1], f], [q[0], q[1], f], [q[0], 14.2, f], [p[0], 14.2, f], IRON)
+    halfway(m, () => m.quad([p[0], p[1], f], [q[0], q[1], f], [q[0], 14.2, f], [p[0], 14.2, f], IRON))
   }
   // --- The roof's olive edge, over which only the snow and the sky are seen ------------------------------------------------
   m.flood = lamp(0.62, 0.52, 0.32, 13.4)
@@ -198,11 +208,12 @@ function side(m: Mason, i: number, angle: number): void {
 function box(m: Mason, w: number, f: number, middle: boolean): void {
   m.flood = lamp(1.5, 1.1, 0.7, UPPER - 0.3)
   const folds = 14
-  for (let k = 0; k < folds; k += 1) {
+  m.panel(-w, w, UPPER - 0.5, UPPER + 1, f + 0.14, VELVET)
+  halfway(m, () => { for (let k = 0; k < folds; k += 1) {
     const a = -w + (k * 2 * w) / folds, b = a + (2 * w) / folds, da = f + 0.16 + 0.05 * (k % 2), db = f + 0.16 + 0.05 * ((k + 1) % 2)
     m.quad([a, UPPER - 0.55, da + 0.06], [b, UPPER - 0.55, db + 0.06], [b, UPPER + 1.04, db], [a, UPPER + 1.04, da], VELVET, 0.5, 1)
     m.quad([a, UPPER - 0.55, da + 0.07], [b, UPPER - 0.55, db + 0.07], [b, UPPER - 0.4, db + 0.065], [a, UPPER - 0.4, da + 0.065], GOLD, 0.5, 1)
-  }
+  } })
   if (!middle) return
   for (const s of [-1, 1]) for (let k = 0; k < 4; k += 1) {
     const top = s * (w - 0.1 - k * 0.24), foot = s * (w - 0.1 - k * 0.1)

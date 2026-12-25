@@ -6,20 +6,23 @@
  * and the fireflies that are really there, from the 12th of December.
  */
 import * as THREE from 'three'
+import type { Garlands } from './garlands'
 import { DYKE, DYKE_LINE, glorietaAt } from './grounds'
 import type { Materials } from './materials'
 import { Crowd } from './nearField'
 import type { Terrain } from './paths'
 import { ball, box, part, rod, seeded, weld } from './shape'
 import { spill } from './spill'
-import { CLOTHS, eavesOf, raiseCrowd, raiseHeap, raiseStalls, raiseWares, type Shape, type Stall, type Stander, TINT, type Trade } from './stalls'
-import { type At, type Rgb, strand, type Trace } from './trace'
+import { CLOTHS, eavesOf, raiseCrowd, raiseHeap, raiseStalls, raiseWares, type Shape, type Stall, type Stander, thinLast, TINT, type Trade } from './stalls'
+import { type At, type Rgb, strand } from './trace'
 
 const GOLD: Rgb = [1.35, 0.8, 0.3], WARM: Rgb = [0.8, 0.66, 0.44]
 const TRADES: readonly Trade[] = ['toys', 'clay', 'baubles', 'sweets', 'wool', 'candles', 'flowers', 'wicker']
 /** From how far a jar on a counter is worth its shape, is still something, and a person. */
 const JAR_REACH = 34, SHELF_REACH = 60, WARES_REACH = 190, CROWD_REACH = 430
 const FACELESS = 130
+/** From how far a stall is its boards and its roof, and a person a coat with a head, through the lens of the first picture. */
+const BOARDS_REACH = 230, COAT_REACH = 200, LENS = 2.36, THIN = 0.15
 /** Under this, and as near as that, there are the ones of `crowds.ts`, that walk. */
 const STREET = 45, NEAR = 90
 /** Whether they are out: whoever has only flown has not fetched them, and then these stay. */
@@ -27,7 +30,7 @@ export const walkers = { out: false }
 
 const ground = ([x, , z]: At): [number, number] => [x, z]
 
-export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array, trees: Float32Array, terrain: Terrain, materials: Materials, small = false): void {
+export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Array, trees: Float32Array, terrain: Terrain, materials: Materials, small = false): void {
   const random = seeded(1224), trunks: number[] = []
   for (let i = 0; i < trees.length; i += 4) if (trees[i]! > -900 && trees[i]! < -90 && trees[i + 1]! > 90 && trees[i + 1]! < 320) trunks.push(trees[i]!, trees[i + 1]!)
   const stands: Stall[] = [], heaps = new Crowd(raiseHeap(), materials.prop, 64, true), trays = new Map<Trade, Crowd>(), dealt = new THREE.Vector3(Infinity, 0, 0)
@@ -38,7 +41,7 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
   malecon()
 
   /** Everything of one market: its stalls in one piece, their wares in another, and its people. */
-  function market(stalls: readonly Stall[], strollers: readonly Stander[], seed: number): void {
+  function market(stalls: readonly Stall[], strollers: readonly Stander[], seed: number, also: THREE.BufferGeometry): void {
     const people: Stander[] = [...strollers]
     for (const stall of stalls) {
       const { x, z, turn, shape, y = 0 } = stall, c = Math.cos(turn), s = Math.sin(turn), half = shape === 'fryer' ? 2.6 : shape === 'chestnuts' ? 0.7 : 1.5
@@ -55,9 +58,10 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
       for (const u of half > 2 ? [-1.5, 0, 1.5] : [0]) { const spot = at(u, 0, 2.3); terrain.counters.push(spot[0], spot[2], turn + Math.PI) }
       for (let u = -half; u <= half; u += 0.5) for (let d = -1; d <= 1.5; d += 0.5) { const spot = at(u, 0, d); terrain.block(spot[0], spot[2]) }
     }
-    const shell = put(raiseStalls(stalls, seed, 'shell')), { center, radius } = shell.geometry.boundingSphere ?? (shell.geometry.computeBoundingSphere(), shell.geometry.boundingSphere!)
+    const stood = weld([raiseStalls(stalls, seed, 'shell'), also]), broad = thinLast(stood, [THIN])[0]!, shell = put(stood), { center, radius } = shell.geometry.boundingSphere ?? (shell.geometry.computeBoundingSphere(), shell.geometry.boundingSphere!)
     let stocked = false
-    shell.onBeforeRender = (_renderer, _scene, { position }) => {
+    shell.onBeforeRender = (_renderer, _scene, { position, projectionMatrix }) => {
+      stood.setDrawRange(0, position.distanceTo(center) - radius > lens(BOARDS_REACH, projectionMatrix) ? broad : Infinity)
       deal(position)
       if (stocked || position.y < 0 || position.distanceTo(center) - radius > SHELF_REACH) return
       stocked = true
@@ -66,8 +70,10 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
     stands.push(...stalls.filter(({ shape }) => shape !== 'fryer' && shape !== 'chestnuts'))
     if (!people.length) return
     // On a telephone one in three is enough of a crowd from where nobody has a face, so those three thirds go one after another.
-    const some = small ? [0, 1, 2].flatMap((k) => people.filter((_, i) => i % 3 === k)) : people, crowd = raiseCrowd(some, seed), third = Math.floor((crowd.index?.count ?? crowd.getAttribute('position').count) / 9) * 3
-    put(crowd, (eye, far) => (!walkers.out || eye.y > STREET || far > NEAR) && far < CROWD_REACH && (small && far > FACELESS ? third : true))
+    const some = small ? [0, 1, 2].flatMap((k) => people.filter((_, i) => i % 3 === k)) : people, out = (eye: THREE.Vector3, far: number): boolean => (!walkers.out || eye.y > STREET || far > NEAR) && far < CROWD_REACH
+    const crowd = raiseCrowd(some, seed), coats = raiseCrowd(small ? some.slice(0, Math.ceil(some.length / 3)) : some, seed, true), third = Math.floor(crowd.getAttribute('position').count / 9) * 3
+    put(crowd, (eye, far, plain) => out(eye, far) && !plain && (small && far > FACELESS ? third : true))
+    put(coats, (eye, far, plain) => out(eye, far) && plain)
   }
   /** What is for sale, whole on the counters at hand and as a heap on the others. The river's eye, under the ground, does not count. */
   function deal(eye: THREE.Vector3): void {
@@ -94,7 +100,8 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
     heaps.finish()
     for (const tray of trays.values()) tray.finish()
   }
-  function put(geometry: THREE.BufferGeometry, shows?: (eye: THREE.Vector3, far: number) => boolean | number): THREE.InstancedMesh {
+  function lens(metres: number, { elements }: THREE.Matrix4): number { return (metres * elements[5]!) / LENS }
+  function put(geometry: THREE.BufferGeometry, shows?: (eye: THREE.Vector3, far: number, plain: boolean) => boolean | number): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, materials.prop, 1)
     mesh.setMatrixAt(0, new THREE.Matrix4())
     mesh.matrixAutoUpdate = false
@@ -102,7 +109,7 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
       geometry.computeBoundingSphere()
       const { center, radius } = geometry.boundingSphere!
       mesh.onBeforeRender = (_renderer, _scene, camera) => {
-        const shown = shows(camera.position, Math.max(0, camera.position.distanceTo(center) - radius))
+        const far = Math.max(0, camera.position.distanceTo(center) - radius), shown = shows(camera.position, far, far > lens(COAT_REACH, camera.projectionMatrix))
         geometry.setDrawRange(0, shown === true ? Infinity : +shown)
       }
     }
@@ -129,20 +136,18 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
     for (let i = 0; i < 5; i += 1) add(15.2 + i * 4.6, -4.2, south + Math.PI, (['cross', 'awning', 'chalet', 'marquee', 'chalet'] as const)[i]!, TRADES[(i * 5 + 2) % 8]!, i % 2 ? CLOTHS.pine : CLOTHS.red)
     add(9.6, 11.4, south - 0.5, 'chestnuts', 'sweets', CLOTHS.pine)
     add(-9.4, 11.2, south + 0.4, 'chestnuts', 'sweets')
-    market(stalls, strollers(84, () => { const u = -56 + random() * 116, front = random() < 0.55, [x, z] = glorietaAt(u, front ? 11.2 + random() * 1.8 : -8.6 + random() * 3); return [x, z, Math.PI / 2 - 0.083, 0] }), 31)
     // The carpet before them, and lamps from side to side over it.
     const carpet = (u: number, d: number, long: number): THREE.BufferGeometry => { const [x, z] = glorietaAt(u, d); return part(box(long, 0.04, 1.7), [0.15, 0.008, 0.012], { at: [x, 0.17, z], turn: [0, -0.083, 0] }) }
     const cloth = weld([carpet(-23.4, 11.9, 26), carpet(26.2, 13.0, 26)]), n = cloth.getAttribute('normal')
     for (let i = 0; i < n.count; i += 1) if (n.getY(i) > 0.5) n.setXYZ(i, 0.5, 0.5, 0.7)
-    put(cloth)
     const post = (u: number, d: number, y = 3.75): At => { const [x, z] = glorietaAt(u, d); return [x, y, z] }
-    const zigzag = (posts: readonly (readonly [number, number])[]): void => posts.forEach((from, i) => { const to = posts[i + 1]; if (to) strand(trace, post(...from), post(...to), 0.8, 0.45) })
+    const zigzag = (posts: readonly (readonly [number, number])[]): void => posts.forEach((from, i) => { const to = posts[i + 1]; if (to) hang(post(...from), post(...to)) })
     zigzag([[-37, 7.3], [-30, 13], [-23, 7.3], [-16, 13], [-9.6, 7.3], [-9.2, 2.6]])
     zigzag([[12, 8.6], [14, 14], [24.5, 8.6], [28, 14], [37.6, 8.6]])
     zigzag([[-37, 7.3], [-23, 7.3], [-9.6, 7.3]])
     zigzag([[12, 8.6], [24.5, 8.6], [37.6, 8.6]])
-    for (const u of [12, 37.6]) strand(trace, post(u, -2.2), post(24.8, -2.4, 4.4), 0.8, 0.45)
-    put(pole(...glorietaAt(24.8, -2.4), 0, 4.45))
+    for (const u of [12, 37.6]) hang(post(u, -2.2), post(24.8, -2.4, 4.4))
+    market(stalls, strollers(84, () => { const u = -56 + random() * 116, front = random() < 0.55, [x, z] = glorietaAt(u, front ? 11.2 + random() * 1.8 : -8.6 + random() * 3); return [x, z, Math.PI / 2 - 0.083, 0] }), 31, weld([cloth, pole(...glorietaAt(24.8, -2.4), 0, 4.45)]))
   }
 
   function malecon(): void {
@@ -168,20 +173,21 @@ export function buildMarkets(group: THREE.Group, trace: Trace, light: Uint8Array
       i += 1
     }
     for (const s of [30, 88]) { const [x, z, heading] = onWalk(s, 3.1); stalls.push({ x, z, turn: heading + Math.PI, shape: 'chestnuts', trade: 'sweets', cloth: s > 50 ? CLOTHS.pine : CLOTHS.ochre, y: DYKE }) }
-    market(stalls, strollers(120, () => { const [x, z, heading] = onWalk(4 + random() * 190, -0.4 + random() * 3.2); return [x, z, heading + Math.PI / 2, DYKE] }), 77)
     // Lamps across the walk, from side to side.
     const post = (s: number, d: number): At => { const [x, z] = onWalk(s, d); return [x, DYKE + 4.6, z] }
     const poles = [pole(...ground(post(14, -4.9)), DYKE, 4.65)]
     for (let s = 14; s < 128; s += 9.5) {
       const here = post(s, -4.9), over = post(s + 4.75, 4.3), next = post(s + 9.5, -4.9)
-      strand(trace, here, over, 0.8, 0.45)
-      strand(trace, over, next, 0.8, 0.45)
+      hang(here, over)
+      hang(over, next)
       poles.push(pole(...ground(over), DYKE, 4.65), pole(...ground(next), DYKE, 4.65))
     }
-    put(weld(poles))
+    market(stalls, strollers(120, () => { const [x, z, heading] = onWalk(4 + random() * 190, -0.4 + random() * 3.2); return [x, z, heading + Math.PI / 2, DYKE] }), 77, weld(poles))
     dreams()
   }
 
+  /** Lamps on a wire; from afar, one for every two of them. */
+  function hang(a: At, b: At): void { trace.either(a, () => strand(trace, a, b, 0.8, 0.45), () => strand(trace, a, b, 1.6, 0.45, GOLD, [2.3, 2.1, 1.76])) }
   /** What a string of lamps hangs from where there is no lamp post. */
   function pole(x: number, z: number, y: number, h: number): THREE.BufferGeometry {
     return weld([part(rod(0.04, 0.055, h, 5), [0.02, 0.02, 0.022], { at: [x, y + h / 2, z] }), part(rod(0.22, 0.26, 0.12, 8), [0.2, 0.19, 0.18], { at: [x, y + 0.06, z] })])

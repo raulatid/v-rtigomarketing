@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import type { Extra, ExtraHost } from './extra'
 import { COMMON, OUTPUT } from './glsl'
-import { ACROSS, DOWN, PLATE, sharedSheet } from './office'
+import { ACROSS, DOWN, dropSheet, PLATE, sharedSheet } from './office'
 import { EMBER, HIGH as TALL, PAD, WIDE as BROAD } from './playerFigure'
 import { ALONG, CORNER, DEEP, FLOOR, HALF, LINTEL, MIDDLE, SILL } from './playerWindow'
 
@@ -225,6 +225,7 @@ export async function buildPlayer({ shared, still, small }: ExtraHost): Promise<
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }))
   object.name = 'player'
+  object.material.addEventListener('dispose', dropSheet)
   object.matrixAutoUpdate = false
   return {
     object,

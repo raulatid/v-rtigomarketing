@@ -62,6 +62,11 @@ export function kinds(object: THREE.Object3D): THREE.Mesh[] {
 
 /** Until the next picture. */
 export const nextPicture = (): Promise<void> => new Promise((done) => { requestAnimationFrame(() => done()) })
+/**
+ * The same wait, for as long as there is something to wait for. After that it never comes: whatever was being prepared stays
+ * where it was and goes with the rest, instead of asking for one picture after another for a city that is gone.
+ */
+export const whileUp = (wait: () => Promise<void>, over: () => boolean) => (): Promise<void> => wait().then(() => (over() ? new Promise<void>(() => {}) : undefined))
 
 export interface Writer { renderer: THREE.WebGLRenderer; camera: THREE.Camera; /** Until the next picture. */ rest(): Promise<unknown>; /** How many at once: more when somebody is waiting for them. */ together?(): number }
 

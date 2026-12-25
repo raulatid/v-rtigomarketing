@@ -37,16 +37,18 @@ function look(camera: THREE.Camera, frame: number): void {
   }
 }
 
-/** Fills `runs` with where each stretch in sight starts and ends, and says how many numbers that is. */
+/** Fills `runs` with where each stretch in sight starts and ends, and says how many numbers that is. A reach under nothing is of what is only drawn from there on. */
 export function stretches(blocks: Blocks, reach: ArrayLike<number>, runs: number[]): number {
-  let used = 0
+  let used = 0, gap = bridged
+  // What is there from some distance on has its other self in the same index: whatever lies between two stretches would be there twice.
+  for (let i = 0; i < reach.length; i += 1) if (reach[i]! < 0) gap = 0
   next: for (let b = 0; b < blocks.length; b += BLOCK) {
     const far = reach[blocks[b + 8]!]!
-    if (far <= 0) continue
+    if (!far) continue
     const x0 = blocks[b]!, y0 = blocks[b + 1]!, z0 = blocks[b + 2]!, x1 = blocks[b + 3]!, y1 = blocks[b + 4]!, z1 = blocks[b + 5]!
     if (far < Infinity) {
       const x = Math.max(x0 - EYE.x, 0, EYE.x - x1), y = Math.max(y0 - EYE.y, 0, EYE.y - y1), z = Math.max(z0 - EYE.z, 0, EYE.z - z1)
-      if (x * x + y * y + z * z > far * far) continue
+      if (x * x + y * y + z * z > far * far === far > 0) continue
     }
     for (let p = 0; p < 20; p += 4) {
       const a = planes[p]!, h = planes[p + 1]!, c = planes[p + 2]!
@@ -55,7 +57,7 @@ export function stretches(blocks: Blocks, reach: ArrayLike<number>, runs: number
     const way = blocks[b + 9]!
     if (way >= 0 && turned(NORMALS[way]!, x0, z0, x1, z1)) continue
     const start = blocks[b + 6]!, end = blocks[b + 7]!
-    if (used && start - runs[used - 1]! <= bridged) { runs[used - 1] = end; continue }
+    if (used && start - runs[used - 1]! <= gap) { runs[used - 1] = end; continue }
     runs[used] = start
     runs[used + 1] = end
     used += 2

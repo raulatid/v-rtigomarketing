@@ -278,6 +278,24 @@ export function raiseStalls(all: readonly Stall[], seed: number, what: 'shell' |
     return m[what].length ? [weld(m[what]).applyMatrix4(new THREE.Matrix4().makeRotationY(stall.turn).setPosition(stall.x, stall.y ?? 0, stall.z))] : []
   }))
 }
+/**
+ * Puts last the triangles that no side of the screen could tell apart, those narrower than each of `under` metres, from the
+ * broadest. Answers how many corners there are before each of them: from afar one draws only those.
+ */
+export function thinLast(geometry: THREE.BufferGeometry, under: readonly number[]): number[] {
+  const { array } = geometry.getAttribute('position'), many = array.length / 9, order: number[][] = Array.from({ length: under.length + 1 }, () => [])
+  const at = (t: number, c: number, k: number): number => array[t * 9 + c * 3 + k]!, side = (t: number, a: number, b: number): number => Math.hypot(at(t, a, 0) - at(t, b, 0), at(t, a, 1) - at(t, b, 1), at(t, a, 2) - at(t, b, 2))
+  for (let t = 0; t < many; t += 1) {
+    const a = side(t, 0, 1), b = side(t, 1, 2), c = side(t, 2, 0), half = (a + b + c) / 2, broad = (2 * Math.sqrt(Math.max(0, half * (half - a) * (half - b) * (half - c)))) / Math.max(a, b, c, 1e-6)
+    order[under.filter((least) => broad < least).length]!.push(t)
+  }
+  for (const attribute of Object.values(geometry.attributes) as THREE.BufferAttribute[]) {
+    const each = attribute.itemSize * 3, before = attribute.array.slice()
+    order.flat().forEach((t, to) => { attribute.array.set(before.subarray(t * each, (t + 1) * each), to * each) })
+  }
+  let corners = 0
+  return order.slice(0, -1).map((some) => (corners += some.length * 3)).reverse()
+}
 /** Its eaves, for a line of leds: in the stall's own metres. */
 export const eavesOf = ({ shape }: Stall): readonly (readonly At[])[] =>
   shape === 'chalet' ? [1.38, -1.38].map((z) => [[-1.76, 2.34, z], [0, 3.34, z], [1.76, 2.34, z]] as const)
@@ -290,13 +308,19 @@ export const eavesOf = ({ shape }: Stall): readonly (readonly At[])[] =>
 const COATS: readonly Colour[] = [[0.02, 0.022, 0.03], [0.03, 0.045, 0.1], [0.24, 0.14, 0.065], [0.13, 0.13, 0.14], [0.32, 0.03, 0.035], [0.05, 0.1, 0.06], [0.38, 0.33, 0.26], [0.02, 0.022, 0.03], [0.3, 0.17, 0.03], [0.1, 0.03, 0.06]]
 const LEGS: readonly Colour[] = [[0.02, 0.028, 0.05], [0.015, 0.015, 0.018], [0.07, 0.06, 0.05]], HAIR: readonly Colour[] = [[0.02, 0.012, 0.008], [0.06, 0.03, 0.015], [0.2, 0.12, 0.05], [0.3, 0.28, 0.26]]
 export type Stander = readonly [x: number, z: number, turn: number, y?: number]
-/** Some sixty triangles each: `people.ts` has the ones that are seen from the street. */
-export function raiseCrowd(all: readonly Stander[], seed: number): THREE.BufferGeometry {
+/** Some sixty triangles each: `people.ts` has the ones that are seen from the street. `plain`, a third of them: legs, coat and head. */
+export function raiseCrowd(all: readonly Stander[], seed: number, plain = false): THREE.BufferGeometry {
   const random = seeded(seed), pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
   return weld(all.map(([x, z, turn, y = 0]) => {
     const coat = pick(COATS), child = random() < 0.16, tall = child ? 0.62 + 0.16 * random() : 0.93 + 0.13 * random(), long = random() < 0.4 ? 0.95 : 0.72, step = random() < 0.4 ? 0.12 : 0.03, parts: THREE.BufferGeometry[] = []
     // Barely alight: it tells the shader that this brown is cloth and skin, and not wood.
     const add = (solid: THREE.BufferGeometry, colour: Colour, at: At, lean: At = [0, 0, 0], scale: At = [1, 1, 1]): void => { parts.push(thaw(part(solid, { colour, burn: 0.01 }, { at, turn: lean, scale }), 0.5)) }
+    if (plain) {
+      add(pipe(0.13, 0.1, 0.85, 3), LEGS[0]!, [0, 0.43, 0])
+      add(pipe(0.21, 0.25, long, 4), coat, [0, 1.45 - long / 2, 0], [0, 0, 0], [1.12, 1, 0.72])
+      add(ball(0.14, 4, 2), pick(HAIR), [0, 1.63, 0])
+      return weld(parts).applyMatrix4(new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(tall, tall, tall)).setPosition(x, y, z))
+    }
     for (const s of [-1, 1]) add(pipe(0.075, 0.06, 0.85, 4), pick(LEGS), [s * 0.09, 0.43, s * step])
     add(pipe(0.15, 0.23, long, 6), coat, [0, 1.45 - long / 2, 0], [0, 0, 0], [1.12, 1, 0.72])
     for (const s of [-1, 1]) add(pipe(0.06, 0.055, 0.6, 4), shade(coat, 0.85), [s * 0.25, 1.14, 0.05], [random() < 0.3 ? -1.1 : -0.15, 0, s * 0.12])

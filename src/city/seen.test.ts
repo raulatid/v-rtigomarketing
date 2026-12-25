@@ -67,6 +67,21 @@ describe('the blocks of the city', () => {
     expect(drawn(piece([0, 0]), camera, 4)).toEqual([])
   })
 
+  it('change one thing for another at the same distance: there is always one of the two', () => {
+    // A camera that sees it all from above, so that only the distance leaves anything out.
+    const above = new THREE.PerspectiveCamera(90, 1, 0.3, 4200)
+    above.position.set(-200, 400, 0)
+    above.lookAt(-200, 0, 0.01)
+    above.updateMatrixWorld()
+    const all = drawn(piece([-1, -1]), above, 21), near = drawn(piece([450, 450]), above, 22, () => {}), far = drawn(piece([-450, -450]), above, 23)
+    expect(Math.min(near.length, far.length)).toBeGreaterThan(all.length * 0.2)
+    const either = new Set([...near, ...far])
+    expect(all.every((corner) => either.has(corner))).toBe(true)
+    // What is only drawn from afar is never bridged: nobody would tell which of the two is on top.
+    const away = (corner: number): number => above.position.distanceTo(new THREE.Vector3().fromArray(position, corner * 3))
+    expect(Math.min(...far.map(away))).toBeGreaterThanOrEqual(450)
+  })
+
   it('ask for the same all together, where the browser knows how', () => {
     const one = drawn(piece([Infinity, Infinity]), camera, 5), orders: number[] = [], other = drawn(piece([Infinity, Infinity]), camera, 6, (many) => orders.push(many))
     expect(orders).toHaveLength(1)

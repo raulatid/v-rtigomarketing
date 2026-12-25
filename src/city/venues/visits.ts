@@ -1,7 +1,7 @@
 /** Going into a building and coming back: the flight to its gate, the building's own show, and who listens to the hand. */
 import * as THREE from 'three'
 import type { Door } from '../extra'
-import { nextPicture } from '../shaders'
+import { nextPicture, whileUp } from '../shaders'
 import { type Gate, GATES, type Items, type ItemsOf, type PlaceId, type Venue, type VenueHost, type VenueId } from './venue'
 
 /** What the page needs to know: where the visitor is, and what is in front of them. */
@@ -44,10 +44,12 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     if (next) { const go = next; next = null; go() } else handlers.onOut(x, z)
   }
 
+  let over = false
+  const picture = whileUp(nextPicture, () => over)
   /** `visit`: the one it is made for, or 0 while there is none. */
   const make = <K extends PlaceId>(which: K, items: ItemsOf<K>, visit: { turn: number }): Promise<Venue> => OPENERS[which]().then((opener) => opener({
     ...shared, items,
-    rest: async () => { do await nextPicture(); while (!visit.turn && (id || !handlers.quiet())) },
+    rest: async () => { do await picture(); while (!visit.turn && (id || !handlers.quiet())) },
     // With the camera already at the gate there is nothing left to stop, unless there is somebody going in.
     together: () => (!visit.turn ? 1 : clock < length || venue ? 4 : 16),
     onShow: (index) => { if (visit.turn === turn) say({ index }) },
@@ -147,6 +149,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
       return id !== null
     },
     dispose(): void {
+      over = true
       turn += 1
       venue?.dispose()
       for (const { venue: one } of expected.values()) void one.then((made) => made.dispose(), () => {})

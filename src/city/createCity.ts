@@ -16,7 +16,7 @@ import type { Order, Seen } from './landmarksWorker'
 import { createMaterials, createShared } from './materials'
 import { readPaths, Terrain } from './paths'
 import { createQuality, type Quality } from './quality'
-import { nextPicture, writeShaders } from './shaders'
+import { nextPicture, whileUp, writeShaders } from './shaders'
 import { handOverPicture } from './shape'
 import { Orbit } from './orbit'
 import { createNamer, PLACES, type Place } from './places'
@@ -253,14 +253,17 @@ export async function createCity(options: CityOptions) {
   const host: ExtraHost = { data, lamps: carved.river.lamps, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
   let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
+  /** It has been taken down. */
+  let over = false
+  const picture = whileUp(nextPicture, () => over), breath = whileUp(breathe, () => over)
   /** Nothing joins the city while a hand is turning it: it would be felt in the hand. But whoever never lets go gets it all the same. Nor while somebody is on the way somewhere, until they are seated: the card is all theirs. */
   const calm = async (): Promise<void> => {
     const since = performance.now()
-    do await (running ? nextPicture() : breathe()); while (visits.onTheWay || (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH))
+    do await (running ? picture() : breath()); while (visits.onTheWay || (performance.now() - touched < LET_GO && performance.now() - since < ENOUGH))
   }
   let named = (): void => {}
   const soon = new Promise<void>((done) => { named = done })
-  const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? new Promise((done) => requestAnimationFrame(() => done())) : breathe()), joined: (extra) => { extras.push(extra); if (extras.length === SOON) named() } }, [
+  const arrivals = createArrivals({ renderer, scene, camera, calm, pause: () => (running ? picture() : breath()), joined: (extra) => { extras.push(extra); if (extras.length === SOON) named() } }, [
     () => ({ object: beacons.group }),
     function* () { return { object: (sierra = yield* horizon.sierra()) } },
     async () => (await afterwards).buildBelfryDoor(host),
@@ -283,12 +286,12 @@ export async function createCity(options: CityOptions) {
   let gathered: Promise<void> | null = null, whole: Promise<void> | null = null, complete = false
   /** Nobody has a hand on the city, nor is anybody on the way to anywhere. */
   const still = (): boolean => landing >= 1 && visits.id === null && performance.now() - touched > QUIET
-  const unhurried = async (): Promise<void> => { do await nextPicture(); while (!still()) }
+  const unhurried = async (): Promise<void> => { do await picture(); while (!still()) }
   /** What was left out of the opening because something else does the same with more work. */
   const relieve = async (): Promise<void> => {
     for (const { geometry, own } of materials.sparing.kinds) {
       const one = new THREE.Mesh(geometry, own)
-      await writeShaders({ renderer, camera, rest: nextPicture }, one, scene)
+      await writeShaders({ renderer, camera, rest: picture }, one, scene)
       await arrivals.sendAll(one)
     }
     materials.sparing.end()
@@ -332,11 +335,11 @@ export async function createCity(options: CityOptions) {
   let furniture: import('./furniture').Furniture | null = null, dressing: Promise<void> | null = null
   const dress = (): Promise<void> => (dressing ??= (async () => {
     const [{ buildFurniture }, { buildPeople }] = await Promise.all([import('./furniture'), import('./crowds'), gather()])
-    const benches = await buildFurniture(data, materials, small, breathe)
-    await breathe()
+    const benches = await buildFurniture(data, materials, small, breath)
+    await breath()
     const people = buildPeople(paths, terrain, materials, small)
     // Compiled before they are in the scene: otherwise the next frame waits for their shaders.
-    for (const { group } of [benches, people]) await writeShaders({ renderer, camera, rest: nextPicture }, group, scene)
+    for (const { group } of [benches, people]) await writeShaders({ renderer, camera, rest: picture }, group, scene)
     furniture = benches
     scene.add(benches.group)
     life?.populate(people)
@@ -736,6 +739,7 @@ export async function createCity(options: CityOptions) {
       lookedAt = shared.uTime.value
     },
     dispose(): void {
+      over = true
       cancelAnimationFrame(frame)
       masons.terminate()
       visits.dispose()
@@ -743,11 +747,18 @@ export async function createCity(options: CityOptions) {
         root.traverse((object) => {
           const { geometry, material } = object as THREE.Mesh
           geometry?.dispose()
-          for (const one of Array.isArray(material) ? material : material ? [material] : []) one.dispose()
+          for (const one of Array.isArray(material) ? material : material ? [material] : []) {
+            for (const { value } of Object.values((one as THREE.ShaderMaterial).uniforms ?? {})) if (value instanceof THREE.Texture) value.dispose()
+            one.dispose()
+          }
         })
       }
       for (const texture of [light, photo, surfaces, shared.uSigns.value, shared.uFacade.value, shared.uNoise.value, shared.uLeaves.value]) texture?.dispose()
+      // Before the card goes: what it draws on is as large as the window, and nobody can make it smaller afterwards.
+      renderer.setSize(1, 1, false)
       renderer.dispose()
+      // Not when the browser gets round to it: it is half a gigabyte.
+      renderer.forceContextLoss()
     },
   }
 }

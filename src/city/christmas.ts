@@ -10,7 +10,8 @@ import { part, seeded, weld } from './shape'
 
 type Rgb = readonly [number, number, number]
 const GOLD: Rgb = [1.5, 0.82, 0.32], ICE: Rgb = [0.75, 1.05, 1.5], RED: Rgb = [1.7, 0.16, 0.09], WHITE: Rgb = [1.5, 1.3, 1.0]
-const CHUNK = 512
+/** Metres of city in each piece. Points cost no more for being many, but each piece is one more thing to draw. */
+const CHUNK = 1024
 
 class Bulbs {
   private readonly chunks = new Map<string, number[]>()
@@ -92,8 +93,8 @@ export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, 
         else terrain.block(x + Math.cos(a) * d * 0.95, z + Math.sin(a) * d * 0.95)
     }
     const cone = weld([
-      part(new THREE.ConeGeometry(radius * 0.97, height - foot, 40, 12), [0.018, 0.045, 0.026], { at: [0, foot + (height - foot) / 2, 0] }),
-      part(new THREE.CylinderGeometry(radius * 0.99, radius * 1.02, foot, 40), [0.3, 0.04, 0.03], { at: [0, foot / 2, 0] }),
+      part(new THREE.ConeGeometry(radius * 0.97, height - foot, 28), [0.018, 0.045, 0.026], { at: [0, foot + (height - foot) / 2, 0] }),
+      part(new THREE.CylinderGeometry(radius * 0.99, radius * 1.02, foot, 28), [0.3, 0.04, 0.03], { at: [0, foot / 2, 0] }),
     ])
     const mesh = new THREE.InstancedMesh(cone, materials.prop, 1)
     mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(x, 0, z))

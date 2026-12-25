@@ -7,6 +7,7 @@
 import { bowl, RING } from '../venues/arenaBowl'
 import { FORECOURT } from './footings'
 import { type Flood, type Mason, paint, type Paint, type Point } from './mason'
+import { halfway } from './publicKit'
 import { lettering } from './romea'
 
 const CREAM = paint(0xe9d3a9, 'plaster'), OCHRE = paint(0xd4b47c, 'plaster'), ROSE = paint(0xd9b293, 'plaster'), BRICK = paint(0xc79f82, 'brick'), PALE_BRICK = paint(0xcfaa90, 'plaster'), RED_BRICK = paint(0xb0806a, 'plaster')
@@ -74,7 +75,7 @@ function windows(m: Mason, c: number, n: number, y0: number, y1: number, fall: n
   pierced(m, u0, u1, floor, top, d, p, { sill: y0, depth: 0.42, back, jambs: BRICK, head: fall ? [[c - half, y1 - fall], [c - half + PANE, y1], [c + half - PANE, y1], [c + half, y1 - fall]] : [[c - half, y1], [c + half, y1]] })
   for (let i = 1; i < n; i += 1) {
     const l = c - half + i * PANE + (i - 1) * PIER, r = l + PIER, near = d - 0.05
-    m.panel(l, r, y0, y1, near, BRICK)
+    halfway(m, () => m.panel(l, r, y0, y1, near, BRICK))
     fine(m, () => { for (const [u, a, b] of [[l, d - 0.42, near], [r, near, d - 0.42]] as const) m.quad([u, y0, a], [u, y0, b], [u, y1, b], [u, y1, a], BRICK, 0.5, 0.55) })
   }
   if (!fall) for (let i = 0; i < n; i += 1) { const l = c - half + i * (PANE + PIER); bars(m, l, l + PANE, y0, y1, d - 0.12, 0.155) }
@@ -83,7 +84,8 @@ function windows(m: Mason, c: number, n: number, y0: number, y1: number, fall: n
 /** A round window in its ring of bricks on edge. */
 function oculus(m: Mason, c: number, y: number, d: number): void {
   const r = 0.43, out = 0.72, n = 14
-  m.disc(c, y, r, d + 0.012, BLACK, 0.5, 14)
+  m.panel(c - r * 0.7, c + r * 0.7, y - r * 0.7, y + r * 0.7, d + 0.006, BLACK)
+  halfway(m, () => m.disc(c, y, r, d + 0.012, BLACK, 0.5, 14))
   for (let i = 0; i < n; i += 1) {
     const [a, b] = [i, i + 1].map((k) => (k / n) * Math.PI * 2) as [number, number], at = (angle: number, s: number): readonly [number, number, number] => [c + Math.cos(angle) * s, y + Math.sin(angle) * s, d + 0.045]
     m.quad(at(a, r), at(a, out), at(b, out), at(b, r), i % 2 ? PALE_BRICK : RED_BRICK, 0.5, 0.86 + 0.14 * m.random())
@@ -95,15 +97,15 @@ function pilaster(m: Mason, u: number, w: number, d: number, top: number): void 
   const l = u - w / 2, r = u + w / 2, out = d + 0.17
   for (const [y0, y1, p] of [[0, COURSES[0], ROSE], [COURSES[0], top, OCHRE]] as const) {
     m.panel(l, r, y0, y1, out, p)
-    for (const [x, a, b] of [[l, d - 0.06, out], [r, out, d - 0.06]] as const) m.quad([x, y0, a], [x, y0, b], [x, y1, b], [x, y1, a], p, 0.5, 0.75)
+    halfway(m, () => { for (const [x, a, b] of [[l, d - 0.06, out], [r, out, d - 0.06]] as const) m.quad([x, y0, a], [x, y0, b], [x, y1, b], [x, y1, a], p, 0.5, 0.75) })
   }
-  stub(m, l - 0.05, r + 0.05, 0, 0.72, d - 0.06, out + 0.06, ROSE, 0.85, true)
+  halfway(m, () => stub(m, l - 0.05, r + 0.05, 0, 0.72, d - 0.06, out + 0.06, ROSE, 0.85, true))
   fine(m, () => { for (const y of COURSES) m.box(l - 0.08, r + 0.08, y - 0.02, y + 0.36, d - 0.06, out + 0.13, y === COURSES[0] ? ROSE : OCHRE) })
   // The points it is dressed with, halfway up each of the two storeys of windows.
-  for (const y of [9.35, 11.95]) for (const s of [-1, 1]) {
+  halfway(m, () => { for (const y of [9.35, 11.95]) for (const s of [-1, 1]) {
     const a = s < 0 ? l : u, b = s < 0 ? u : r, ya = s < 0 ? y : y - 0.24, yb = s < 0 ? y - 0.24 : y
     m.quad([a, ya, out + 0.05], [b, yb, out + 0.05], [b, yb + 0.17, out + 0.05], [a, ya + 0.17, out + 0.05], OCHRE, 0.5, 0.8)
-  }
+  } })
 }
 /** The brackets under the cornice, and the cornice. */
 function crown(m: Mason, u0: number, u1: number, y: number, d: number): void {
@@ -114,7 +116,7 @@ function crown(m: Mason, u0: number, u1: number, y: number, d: number): void {
     m.panel(l, r, y + 0.14, y + 0.4, d + 0.19, OCHRE)
     for (const [x, a, b] of [[l, d, d + 0.19], [r, d + 0.19, d]] as const) m.quad([x, y + 0.14, a], [x, y + 0.14, b], [x, y + 0.4, b], [x, y + 0.4, a], OCHRE, 0.5, 0.6)
   }
-  course(m, u0, u1, y + 0.4, 0.2, 0.3, OCHRE, d)
+  halfway(m, () => course(m, u0, u1, y + 0.4, 0.2, 0.3, OCHRE, d))
 }
 const arched = (c: number, half: number, spring: number, peak: number): Rise => [[c - half, spring], [c - half * 0.45, spring + (peak - spring) * 0.82], [c + half * 0.45, spring + (peak - spring) * 0.82], [c + half, spring]]
 /** Two leaves of planks with a grille over them. */
@@ -137,11 +139,10 @@ function bay(m: Mason, wide: number, door: boolean): void {
     bars(m, c - 0.98, c + 0.98, 2.2, 2.75, -0.08, 0.13)
   }
   for (const [a, b] of door ? [[0.4, c - 1.02], [c + 1.02, wide - 0.4]] as const : [[0.4, wide - 0.4]] as const) course(m, a, b, 0, 0.62, 0.07, ROSE)
-  stub(m, c - 0.16, c + 0.16, 3.6, first, 0, 0.12, ROSE, 1, false)
-  course(m, 0.38, wide - 0.38, first, 0.34, 0.14, ROSE)
+  halfway(m, () => { stub(m, c - 0.16, c + 0.16, 3.6, first, 0, 0.12, ROSE, 1, false); course(m, 0.38, wide - 0.38, first, 0.34, 0.14, ROSE) })
   m.panel(0, wide, first, second, 0, CREAM)
   oculus(m, c, 5.85, 0)
-  course(m, 0.38, wide - 0.38, second, 0.3, 0.12, OCHRE)
+  halfway(m, () => course(m, 0.38, wide - 0.38, second, 0.3, 0.12, OCHRE))
   windows(m, c, 3, 8.2, 9.75, 0, 0, wide, second, third, 0, CREAM)
   course(m, 0.38, wide - 0.38, third, 0.14, 0.08, OCHRE)
   windows(m, c, 3, 11, 12.35, 0.36, 0, wide, third, HIGH, 0, CREAM)
