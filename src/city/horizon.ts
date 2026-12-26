@@ -22,7 +22,7 @@ const RANGES: readonly Range[] = [
   { distance: 21000, rough: 0.2, peaks: [[50.5, 5, 590], [46, 4, 380], [56.5, 3.2, 520], [62, 3, 250], [350, 7, 260], [330, 9, 230], [312, 8, 300]] },
 ]
 /** Where they are drawn: inside what the camera reaches, past the last house. */
-const DRAWN_AT = 3700
+export const DRAWN_AT = 3700
 const COLUMNS = 900
 /** Of them, how many are asked for together: what the eye has at its back is not. */
 const PIECE = 30

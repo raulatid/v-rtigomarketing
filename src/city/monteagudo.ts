@@ -25,7 +25,7 @@ export const SCALE = 2.2
 /** Where the Christ looks: south, a little towards the city. The plinth and the wall under it are square to him. */
 export const FACING = (194 * Math.PI) / 180
 /** Metres from the eye: farther than any house, nearer than where the rest of the horizon is drawn. */
-const PAST = 3620
+export const PAST = 3620
 /** How far from the Christ the last house stands. */
 const EDGE = 350
 
@@ -355,7 +355,12 @@ ${OUTPUT}
 }
 `
 
-/** An upright card where the rock stands, as deep as if it had been drawn nearer and smaller like the rest of the horizon. */
+/** Across the card, from side to side: straight as it is, it has to be as deep all along as the ring the plain is drawn on. */
+export const ACROSS: readonly number[] = Array.from({ length: 17 }, (_, i) => i / 8 - 1)
+/**
+ * An upright card where the rock stands, as deep as if it had been drawn nearer and smaller like the rest of the horizon:
+ * the same metres from the eye wherever one looks. With the depth of a flat one the plain came before it to both sides.
+ */
 const card = (half: number, height: number, away: number): string => /* glsl */ `
 uniform vec3 uFoot;
 varying vec2 vUv;
@@ -365,7 +370,7 @@ void main() {
   float far = length(d);
   vec3 p = uFoot + vec3(-d.y / far * position.x, position.y, d.x / far * position.x) * ${half.toFixed(1)} + vec3(0.0, ${height.toFixed(1)}, 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  gl_Position.z = projectionMatrix[3][2] * far / ${away.toFixed(1)} - projectionMatrix[2][2] * gl_Position.w;
+  gl_Position.z = projectionMatrix[3][2] * distance(p.xz, cameraPosition.xz) / ${away.toFixed(1)} - projectionMatrix[2][2] * gl_Position.w;
 }
 `
 /** Whatever the rock covered ends up right past the last house, and nearer than anything else on the horizon. */
@@ -411,8 +416,8 @@ export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
   geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1))
   // Whoever goes up to him sees this same rock, and all the rest made again (`venues/christGround.ts`). To whoever paints it in one go it makes no difference.
   geometry.addGroup(cliff, index.length - cliff, 0)
-  sheet.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
-  sheet.setIndex([0, 1, 2, 0, 2, 3])
+  sheet.setAttribute('position', new THREE.Float32BufferAttribute(ACROSS.flatMap((x) => [x, -1, 0, x, 1, 0]), 3))
+  sheet.setIndex(ACROSS.slice(1).flatMap((_, i) => [i * 2, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 1]))
   const group = new THREE.Group(), uFoot = { value: new THREE.Vector3(PLACE.x, 0, PLACE.z) }
   group.name = 'monteagudo'
   const add = (shape: THREE.BufferGeometry, order: number, material: THREE.ShaderMaterial): void => {
