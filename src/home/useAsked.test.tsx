@@ -2,15 +2,14 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { SectionId } from '../components/SiteNav'
-import { useAsked } from './useAsked'
+import { type Asked, useAsked } from './useAsked'
 
 const roots: Root[] = []
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 afterEach(() => { act(() => roots.splice(0).forEach((root) => root.unmount())); history.replaceState(null, '', '/') })
 
 const open = (there: boolean) => {
-  const go = vi.fn<(id: SectionId) => void>(), root = createRoot(document.createElement('div')), result = {} as { current: ReturnType<typeof useAsked> }
+  const go = vi.fn<(id: Asked) => void>(), root = createRoot(document.createElement('div')), result = {} as { current: ReturnType<typeof useAsked> }
   function Page({ there }: { there: boolean }) { result.current = useAsked(there, go); return null }
   const rerender = (props: { there: boolean }): void => act(() => root.render(<Page {...props} />))
   roots.push(root)
@@ -47,6 +46,17 @@ describe('a section asked for in the header', () => {
     act(() => other.result.current.forget())
     other.rerender({ there: true })
     expect(other.go).not.toHaveBeenCalled()
+  })
+
+  it('may be the map, that comes in the address as well', () => {
+    history.replaceState(null, '', '/#mapa')
+    const { go, result, rerender } = open(false)
+    expect(result.current.asked).toBe('map')
+    rerender({ there: true })
+    expect(go.mock.calls).toEqual([['map']])
+    expect(location.hash).toBe('')
+    history.replaceState(null, '', '/#')
+    expect(open(false).result.current.asked).toBeNull()
   })
 
   it('comes in the address too, once', () => {

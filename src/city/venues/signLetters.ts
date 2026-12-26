@@ -5,7 +5,11 @@
 export type Spot = readonly [number, number]
 interface Letter { wide: number; /** The air it needs on each side: a straight stem more than a bowl, and a slope hardly any. */ air: readonly [number, number]; lines: readonly (readonly Spot[])[] }
 
-export const WORDS = { cases: 'CASOS DE ÉXITO', services: 'SERVICIOS', blog: 'BLOG' } as const
+export const WORDS = {
+  cases: 'CASOS DE ÉXITO', services: 'SERVICIOS', blog: 'BLOG',
+  // These are only seen with the city as a map (`overview.ts`).
+  belfry: 'CAMPANAS', wheel: 'NORIA', boat: 'BARCA', helicopter: 'HELICÓPTERO', christ: 'CRISTO DE MONTEAGUDO',
+} as const
 
 const STEM = 0.15, BOWL = 0.105, SLOPE = 0.055, OPEN = 0.075
 /** Degrees between two points of a curve. */
@@ -26,12 +30,18 @@ export const LETTERS: Record<string, Letter> = {
   E: { wide: 0.48, air: [STEM, OPEN], lines: E },
   É: { wide: 0.48, air: [STEM, OPEN], lines: [...E, [[0.2, 1.17], [0.35, 1.33]]] },
   G: { wide: 0.93, air: [BOWL, STEM], lines: [[...arc(0.5, 0.5, 0.5, 0.51, 45, 322), [0.93, 0.47], [0.57, 0.47]]] },
+  H: { wide: 0.68, air: [STEM, STEM], lines: [[[0, 1], [0, 0]], [[0.68, 1], [0.68, 0]], [[0, 0.51], [0.68, 0.51]]] },
   I: { wide: 0, air: [STEM, STEM], lines: [[[0, 0], [0, 1]]] },
   L: { wide: 0.44, air: [STEM, SLOPE], lines: [[[0, 1], [0, 0], [0.44, 0]]] },
+  M: { wide: 0.88, air: [STEM, STEM], lines: [[[0, 0], [0, 1], [0.44, 0.24], [0.88, 1], [0.88, 0]]] },
+  N: { wide: 0.7, air: [STEM, STEM], lines: [[[0, 0], [0, 1], [0.7, 0], [0.7, 1]]] },
   O: { wide: 1, air: [BOWL, BOWL], lines: [arc(0.5, 0.5, 0.5, 0.51, 90, 450)] },
+  Ó: { wide: 1, air: [BOWL, BOWL], lines: [arc(0.5, 0.5, 0.5, 0.51, 90, 450), [[0.44, 1.17], [0.59, 1.33]]] },
+  P: { wide: 0.5, air: [STEM, SLOPE], lines: [[[0, 0], [0, 1], ...arc(0.25, 0.735, 0.255, 0.265, 90, -90), [0, 0.47]]] },
   R: { wide: 0.54, air: [STEM, OPEN], lines: [[[0, 0], [0, 1], ...arc(0.25, 0.745, 0.255, 0.255, 90, -90), [0, 0.49]], [[0.25, 0.49], [0.54, 0]]] },
   S: { wide: 0.54, air: [BOWL, BOWL], lines: [[...arc(0.272, 0.755, 0.228, 0.255, 36, 236), ...arc(0.272, 0.25, 0.262, 0.26, 58, -145)]] },
   T: { wide: 0.6, air: [OPEN, OPEN], lines: [[[0, 1], [0.6, 1]], [[0.3, 1], [0.3, 0]]] },
+  U: { wide: 0.7, air: [STEM, STEM], lines: [[[0, 1], ...arc(0.35, 0.34, 0.35, 0.35, 180, 360), [0.7, 1]]] },
   V: { wide: 0.76, air: [SLOPE, SLOPE], lines: [[[0, 1], [0.38, 0], [0.76, 1]]] },
   X: { wide: 0.66, air: [OPEN, OPEN], lines: [[[0, 1], [0.66, 0]], [[0.66, 1], [0, 0]]] },
   /** Points on: this can be pressed. */

@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import type { Grown } from './crownsGrow'
 import { CROWN_FRAGMENT, CROWN_VERTEX, CUT_FRAGMENT, CUT_VERTEX, FAR_FRAGMENT, FAR_VERTEX, ROUND, STOREYS } from './crownsShader'
+import { programsOf } from './shaders'
 import { atOnce, type Turns } from './turns'
 
 const PICTURES = ROUND * STOREYS
@@ -35,7 +36,7 @@ export function card(): { rim: THREE.BufferGeometry; middle: THREE.BufferGeometr
 }
 
 /** `opaque`: how the cards are cut, by the samples of each pixel. */
-export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; ask: (renderer: THREE.WebGLRenderer) => void; developing: (renderer: THREE.WebGLRenderer) => Turns<void>; develop: (renderer: THREE.WebGLRenderer) => void } {
+export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; ask: (renderer: THREE.WebGLRenderer) => void; written: (renderer: THREE.WebGLRenderer) => boolean; developing: (renderer: THREE.WebGLRenderer) => Turns<void>; develop: (renderer: THREE.WebGLRenderer) => void } {
   const side = small ? 96 : 160
   const album = new THREE.WebGLArrayRenderTarget(side, side, PICTURES * grown.length, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false })
   const material = new THREE.ShaderMaterial({ ...opaque, vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT })
@@ -68,6 +69,8 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
     renderer.toneMapping = mapping
     renderer.setRenderTarget(before)
   }
+  /** Whether they are. A card that has been lost says yes to everything, and so it does of one that came out wrong. */
+  const written = (renderer: THREE.WebGLRenderer): boolean => !open || [open.stage, open.sheet].every((one) => programsOf(renderer, one).every((program) => !program || program.isReady()))
   /** A kind at a time, with the card free for others in between. */
   const developing = function* (renderer: THREE.WebGLRenderer): Turns<void> {
     if (taken) return
@@ -105,5 +108,5 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
   }
   /** All of them at once, for whoever is about to draw one. */
   const develop = (renderer: THREE.WebGLRenderer): void => { if (!taken) atOnce(developing(renderer)) }
-  return { material, solid, ask, developing, develop }
+  return { material, solid, ask, written, developing, develop }
 }

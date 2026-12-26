@@ -62,6 +62,7 @@ Los documentos sustituidos por completo se mueven a [`archivo/`](archivo/), cons
 
 ### Navegación entre mundos
 - [Banda de zoom y commit](decisiones/navegacion/banda-de-zoom-y-commit.md): ambos mundos comparten banda; la rueda hace commit al final, el dedo con un pellizco nuevo desde el final; dos dedos solo son pellizco.
+- [Mapa](decisiones/navegacion/mapa.md): «Mapa» en la cabecera de la portada sube a ver los ocho sitios con su nombre; la propia ciudad es el mapa, sin nada dibujado encima.
 
 ### Transición y warp
 - [Ciclo de vida](decisiones/transicion/ciclo-de-vida.md): ambos mundos siempre montados; desactivar es congelar. Earth vuelve a la vista general.

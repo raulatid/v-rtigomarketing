@@ -5,7 +5,7 @@
  * those hang behind the object and are seen crossing the haze.
  */
 import { OUTPUT } from '../glsl'
-import { FLOOR } from './theatreShader'
+import { BOTH, FLOOR } from './theatreShader'
 
 /** The key over the stalls, the one that follows the hand, and four behind. */
 export const RIG = 6
@@ -172,7 +172,7 @@ void main() {
   color += (face * 1.4 + 0.6 * f0) * smoothstep(uSweep.y, 0.0, abs(vP.x + (vP.y - uSweep.z) * 0.35 - uSweep.x)) * uLampColour[1];
 #endif
   gl_FragColor = vec4(color, ${DEEP});
-${OUTPUT}
+${BOTH}
 }
 `
 
@@ -243,7 +243,7 @@ void main() {
   for (int i = 0; i < 2; i++) { vec3 L; color += lampOn(i, vP, L) * 0.010 * mix(0.5, 1.0, fold); }
   color += uHall * 0.05 * fold;
   gl_FragColor = vec4(color, 1.0);
-${OUTPUT}
+${BOTH}
 }
 `
 
@@ -278,6 +278,7 @@ void main() {
 `
 export const RAY_FRAGMENT = /* glsl */ `
 uniform float uTime;
+uniform float uBelow;
 uniform sampler2D uNoise;
 varying vec3 vP;
 flat varying vec3 vFrom;
@@ -293,7 +294,7 @@ void main() {
   float fall = (vShape.x + 0.32) / (r + 0.32), end = smoothstep(vShape.z, vShape.z * 0.55, s);
   float haze = texture2D(uNoise, (vP.xy * 0.8 + vec2(uTime * 0.12, -uTime * 0.05)) / 32.0).r * 0.9 + texture2D(uNoise, (vP.zy * 2.1 - uTime * 0.09) / 32.0).g * 0.5;
   gl_FragColor = vec4(vColour * body * fall * end * (0.35 + haze), 1.0);
-${OUTPUT}
+${BOTH}
 }
 `
 
@@ -375,12 +376,10 @@ void main() {
   shown *= lit * uLit * mix(0.86, 1.0, smoothstep(0.35, 0.95, dot(N, V)));
   float nv = max(dot(N, V), 0.0), fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   vec3 shine = studio(vP, R, 0.02) * fres * 1.2 + vec3(0.002);
-#ifdef TONE_MAPPING
-  // What the screen shows keeps its own colours: only what is reflected on it goes through the lens.
-  gl_FragColor = vec4(shown + toneMapping(shine), 1.0);
-#else
-  gl_FragColor = vec4(shown + shine, ${DEEP});
-#endif
-  #include <colorspace_fragment>
+  if (uBelow < 0.5) {
+    // What the screen shows keeps its own colours: only what is reflected on it goes through the lens.
+    gl_FragColor = vec4(shown + toneMapping(shine), 1.0);
+    #include <colorspace_fragment>
+  } else gl_FragColor = vec4(shown + shine, ${DEEP});
 }
 `

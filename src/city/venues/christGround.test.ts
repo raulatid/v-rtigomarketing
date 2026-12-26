@@ -46,7 +46,9 @@ describe('what the Christ stands on', () => {
   it('takes only the crag from what the city has', () => {
     const [{ start, count }] = rock.geometry.groups as [{ start: number; count: number }], index = rock.geometry.index!
     expect(start).toBeGreaterThan(0)
-    expect(start + count).toBe(index.count)
+    // After it, what is told from the city: the same with half the threads, crag and all.
+    expect(index.count - start - count).toBeGreaterThan(count)
+    expect(index.count - start - count).toBeLessThan((start + count) * 0.6)
     expect(Array.isArray(rock.material)).toBe(true)
   })
   it('lights the ground under each lamp and nowhere else', () => {

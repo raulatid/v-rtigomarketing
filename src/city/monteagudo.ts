@@ -415,12 +415,13 @@ export function* raiseMonteagudo(shared: Shared, small = false): Turns<THREE.Gro
   crag(model) // the last one: it is what costs most to paint, and the rest hides a good part of it
   yield
 
-  const { count, at, face, lit, index } = model
+  const { count, at, face, lit, index, plain } = model
   const geometry = new THREE.BufferGeometry(), sheet = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(at.slice(0, count * 3), 3))
   geometry.setAttribute('aFace', new THREE.BufferAttribute(face.slice(0, count * 4), 4, true))
   geometry.setAttribute('aLit', new THREE.BufferAttribute(lit.slice(0, count * 4), 4, true))
-  geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1))
+  // From the city its cloths are told with half the threads: the fine ones are for whoever goes up to him.
+  geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(small ? index : [...index, ...plain]), 1))
   // Whoever goes up to him sees this same rock, and all the rest made again (`venues/christGround.ts`). To whoever paints it in one go it makes no difference.
   geometry.addGroup(cliff, index.length - cliff, 0)
   sheet.setAttribute('position', new THREE.Float32BufferAttribute(ACROSS.flatMap((x) => [x, -1, 0, x, 1, 0]), 3))
@@ -429,6 +430,10 @@ export function* raiseMonteagudo(shared: Shared, small = false): Turns<THREE.Gro
   group.name = 'monteagudo'
   const add = (shape: THREE.BufferGeometry, order: number, material: THREE.ShaderMaterial): void => {
     const mesh = new THREE.Mesh(shape, material)
+    if (shape === geometry && !small) {
+      mesh.onBeforeRender = () => geometry.setDrawRange(index.length, plain.length)
+      mesh.onAfterRender = () => geometry.setDrawRange(0, Infinity)
+    }
     mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
     mesh.renderOrder = order

@@ -27,7 +27,7 @@ type Local = readonly [number, number, number]
 const LANTERN = { y: 3.55, d: -0.45 } as const, GLOBE = { y: 5.5, d: PORCH.out + 1.7 } as const
 
 /** What reaches a spot of the porch: little of the sky, less of the floodlights the deeper it is, and its own lanterns. */
-function sheltered(c: number, bounce: number): (u: number, y: number, d: number, facing: Local) => Wear {
+export function sheltered(c: number, bounce: number): (u: number, y: number, d: number, facing: Local) => Wear {
   return (u, y, d, [nu, ny, nd]) => {
     let lamp = 0
     /** A lamp at that distance: little of it goes round a corner. */
@@ -250,9 +250,9 @@ function tunnel(m: Mason, u: number, wall?: readonly [number, number]): void {
   m.box(u - 0.785, u + 0.785, step, step + 0.012, d + 0.355, d + 0.925, MAT)
 }
 
-/** What is seen through the arch in the middle, `u` metres along, once its leaves are gone. */
-export function through(m: Mason, u: number): void {
-  lamplit(m, u, () => {
+/** What is seen through one of the arches, `u` metres along, once its leaves are gone, in a porch that has its middle at `c`. */
+export function through(m: Mason, u: number, c = u): void {
+  lamplit(m, c, () => {
     tunnel(m, u)
     doorway(m, u, DOORS)
     fanlight(m, u, DOORS + 0.05)

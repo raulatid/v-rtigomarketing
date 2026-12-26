@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { RIG, RIGGING, SOLID_VERTEX, STUDIO } from './theatreActShader'
 import type { Kit } from './theatreActKit'
-import { OUTPUT } from '../glsl'
+import { BOTH } from './theatreShader'
 
 const GLASS_FRAGMENT = /* glsl */ `
 ${RIGGING}
@@ -36,7 +36,7 @@ void main() {
   } else color += uGlow * 0.75 * vec3(0.86, 0.93, 1.0);
   color += paneOn(vP, N) * 0.02;
   gl_FragColor = vec4(color, mix(1.0, clamp((-30.0 - vP.z) / 13.0, 0.0, 1.0), uBelow));
-${OUTPUT}
+${BOTH}
 }
 `
 export interface Glass { uGlow: { value: number }; uInk: { value: number }; uShown: { value: number } }

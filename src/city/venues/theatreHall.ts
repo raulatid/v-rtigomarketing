@@ -72,7 +72,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   const solid = new Carver()
   solid.lamps = lamps
   const DEEP = 2.6
-  TIERS.forEach((base, k) => {
+  for (const [k, base] of TIERS.entries()) {
     const back = k === 3 ? 0.75 : 0, rail = base + 0.5
     solid.tier = k - 1
     solid.open = 0.35
@@ -93,8 +93,8 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     solid.shade = 0.85
     const top = k === 3 ? CEILING : TIERS[k + 1]!
     solid.sweep(line, 0, [[DEEP, rail - 0.05], [DEEP, top]], [k === 0 ? HANGING : CRIMSON], 1)
-  })
-  await breathe()
+    await breathe()
+  }
 
   // --- At the level of the stalls ---------------------------------------------------------------------
   const GAP = 1.25
@@ -119,6 +119,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   // The wall with the door, over the way in.
   solid.tier = 9
   solid.sheet([1.25, 2.75, BACK], [-1.25, 2.75, BACK], [-1.25, 3.4, BACK], [1.25, 3.4, BACK], CRIMSON, 3, 1)
+  await breathe()
   for (const s of [-1, 1]) solid.box(s * 1.02 - 0.09, s * 1.02 + 0.09, 0, 2.86, BACK - 0.1, BACK + 0.1, CREAM)
   solid.box(-1.2, 1.2, 2.68, 2.86, BACK - 0.1, BACK + 0.12, CREAM)
 
@@ -132,6 +133,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     solid.open = 0.3
     solid.shade = 0.95
     for (let i = 0; i < n; i += 1) for (const side of [-1, 1]) {
+      if (side < 0) await breathe()
       const s = middle + side * (i + 0.5 + (tier === 9 ? 0.4 : 0)) * BAY, p = along(line, s), q = along(line, s + side * BAY)
       const boxed = tier === 0 || (tier === 9 && i > 3), out = boxed ? 1.45 : 1.15, x = p.x + p.nx * out, z = p.z + p.nz * out
       if (!boxed) { pillar(x, z, y0, y1, i % 2 ? 0.045 : 0.085); continue }
@@ -157,6 +159,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   for (let i = -spans; i <= spans; i += 1) posts.push(middle + (i + (i < 0 ? 0.5 : -0.5)) * TALL)
   const tops = [...new Set(posts.filter((s) => s > 2.6 && s < long - 2.6).map((s) => Math.round(s * 100) / 100))].sort((a, b) => a - b)
   for (const s of tops) {
+    await breathe()
     const p = along(line, s), x = p.x + p.nx * 0.95, z = p.z + p.nz * 0.95
     pillar(x, z, TIERS[3] + 0.5, crown - 0.75, 0.075, 8)
     solid.turned(x, crown - 0.78, z, [[0.1, 0], [0.16, 0.1], [0.13, 0.3], [0.2, 0.5], [0.3, 0.68], [0.46, 0.82]], GOLD, 9)
@@ -171,6 +174,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     }
     for (let j = 0; j < m; j += 1) { const k = from + j * 2; solid.face(k, k + 2, k + 3); solid.face(k, k + 3, k + 1) }
   }
+  await breathe()
   // The ceiling of the gallery, low and in its own dim light.
   solid.open = 0.25
   solid.shade = 0.8
@@ -183,6 +187,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   // The same border over the stage.
   const across = lineOf([[7.4, FRONT - 0.1], [-7.4, FRONT - 0.1]], small ? 1.2 : 0.7)
   solid.sweep(across, CEILING, [[0, -0.16], [-0.18, -0.13], [-1.7, -0.02], [-1.84, -0.16], [-2.04, -0.14], [-2.1, 0]], [BEADS, CARTOUCHE, GOLD, BEADS, GOLD], 9.6)
+  await breathe()
   /** A picture off the painted sheet inside a gilded oval, lying on the ceiling or standing on a wall. */
   const oval = (centre: Spot, right: Spot, up: Spot, w: number, h: number, [u, v, du, dv]: readonly [number, number, number, number], square = 2): void => {
     const n: Spot = [right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]], steps = small ? 18 : 28
@@ -204,6 +209,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     const p = along(line, s), [u, v, du, dv] = PICTURE.portraits
     oval([p.x - p.nx * 0.36, CEILING - 0.2, p.z - p.nz * 0.36], [-p.nz, 0, p.nx], [-p.nx, 0, -p.nz], 0.56, 0.68, [u + ((i % 4) * du) / 4, v + (Math.floor((i / 4) % 4) * dv) / 4, du / 4, dv / 4])
   })
+  await breathe()
   // The painted sky: rings from its middle to the edge. The top of the sheet is over the stage.
   {
     const cz = -21.4, rings = 6, from = solid.corners, edge = line.filter(({ s }) => s > 2.6 && s < long - 2.6).map((p) => [p.x + p.nx * EDGE, p.z + p.nz * EDGE] as const)
@@ -238,6 +244,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
     strip(at(a), at(b), down, COFFER, 29, 1)
     if (j === 0) strip(at(0), at(0.09), down, SCROLL, 7, 1)
     if (j === rowsDeep - 1) strip(at(0.91), at(1), down, GARLAND, 9, 1)
+    await breathe()
   }
   strip((t) => [...inner(t), ARCH + 0.05], (t) => { const [x, y] = inner(t); return [x * 0.985, y - 0.2, ARCH + 0.02] }, () => [0, 0, 1], BEADS, 6, 1)
   // Its crest of palmettes, and the crimson over it with the three paintings.
@@ -278,10 +285,11 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
       solid.vertex(x + Math.cos(a) * 0.3, y, z - 0.12 + Math.sin(a) * 0.3, Math.cos(a), 0, Math.sin(a), GARLAND, (y * 1.05) / 1.6 / 4, 0.02 + (i / round) * 0.96)
     }
     solid.net(from, round, up)
-    for (let y = FLOOR + 1; y < 9.4; y += 1.18) petal(x + 0.04 * Math.sin(y * 3), y, z + 0.17, side, 0.24)
+    for (let y = FLOOR + 1; y < 9.4; y += 1.18) { petal(x + 0.04 * Math.sin(y * 3), y, z + 0.17, side, 0.24); await breathe() }
     for (const [y, h, r] of [[FLOOR, 0.5, 0.4], [9.6, 0.42, 0.42]] as const) solid.box(x - r, x + r, y, y + h, ARCH, ARCH + 0.4, CREAM, SCROLL)
     // The piers either side of the boxes over the stage, with their own garland between two shafts.
     for (const pz of [ARCH + 0.42, FRONT - 0.32]) {
+      await breathe()
       const wall = side * 6.92, face = side * 6.68
       solid.sheet([face, 0, pz + side * 0.33], [face, 0, pz - side * 0.33], [face, CEILING - 2.7, pz - side * 0.33], [face, CEILING - 2.7, pz + side * 0.33], CREAM, 2, 28)
       for (const e of [-0.33, 0.33]) {
@@ -319,23 +327,26 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   const lip = lineOf(Array.from({ length: 25 }, (_, i) => { const t = i / 12 - 1; return [-t * 6.62, -31.25 - 1.3 * t * t] as const }), 0.4)
   solid.sweep(lip, 0, [[-0.03, 0], [-0.03, FLOOR - 0.16], [-0.1, FLOOR - 0.14], [-0.1, FLOOR - 0.02], [-0.02, FLOOR]], [HANGING, GOLD, CREAM, CREAM], 1)
   for (let i = 0; i < 5; i += 1) solid.box(-1.15, 1.15, 0, FLOOR - 0.02 - i * 0.22, -31.3 + i * 0.3, -31 + i * 0.3, CARPET)
+  await breathe()
   put(solid.build(material))
   await breathe()
 
   // --- What is repeated -----------------------------------------------------------------------------------
   const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), scale = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3()
   /** What is before the visitor's place and what is behind it, apart: only one of them is ever drawn whole. */
-  const repeat = (carver: Carver, all: readonly { x: number; y: number; z: number; yaw: number; k?: number; tier: number }[], open: number): void => {
+  const repeat = async (carver: Carver, all: readonly { x: number; y: number; z: number; yaw: number; k?: number; tier: number }[], open: number): Promise<void> => {
     const geometry = new THREE.BufferGeometry()
     carver.fill(geometry)
+    await breathe()
     for (const spots of [all.filter(({ z }) => z < -20), all.filter(({ z }) => z >= -20)]) {
       if (!spots.length) continue
       const mesh = new THREE.InstancedMesh(geometry, material, spots.length), light = new Float32Array(spots.length * 3)
-      spots.forEach(({ x, y, z, yaw, k = 1, tier }, i) => {
+      for (const [i, { x, y, z, yaw, k = 1, tier }] of spots.entries()) {
+        if (i % 32 === 31) await breathe()
         mesh.setMatrixAt(i, place.compose(at.set(x, y, z), turn.setFromAxisAngle(up, yaw), scale.setScalar(k)))
         const [house] = lit(lamps, tier, open, x, y + 0.7, z, 0, 1, 0), [, stage] = lit([], tier, open, x, y + 0.8, z, 0, 0, -1)
         light.set([house, stage * 0.6, 1], i * 3)
-      })
+      }
       mesh.instanceColor = new THREE.InstancedBufferAttribute(light, 3)
       mesh.computeBoundingSphere()
       put(mesh)
@@ -393,8 +404,8 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
   }
   // The visitor goes by those of the aisle and stops behind the front rows: those are the ones upholstered in full.
   const near = ({ x, z }: { x: number; z: number }): boolean => Math.abs(x) < 1.7 || (z < -24.4 && (!small || Math.abs(x) < 3.4))
-  repeat(seatOf(small ? 10 : 14, true), seats.filter(near), 1)
-  repeat(seatOf(small ? 6 : 10, false), seats.filter((spot) => !near(spot)), 1)
+  await repeat(seatOf(small ? 10 : 14, true), seats.filter(near), 1)
+  await repeat(seatOf(small ? 6 : 10, false), seats.filter((spot) => !near(spot)), 1)
   await breathe()
 
   const chair = new Carver(true)
@@ -410,7 +421,7 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
       chairs.push({ x: p.x + p.nx * out, y, z: p.z + p.nz * out, yaw: Math.atan2(p.nx, p.nz) + 0.16 * Math.sin(s * 13), tier })
     }
   }
-  repeat(chair, chairs, 0.4)
+  await repeat(chair, chairs, 0.4)
 
   // Globes of ground glass, and the gilded arms that hold them.
   const GLASS = finish(0xffe2b0, { rough: 0.3, glow: 1 })
@@ -444,15 +455,18 @@ export async function buildHall(material: THREE.Material, small: boolean, breath
       for (let k = 1; k < (small ? 5 : 8); k += 1) { const t = k / (small ? 5 : 8), rr = r * 0.94 + (inner_ - r * 0.94) * t; drops.push(new THREE.Vector3(gx + Math.cos(a + 0.12) * rr, gy + y - 0.1 + (top - y) * t - Math.sin(Math.PI * t) * 0.24, gz + Math.sin(a + 0.12) * rr)) }
       drops.push(new THREE.Vector3(gx + c * r * 0.94, gy + y - 0.24, gz + s * r * 0.94))
     }
+    await breathe()
   }
+  await breathe()
   put(bronze.build(material))
+  await breathe()
   const crystal = new Carver(true)
   crystal.add(new THREE.OctahedronGeometry(0.036), new THREE.Matrix4().makeScale(1, 2, 1), finish(0xfff0d0, { rough: 0.06, metal: 1, glow: 0.07 }))
-  repeat(crystal, drops.map(({ x, y, z }, i) => ({ x, y, z, yaw: i * 0.7, tier: -1 })), 1)
+  await repeat(crystal, drops.map(({ x, y, z }, i) => ({ x, y, z, yaw: i * 0.7, tier: -1 })), 1)
 
   for (const round of small ? [false] : [false, true]) {
-    repeat(globe(round), globes.filter(([, y, z]) => passed(y, z) === round).map(([x, y, z, k]) => ({ x, y, z, yaw: 0, k, tier: -1 })), 1)
-    repeat(bracket(round), arms.filter(({ at: [, y, z] }) => passed(y, z) === round).map(({ at: [x, y, z], nx, nz, big }) => ({ x, y, z, yaw: Math.atan2(nx, nz), k: big ? 1 : 0.76, tier: -1 })), 1)
+    await repeat(globe(round), globes.filter(([, y, z]) => passed(y, z) === round).map(([x, y, z, k]) => ({ x, y, z, yaw: 0, k, tier: -1 })), 1)
+    await repeat(bracket(round), arms.filter(({ at: [, y, z] }) => passed(y, z) === round).map(({ at: [x, y, z], nx, nz, big }) => ({ x, y, z, yaw: Math.atan2(nx, nz), k: big ? 1 : 0.76, tier: -1 })), 1)
   }
 
   return {

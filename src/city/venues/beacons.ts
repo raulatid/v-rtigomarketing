@@ -78,16 +78,17 @@ export function buildBeacons(shared: Shared, still: boolean) {
   group.add(mesh, signs.mesh)
   return {
     group,
-    /** The building whose word is under a point of the picture. */
+    /** The place whose word is under a point of the picture. */
     under: signs.under,
-    /** `on` while the city is seen from the air; `pointed` is the building being pointed at. */
-    update(elapsed: number, on: boolean, pointed: PlaceId | null, camera: THREE.PerspectiveCamera): void {
+    signs,
+    /** `on` while the city is seen from the air; `pointed` is the building being pointed at; `chart` and `named`, as in `signs.ts`. */
+    update(elapsed: number, on: boolean, pointed: PlaceId | null, camera: THREE.PerspectiveCamera, chart = 0, named = false): void {
       const ease = Math.min(1, elapsed * 4)
       show.value += ((on ? 1 : 0) - show.value) * ease
       mesh.visible = show.value > 0.01
       rise.value = still ? 2 : mesh.visible ? Math.min(2, rise.value + elapsed * 2) : 0
       hot.lerp(wanted.fromArray(SIGNS.map((id) => (id === pointed ? 1 : 0))), ease)
-      signs.update(elapsed, on, camera)
+      signs.update(elapsed, on, camera, chart, named, pointed)
     },
   }
 }

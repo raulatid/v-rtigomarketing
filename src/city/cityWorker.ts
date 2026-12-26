@@ -122,14 +122,11 @@ function build(index: CityIndex, bin: ArrayBuffer, lightSize: number, modest: bo
   const roadAt = (x: number, z: number): boolean => mask[Math.floor(z - MAP_MIN.z) * MAP_SIZE + Math.floor(x - MAP_MIN.x)] === 3
   const heights = new Float32Array(SKY_SIZE * SKY_SIZE)
   const tiles: CityTile[] = []
-  if (modest) {
-    // A telephone draws all of it with the same three materials: one mesh of each, of which only the blocks in sight are asked for.
-    const all = [...groups.values()].flat()
-    tiles.push({ key: 'all', walls: walls(all), roofs: roofs(all), ground: ground(all) })
-    for (const [key, group] of groups) tiles.push({ key, walls: null, roofs: roofs(group, true), ground: null, bare: true })
-  } else for (const [key, group] of groups) {
-    tiles.push({ key, walls: walls(group), roofs: roofs(group), ground: ground(group) })
-  }
+  // The roofs are one mesh and so is the ground, of which only the blocks in sight are asked for; a telephone, that has a single
+  // material for its walls, has them all in one too. By groups they are here for what is set on them.
+  const all = [...groups.values()].flat()
+  tiles.push({ key: 'all', walls: modest ? walls(all) : null, roofs: roofs(all), ground: ground(all) })
+  for (const [key, group] of groups) tiles.push({ key, walls: modest ? null : walls(group), roofs: roofs(group, true), ground: null, bare: true })
 
   function walls(group: number[][]): Mesh | null {
     const count = group.reduce((n, t) => n + t[3]!, 0)

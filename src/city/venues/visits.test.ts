@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GATES, type Venue } from './venue'
 import { createVisits, NOTHING, type VisitState } from './visits'
 
-type Host = { rest(): Promise<void>; together(): number; covered(): Promise<number>; warm(object: unknown): Promise<void> }
+type Host = { rest(): Promise<void>; together(): number; covered(): Promise<number>; warm(object: unknown, aloft?: boolean): Promise<void> }
 const made = vi.hoisted(() => ({ hosts: {} as Record<string, unknown>, venues: {} as Record<string, unknown> }))
 const opener = (name: string) => async (host: unknown): Promise<unknown> => { made.hosts[name] = host; return made.venues[name] }
 vi.mock('./theatre', () => ({ openTheatre: (host: unknown) => opener('services')(host) }))
@@ -15,11 +15,11 @@ vi.stubGlobal('requestAnimationFrame', (done: () => void) => setTimeout(done, 0)
 const place = (extra: Partial<Venue> = {}): Venue => ({ indoors: null, left: false, step: vi.fn(), go: vi.fn(), turn: vi.fn(), release: vi.fn(), press: vi.fn(), over: () => false, leave: vi.fn(), dispose: vi.fn(), approach: vi.fn(), ...extra })
 const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
-function city(spare: (which: string) => boolean = () => false, still = false, onOut = vi.fn()) {
+function city(spare: (which: string) => boolean = () => false, still = false, onOut = vi.fn(), telephone = {}) {
   const states: (VisitState | null)[] = [], camera = new THREE.PerspectiveCamera(46, 1.6)
   camera.position.set(0, 128, 420)
   const warm = vi.fn(async (_piece: unknown, turn: () => Promise<number>) => { sent.push(await turn()) }), sent: number[] = []
-  const visits = createVisits({ camera, scene: new THREE.Scene(), still, small: false, warm } as never, { quiet: () => true, spare, onVisit: (state) => states.push(state), onChoose: vi.fn(), onOut })
+  const visits = createVisits({ camera, scene: new THREE.Scene(), still, small: false, warm } as never, { quiet: () => true, spare, onVisit: (state) => states.push(state), onChoose: vi.fn(), onOut, ...telephone })
   /** The flight to the gate, and nothing else. */
   const fly = (): void => { for (let i = 0; i < 120; i += 1) visits.step(0.05, i * 0.05) }
   return { visits, states, sent, fly, camera }
@@ -142,6 +142,43 @@ describe('what the card has to finish, and stops for', () => {
     expect(sent).toEqual([4, 1, 3])
     // It waits there with the city before it, and nothing over it.
     expect(states.at(-1)).toEqual({ id: 'services', index: 0, count: 0, inside: false })
+  })
+
+  it('does not wait for the gate if it is seen from the air, whatever the screen', async () => {
+    const { visits, sent } = city(), items: never[] = []
+    visits.open('services', items)
+    await settle()
+    for (let i = 0; i < 12; i += 1) visits.step(0.05, i * 0.05)
+    const host = made.hosts.services as Host
+    void host.warm({})
+    await picture()
+    expect(sent).toEqual([])
+    void host.warm({}, true)
+    await picture()
+    expect(sent).toEqual([1])
+  })
+
+  it('goes all the way there on a telephone, one piece to a picture, and before that under the finger that is about to ask for it', async () => {
+    let finger = true
+    const { visits, sent } = city(undefined, undefined, undefined, { aloft: true, pressed: () => finger }), items: never[] = []
+    visits.expect('services', items, true)
+    await settle()
+    const host = made.hosts.services as Host
+    void host.warm({})
+    await picture()
+    expect(sent).toEqual([1])
+    // It was moved away: whoever turns the city has nothing stop under the hand.
+    finger = false
+    void host.warm({})
+    visits.step(0.05, 0)
+    await picture()
+    expect(sent).toEqual([1])
+    visits.open('services', items)
+    for (let i = 0; i < 12; i += 1) visits.step(0.05, i * 0.05)
+    await picture()
+    void host.warm({})
+    await picture()
+    expect(sent).toEqual([1, 4, 1])
   })
 
   it('goes before anybody comes, if there is a moment to spare', async () => {

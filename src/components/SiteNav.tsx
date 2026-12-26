@@ -14,6 +14,10 @@ export const SECTIONS: readonly { id: SectionId; label: string; href: string; /*
   { id: 'blog', label: 'Blog', href: '/blog', full: 'Blog', says: 'Lo que funciona hoy en Google y en la IA', shot: '/city/menu-fuertes.webp' },
 ]
 
+/** All of them at once, and the rest of what there is to go into: the city of the home from high up, with its names (`venues/overview.ts`). Only the home has it. */
+export const MAP = { href: '/#mapa', label: 'Mapa', says: 'Toda Murcia desde el aire' } as const
+export const MapIcon = () => <svg className="site-nav__map" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20ZM9 4v13.5M15 6.5V20" /></svg>
+
 /** The section an address asks the home for. */
 export const sectionAsked = (hash: string): SectionId | null =>
   SECTIONS.find(({ id, href }) => hash.length > 1 && (href.endsWith(hash) || hash === `#${id}`))?.id ?? null
@@ -22,6 +26,8 @@ interface Props {
   current?: SectionId | null
   /** In the phone's menu each one is a view of its building instead of a word (`siteMenu.css`). */
   pictured?: boolean
+  /** The city as a map: whether it is one now, and what pressing it does. */
+  map?: { on: boolean; onPress: () => void }
   /** Goes there without leaving the page. Without it, the links are links. */
   onGo?: (id: SectionId) => void
   /** Which one the hand or the keyboard is on. */
@@ -31,7 +37,7 @@ interface Props {
 /** Milliseconds the menu's pictures let the page's own go first. The first touch calls them sooner. */
 const MANNERS = 6000
 
-export function SiteNav({ current = null, pictured = false, onGo, onPoint }: Props) {
+export function SiteNav({ current = null, pictured = false, map, onGo, onPoint }: Props) {
   const [called, setCalled] = useState(false)
   useEffect(() => {
     if (!pictured || called) return
@@ -65,6 +71,16 @@ export function SiteNav({ current = null, pictured = false, onGo, onPoint }: Pro
           ) : label}
         </a>
       ))}
+      {map && (
+        <a
+          href={MAP.href}
+          data-map
+          aria-current={map.on ? 'page' : undefined}
+          onClick={(event: MouseEvent<HTMLAnchorElement>) => { if (isPlainClick(event)) { event.preventDefault(); map.onPress() } }}
+        >
+          {pictured ? <><MapIcon /><span className="site-nav__words"><strong>{MAP.label}</strong><span>{MAP.says}</span></span></> : MAP.label}
+        </a>
+      )}
     </nav>
   )
 }

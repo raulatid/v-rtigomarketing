@@ -10,7 +10,7 @@ import type { Door, Extra, ExtraHost } from '../extra'
 import { AXIS, across, FRONTS, type Front, HUNG, indoors, OPENINGS, outdoors, ROOM } from './belfryBells'
 
 /** Its bell stage: a post of air round it, for the press. */
-const STAGE = { low: 57.2, high: 72.4, radius: 5.7 } as const
+export const STAGE = { low: 57.2, high: 72.4, radius: 5.7 } as const
 /** Pixels it takes up at least, from its middle, for a finger and for a pointer. */
 const LEAST = { finger: 26, mouse: 13 } as const
 /** Where the way in begins, from the axis: the same as in `belfry.ts`. */

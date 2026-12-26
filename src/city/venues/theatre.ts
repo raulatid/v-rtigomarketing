@@ -8,14 +8,13 @@
 import * as THREE from 'three'
 import type { Service } from '../../content/types'
 import { MAP_MIN, MAP_SIZE } from '../format'
-import { Mason } from '../landmarks/mason'
-import { raise } from '../landmarks/raise'
 import { kinds, Press, programsOf, type Writer, writeShaders } from '../shaders'
 import { siteType } from './board'
-import { DOORS, doorLeaf, FACADE, FLOOD, gateLeaf, onArch, PORCH, STEPS, through } from './theatreDoors'
+import { DOORS, FACADE, PORCH } from './theatreDoors'
 import { type Act, cue } from './theatreCue'
 import { ARCH, buildHall, OPENING, PELMET } from './theatreHall'
 import { buildLobby, WAY_IN } from './theatreLobby'
+import { porchOf } from './theatrePorch'
 import { paintPictures, paintRelief } from './theatreRelief'
 import { FLOOR, HOUSE_FRAGMENT, HOUSE_VERTEX } from './theatreShader'
 import { buildStage, MARK, PLANS, type Stage } from './theatreStage'
@@ -44,39 +43,6 @@ const LAST = { wide: -11.5, tall: -12.8 }
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
-/** One leaf that turns on its hinge. The city's stone has no matrix of its own, so its corners are moved. */
-function leaf(material: THREE.Material, hinge: number, d: number, way: 1 | -1, carve: (m: Mason) => void) {
-  const mason = new Mason()
-  mason.flood = FLOOD
-  const { x, z, ux, uz } = FACADE
-  mason.at([x, z], [x + ux * 10, z + uz * 10])
-  carve(mason)
-  const stone = mason.carve(), geometry = new THREE.BufferGeometry(), position = new THREE.BufferAttribute(stone.position.slice(), 3), face = new THREE.BufferAttribute(stone.face.slice(), 4)
-  position.setUsage(THREE.DynamicDrawUsage)
-  face.setUsage(THREE.DynamicDrawUsage)
-  geometry.setAttribute('position', position).setAttribute('aFace', face).setAttribute('aPaint', new THREE.BufferAttribute(stone.paint, 4, true)).setAttribute('aWash', new THREE.BufferAttribute(stone.wash, 4, true)).setIndex(new THREE.BufferAttribute(stone.index, 1))
-  const mesh = new THREE.Mesh(geometry, material), hx = x + ux * hinge - uz * d, hz = z + uz * hinge + ux * d
-  mesh.matrixAutoUpdate = mesh.frustumCulled = false
-  let last = 0
-  return {
-    mesh,
-    /** Radians, inwards. */
-    turn(angle: number): void {
-      if (angle === last) return
-      last = angle
-      const c = Math.cos(angle * way), s = Math.sin(angle * way), { position: p, face: f } = stone, to = position.array, at = face.array
-      for (let i = 0, k = 0; i < p.length; i += 3, k += 4) {
-        const dx = p[i]! - hx, dz = p[i + 2]! - hz, nx = f[k]!, nz = f[k + 2]!
-        to[i] = hx + dx * c + dz * s
-        to[i + 2] = hz - dx * s + dz * c
-        at[k] = Math.round(nx * c + nz * s)
-        at[k + 2] = Math.round(nz * c - nx * s)
-      }
-      position.needsUpdate = face.needsUpdate = true
-    },
-  }
-}
-
 export const openTheatre: OpenVenue<Service> = async (host) => {
   const { items, scene, camera, renderer, materials, shared, still, small } = host, count = items.length, upright = (): boolean => camera.aspect < 1.1
   const typing = siteType()
@@ -91,6 +57,9 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     const at = Math.floor(FACADE.z + d - MAP_MIN.z) * MAP_SIZE + Math.floor(FACADE.x + u - MAP_MIN.x), was = mask[at]!
     if (was !== 1) { taken.push([at, was]); mask[at] = 1 }
   }
+  // What one looks at all the way down goes before everything.
+  const porching = porchOf({ ...host, rest: frame })
+  porching.catch(() => {})
   let since = performance.now()
   /** Lets a frame go by when this one has had enough. */
   const breathe = async (): Promise<void> => { if (performance.now() - since > 9) { await frame(); since = performance.now() } }
@@ -107,16 +76,6 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const stuff = new THREE.ShaderMaterial({ uniforms, vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, side: THREE.DoubleSide })
   const acts = items.map((item): Act => ('set' in item ? item as Act : { ...item, set: 'plain', headline: item.title, claim: null, lead: item.body, proof: null, wins: [] }))
   const writer: Writer = { renderer, camera, rest: frame, together: host.together }
-  /** The same shaders again, for the target where the boards see the stage. */
-  const forBoards = (whose: Stage): Promise<unknown> => {
-    // What they never show needs no shader for them.
-    const away: THREE.Object3D[] = [], from = new Map<THREE.Object3D, THREE.Object3D>()
-    whose.group.traverse((one) => { if (one.userData.alone && one.parent && !one.parent.userData.alone) { away.push(one); from.set(one, one.parent) } })
-    for (const one of away) one.removeFromParent()
-    const all = kinds(whose.group)
-    for (const one of away) from.get(one)!.add(one)
-    return writeShaders(writer, all, whose.group, whose.mirror)
-  }
   let tall = upright(), stage: Stage | null = null
   const inside = new THREE.Scene()
   inside.background = new THREE.Color(0x020101)
@@ -135,29 +94,12 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   inside.add(rooms[1])
   await breathe()
 
-  // The landmark stays as it is, with its doors shut. What is seen through the arch in the middle is drawn here first,
-  // and a sheet that nobody sees fills the arch afterwards: nothing of the landmark gets past it.
-  const closed = scene.getObjectByName('romea'), mason = new Mason(), city = new THREE.Group()
-  mason.flood = FLOOD
-  mason.at([FACADE.x, FACADE.z], [FACADE.x + FACADE.ux * 10, FACADE.z + FACADE.uz * 10])
-  through(mason, 0)
-  const vault = raise(mason.carve(), materials.lace), seal = new THREE.BufferGeometry(), rim: number[] = [-PORCH.w / 2, PORCH.step, PORCH.out, PORCH.w / 2, PORCH.step, PORCH.out]
-  // The river asks for every box when the window grows, and by then the card has the only copy.
-  vault.geometry.computeBoundingBox()
-  for (let i = STEPS; i >= 0; i -= 1) { const [u, y] = onArch(i); rim.push(u, y, PORCH.out) }
-  seal.setAttribute('position', new THREE.Float32BufferAttribute(rim, 3)).setIndex(Array.from({ length: STEPS + 1 }, (_, i) => [0, i + 1, i + 2]).flat())
-  const stop = new THREE.Mesh(seal, new THREE.MeshBasicMaterial({ colorWrite: false }))
-  stop.matrixAutoUpdate = false
-  await breathe()
-  const half = PORCH.w / 2
-  const gates = ([-1, 1] as const).map((s) => leaf(materials.lace, s * half, PORCH.gate, s === 1 ? 1 : -1, (m) => gateLeaf(m, s * half, s === 1 ? -1 : 1, PORCH.gate)))
-  const doors = ([-1, 1] as const).map((s) => leaf(materials.lace, s * PORCH.door, DOORS + 0.05, s === 1 ? 1 : -1, (m) => doorLeaf(m, s * PORCH.door, s === 1 ? -1 : 1, DOORS + 0.05)))
-  street.add(stop)
-  city.add(vault, street, ...gates.map(({ mesh }) => mesh), ...doors.map(({ mesh }) => mesh))
+  // The landmark stays as it is, with its doors shut, and the porch that is seen in its place holds everything else out (`theatrePorch.ts`).
+  const closed = scene.getObjectByName('romea'), city = new THREE.Group()
+  city.add(street)
 
   // Only the solids: a group with an order of its own would go before everything, and Monteagudo has to be first.
   city.traverse((one) => { if ((one as THREE.Mesh).isMesh) one.renderOrder = -2 })
-  stop.renderOrder = -1
 
   const dark = { value: 0 }
   const veil = new THREE.ShaderMaterial({
@@ -173,13 +115,11 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
    */
   let indoors = false
   const known = new Set<string>(), met = new Set<unknown>()
-  const press = Press.for(renderer), taste = async (what: THREE.Object3D): Promise<void> => {
-    const tastes: THREE.Mesh[] = []
-    what.traverse((one) => {
-      const mesh = one as THREE.Mesh, key = `${mesh.geometry?.id} ${(mesh.material as THREE.Material)?.id}`
-      if (!mesh.material || mesh.geometry === pane || known.has(key)) return
-      known.add(key)
-      tastes.push(mesh)
+  const pieces = (what: THREE.Object3D): THREE.Mesh[] => { const all: THREE.Mesh[] = []; what.traverse((one) => { if ((one as THREE.Mesh).material) all.push(one as THREE.Mesh) }); return all }
+  const press = Press.for(renderer), taste = async (all: readonly THREE.Mesh[]): Promise<void> => {
+    const tastes = all.filter((mesh) => {
+      const key = `${mesh.geometry.id} ${(mesh.material as THREE.Material).id}`
+      return mesh.geometry !== pane && !known.has(key) && known.add(key)
     })
     while (tastes.length) {
       await host.covered()
@@ -205,6 +145,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   }
 
   // The way in goes first, with nothing of the house: a second's work, and whoever comes flying finds the doors at the end of it.
+  const porch = await porching
   await writeShaders(writer, city, scene)
   for (const texture of [relief, pictures]) { renderer.initTexture(texture); await frame() }
 
@@ -213,22 +154,30 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   const doorsDone = new Promise<void>((done) => { atDoors = done })
   const mount = async (): Promise<Stage> => buildStage({ items: acts, type: await typing, renderer, uniforms, small, still, plan: upright() ? PLANS.tall : PLANS.wide, city: { scene, materials } })
   const raiseHouse = async (): Promise<void> => {
-    hall = await buildHall(stuff, small, breathe)
     tall = upright()
     // In a scene of its own until all of it is ready: the lobby is being drawn meanwhile.
-    const made = await mount(), aside = new THREE.Scene(), at = index
+    const made = await mount(), aside = new THREE.Scene(), at = index, trial = made.trial()
+    /**
+     * Every shader, every texture and every corner on the card before anybody sees them. The stage goes first, for nearly all the
+     * shaders are its own: they are written, and the card meets them one by one, while the stone of the house is still being cut.
+     * All of it waited for that, and came together at the end, with somebody standing at the doors.
+     */
+    let line = Promise.resolve()
+    const next = (work: () => Promise<unknown>): void => { line = line.then(async () => { await work() }); line.catch(() => {}) }
+    /** Those that are there now: what joins them meanwhile has no shader yet, and drawing it would write one with everybody waiting. */
+    const meet = (what: THREE.Object3D): void => { const all = pieces(what), some = kinds(what); next(async () => { await writeShaders(writer, some, aside); await doorsDone; await taste(all) }) }
     try {
+      made.group.add(trial)
+      aside.add(made.group)
+      meet(made.group)
       await breathe()
       await made.prepare(at, breathe)
-      const trial = made.trial()
-      made.group.add(trial)
-      aside.add(hall.group, made.group)
-      // Every shader, every texture and every corner on the card before anybody sees them.
-      await writeShaders(writer, aside, aside)
-      await forBoards(made)
-      for (const texture of made.prints) { renderer.initTexture(texture); await frame() }
-      await doorsDone
-      await taste(aside)
+      next(async () => { for (const texture of made.prints) { renderer.initTexture(texture); await frame() } })
+      meet(made.group)
+      hall = await buildHall(stuff, small, breathe)
+      aside.add(hall.group)
+      meet(hall.group)
+      await line
       made.group.remove(trial)
       await host.covered()
       await press.send(async () => { await press.clear(frame); await made.rehearse(camera, aside, frame) })
@@ -240,7 +189,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   // It is written while whoever comes is still in the air, and listened to further down.
   const house = raiseHouse()
   house.catch(() => {})
-  await taste(city)
+  await taste(pieces(city))
   atDoors()
   city.visible = false
   scene.add(city)
@@ -297,8 +246,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
 
   /** The leaves, the curtains and the light through them, for a share of open. From the street the curtains stay shut: behind them there is only the city. */
   const open = (gated: number, doored: number, drawn: number): void => {
-    for (const one of gates) one.turn(gated * 1.5)
-    for (const one of doors) one.turn(doored * 1.52)
+    porch.open(gated, doored)
     drapes.forEach((drape) => { drape.scale.x = 1 - 0.72 * drawn })
     shine = doored * 6
   }
@@ -401,7 +349,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     eye.set(gate.x * s, lerp(2.0, gate.y, s), lerp(4.2, gate.z, s))
     aim.set(lerp(0.07, from.pitch, s), from.yaw * s, 0)
     fov = firstFov
-    open(1 - smooth(BACK_, OUT, t) * 0.85, 1 - smooth(SHUT, OUT - 0.1, t), 0)
+    open(1 - smooth(BACK_, OUT, t), 1 - smooth(SHUT, OUT - 0.1, t), 0)
     dark.value = 1 - smooth(SHUT, BACK_ + 0.16, t)
     left = t >= OUT - (still ? 0.4 : 0)
   }
@@ -416,7 +364,6 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       const samples = next.trial()
       next.group.add(samples)
       await writeShaders(writer, next.group, inside)
-      await forBoards(next)
       next.group.remove(samples)
       next.lights = before.lights
       next.curtain.value = before.curtain.value
@@ -532,11 +479,13 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
       scene.onBeforeRender = before
       scene.remove(city)
       if (closed) closed.visible = true
+      // It is the city's: as whoever comes next has to find it.
+      porch.open(0, 0)
       // What was still being made has to let go of it first.
       void whole.then(() => {
         stage?.dispose()
         hall?.dispose()
-        for (const one of [vault.geometry, seal, stop.material, ...[...gates, ...doors].map(({ mesh }) => mesh.geometry), lobby.solid, ...lobby.curtains, pane, veil, stuff, relief, pictures]) one.dispose()
+        for (const one of [lobby.solid, ...lobby.curtains, pane, veil, stuff, relief, pictures]) one.dispose()
       })
     },
   }

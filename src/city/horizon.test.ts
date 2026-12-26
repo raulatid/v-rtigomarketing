@@ -7,7 +7,7 @@ import { PLACE } from './monteagudoModel'
 import { atOnce } from './turns'
 
 const uniforms = new Proxy({}, { get: (_, name) => (name === 'uSnow' ? { value: 1 } : { value: 0 }), ownKeys: () => [] }) as Shared
-const { group } = atOnce(buildHorizon(uniforms, true))
+const { group } = atOnce(buildHorizon(uniforms, { uMoon: { value: new THREE.Vector3() }, uMoonSun: { value: new THREE.Vector4() } }, true))
 const meshes: THREE.Mesh[] = []
 group.traverse((one) => { if ((one as THREE.Mesh).isMesh) meshes.push(one as THREE.Mesh) })
 const range = meshes.find(({ geometry }) => geometry.getAttribute('aFar'))!, rock = meshes.find(({ geometry }) => geometry.getAttribute('aLit'))!

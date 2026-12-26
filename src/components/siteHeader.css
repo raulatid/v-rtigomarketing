@@ -674,6 +674,8 @@
 @media (hover: hover) {
   .site-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
 }
+/* The map: one line, folded in three. */
+.site-nav__map { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
 .site-nav a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

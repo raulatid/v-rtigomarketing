@@ -1,6 +1,17 @@
 /** How the theatre takes the light: its own lamps, worked out beforehand, and what comes from the stage. */
 import { OUTPUT } from '../glsl'
 
+/**
+ * How everything that is also seen in the boards ends: the picture goes through the lens and into the colours of the screen, and
+ * what the boards keep stays as light. It is asked here and not of the compiler, for that made two shaders of each, and all of
+ * them had to be written before the curtain went up. `mirror` in `theatreStage.ts` does its part.
+ */
+export const BOTH = /* glsl */ `
+  if (uBelow < 0.5) {
+${OUTPUT}
+  }
+`
+
 export const FLOOR = 1.15
 
 const NOISE = /* glsl */ `
@@ -600,7 +611,7 @@ void main() {
     color = mix(color, gold, smoothstep(0.12, 0.34, g));
   }
   gl_FragColor = vec4(color, mix(1.0, (-30.0 - vP.z) / 13.0, uBelow));
-${OUTPUT}
+${BOTH}
 }
 `
 

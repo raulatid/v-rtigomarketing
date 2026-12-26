@@ -43,11 +43,16 @@ export class Orbit {
     this.idle = 0
   }
 
-  /** Over one goes away, under one comes closer. */
+  /** Over one goes away, under one comes closer. Whoever was taken up further than the hand goes can only come back from there. */
   zoom(times: number): void {
-    this.goal.reach = clamp(this.goal.reach * times, REACH.near, REACH.far)
+    this.goal.reach = clamp(this.goal.reach * times, REACH.near, Math.max(REACH.far, this.goal.reach))
     this.idle = 0
   }
+  /** How long the string is going to be. */
+  get reach(): number { return this.goal.reach }
+
+  /** It does not go back to turning by itself for now. */
+  rest(): void { this.idle = 0 }
 
   /** Slides the ground under the hand, in shares of the string. */
   pan(right: number, down: number): void {

@@ -8,7 +8,7 @@ import { PLACE } from '../monteagudoModel'
 import { buildFarDoor, type Far, farGate, passes, type Point } from './horizonDoor'
 
 /** Metres over the vega as the city has him, larger than he is: his feet, his arms, the crown of his head; and half of what they are across. */
-const HIM = { feet: 123.8 * SCALE, arms: 134.6 * SCALE, crown: 137.7 * SCALE, wide: 5.6 * SCALE } as const
+export const HIM = { feet: 123.8 * SCALE, arms: 134.6 * SCALE, crown: 137.7 * SCALE, wide: 5.6 * SCALE } as const
 /** The castle and the rock under him: their middle, and half of what there is of them that way. */
 const HILL = { middle: 84 * SCALE, wide: 62 * SCALE, tall: 42 * SCALE } as const
 

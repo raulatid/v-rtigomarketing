@@ -6,6 +6,7 @@
  * and the light comes back on the next.
  */
 import * as THREE from 'three'
+import { programsOf } from '../shaders'
 import type { Type } from './board'
 import { answer } from './theatreActAnswer'
 import { type Builder, type City, createKit, ease, type Lamp, type Look, type Plan, type Prop } from './theatreActKit'
@@ -26,6 +27,8 @@ const BACK = -42.8
 export const MARK = -36
 /** What is seen in the boards has its own layer: the boards themselves are not in it. */
 const SEEN = 1
+/** And another, for each piece while the card meets it. */
+const FIRST = 7
 export const PLANS: { wide: Plan; tall: Plan } = { wide: { upright: false, x: 2.95, size: 1 }, tall: { upright: true, x: 0, size: 0.93 } }
 
 export interface StageUniforms { uEye: { value: THREE.Vector3 }; uHouse: { value: number }; uStage: { value: THREE.Vector3 }; uTime: { value: number }; uRelief: { value: THREE.Texture }; uNoise: { value: THREE.Texture } }
@@ -41,6 +44,9 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
   // --- The boards, and what is seen in them ---------------------------------------------------------------
   const mirror = keep(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true })), below = new THREE.PerspectiveCamera(), uMirror = { value: new THREE.Matrix4() }
   below.layers.set(SEEN)
+  // A shader is written anew for whatever keeps its colours another way than the screen. This one says that it keeps them the same, so what is drawn in it is drawn with those of the stage; and each of them (`BOTH`) leaves its light as it is.
+  Object.assign(mirror, { isXRRenderTarget: true })
+  mirror.texture.colorSpace = renderer.outputColorSpace
   {
     const floor = keep(new THREE.BufferGeometry()), at: number[] = [], index: number[] = [], n = 32
     // They reach the bowed lip of the apron.
@@ -276,6 +282,26 @@ export function buildStage({ items, type, renderer, uniforms, small, still, plan
     },
     /** Every act seen once in the boards, before anybody comes: the first time is the slow one. */
     async rehearse(camera: THREE.PerspectiveCamera, scene: THREE.Scene, rest: () => Promise<void>): Promise<void> {
+      // One shader in each picture, and then whole: all of an act's together stood the camera still.
+      const met = new Set<unknown>(), alone: THREE.Mesh[] = []
+      group.traverse((one) => {
+        const mesh = one as THREE.Mesh
+        if (!mesh.material || !mesh.layers.isEnabled(SEEN) || programsOf(renderer, mesh).every((program) => met.has(program))) return
+        for (const program of programsOf(renderer, mesh)) met.add(program)
+        alone.push(mesh)
+      })
+      try {
+        for (const mesh of alone) {
+          const above: THREE.Object3D[] = []
+          for (let one: THREE.Object3D | null = mesh; one; one = one.parent) if (!one.visible) { one.visible = true; above.push(one) }
+          mesh.layers.enable(FIRST)
+          below.layers.set(FIRST)
+          this_.reflect(camera, scene)
+          mesh.layers.disable(FIRST)
+          for (const one of above) one.visible = false
+          await rest()
+        }
+      } finally { below.layers.set(SEEN) }
       for (const { prop, figures } of players.values()) {
         const all = [prop!.group, ...figures.map(({ group: letters }) => letters)], shown = all.map(({ visible }) => visible)
         for (const one of all) one.visible = true

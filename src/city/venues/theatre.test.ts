@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import * as acts from './theatreActShader'
 import { area, Form, rounded, section } from './theatreForm'
+import { CURTAIN_FRAGMENT } from './theatreShader'
 
 /** Six times the volume a closed solid holds: negative or short, and one of its faces looks the wrong way or is missing. */
 function volume(form: Form): number {
@@ -25,5 +27,17 @@ describe('the solids of the show', () => {
     strip.solid([[[0, 0], [2, 0], [2, 0.03], [0, 0.03]]], section(0.1, 0.05), [0, 0, 0], true)
     expect(volume(strip)).toBeGreaterThan(0.0045)
     expect(volume(strip)).toBeLessThanOrEqual(0.00601)
+  })
+})
+
+describe('what the boards see of the stage', () => {
+  it('is drawn with the shaders of the stage itself', () => {
+    const seen = Object.entries({ ...acts, CURTAIN_FRAGMENT }).filter(([name, code]) => name.endsWith('_FRAGMENT') && typeof code === 'string' && /uBelow\b/.test(code) && name !== 'LACQUER_FRAGMENT')
+    expect(seen.length).toBeGreaterThan(4)
+    for (const [name, code] of seen) {
+      // One constant that depends on where it is drawn, and there would be two of each again.
+      expect(code, name).not.toMatch(/#if.*TONE_MAPPING/)
+      expect(code, name).toMatch(/if \(uBelow < 0\.5\) \{[\s\S]*#include <colorspace_fragment>/)
+    }
   })
 })

@@ -159,7 +159,7 @@ entre 100 y 270 ms. Se buscó marcando cada paso de `createCity`, y casi ninguno
 
 - **Todo eso son generadores y pasa por `byTurns(…, breathe, LOADING)`**: trabaja 12 ms y suelta. `breathe` no espera a la imagen siguiente. Con turnos de 4 ms, como dentro de la ciudad, quien volvía a la web la veía 60 ms más tarde.
 - **Quien no tenga a nadie esperando** (una prueba, otra pieza que lo quiere entero) llama a `atOnce`.
-- **Los dos programas de las fotos de los árboles se piden los últimos** y sus fotos los esperan con el telón ya en marcha. Se escriben de uno en uno, así que pedidos antes retrasaban a los que sí hacen falta para abrir. Y dibujar con uno a medio escribir paraba la página, y con ella las luces.
+- **Los dos programas de las fotos de los árboles se piden los últimos** y sus fotos los esperan con el telón ya en marcha. Se escriben de uno en uno, así que pedidos antes retrasaban a los que sí hacen falta para abrir. Y dibujar con uno a medio escribir paraba la página, y con ella las luces. La espera tiene un tope de 2 s (`PATIENCE`): una tarjeta que no contesta no deja la ciudad detrás del telón.
 - **Las primeras imágenes de prueba (`settling`) van de una en una**, dentro de `createCity`. `settle()` acaba lo que falte.
 - **El resplandor de los pueblos** (`townMap`) sale de dos listas cortas por pueblo, una a lo ancho y otra a lo alto, en vez de una exponencial por pueblo en cada punto. El dibujo es el mismo.
 

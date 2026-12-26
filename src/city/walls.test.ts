@@ -21,7 +21,7 @@ describe('the walls of the city', () => {
     house.geometry.computeBoundingBox()
     city.add(house)
     const { group } = buildMaquette(city, { farWall: wall, distantWall: wall } as unknown as Parameters<typeof buildMaquette>[1], { at: [0, 0], far: [0, 1], half: [10, 10] })!
-    const { vertexShader, fragmentShader } = (group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>).material
+    const [{ vertexShader, fragmentShader }] = (group.children[0] as THREE.Mesh<THREE.BufferGeometry, [THREE.ShaderMaterial]>).material
     expect(vertexShader).toContain('uModel * vec4(position.x')
     const known = new Set([...fragmentShader.matchAll(/varying \w+ (\w+);/g)].map(([, name]) => name!))
     for (const [name] of fragmentShader.matchAll(/\bv[A-Z]\w+\b/g)) expect(known).toContain(name)

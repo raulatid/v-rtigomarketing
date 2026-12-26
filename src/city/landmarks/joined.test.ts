@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Landmark } from '.'
 import { BLOCK } from '../blocks'
 import { apart } from './cut'
-import { joined } from './joined'
+import { FINENESSES, joined } from './joined'
 import type { Stone } from './mason'
 
 /** A wall ten metres wide that stands at `x`. */
@@ -30,11 +30,11 @@ describe('the landmarks in one piece', () => {
       for (let b = 0; b < blocks.length; b += BLOCK) {
         expect(blocks[b + 6]).toBe(end)
         end = blocks[b + 7]!
-        const [x, , , radius] = among[blocks[b + 8]!]!.ball
-        expect(Math.abs((blocks[b]! + blocks[b + 3]!) / 2 - x)).toBeLessThan(radius)
+        const { box } = among[Math.floor(blocks[b + 8]! / FINENESSES)]!
+        expect([blocks[b], blocks[b + 3]]).toEqual([box[0], box[3]])
       }
       expect(end).toBe(index.length)
     }
-    expect(among.map(({ name, ball }) => [name, ...ball.slice(0, 3)])).toEqual([['one', 5, 3, 0], ['two', 105, 3, 0]])
+    expect(among).toEqual([{ name: 'one', box: [0, 0, 0, 10, 6, 0] }, { name: 'two', box: [100, 0, 0, 110, 6, 0] }])
   })
 })

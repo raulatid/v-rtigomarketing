@@ -337,6 +337,16 @@
     transition: transform 420ms var(--menu-3d-ease-in);
   }
   .site-menu-layer .site-nav a:last-child .site-nav__arrow { bottom: 22px; }
+  /* The city as a map: a row at the foot of the three, with no view of its own. */
+  .site-menu-layer .site-nav a[data-map] {
+    flex: 0 0 calc(var(--menu-slant) + 68px);
+    background: #14203c;
+  }
+  .site-menu-layer .site-nav a[data-map]::before { content: none; }
+  .site-menu-layer .site-nav a[data-map] .site-nav__words { bottom: 14px; gap: 4px; }
+  .site-menu-layer .site-nav a[data-map] strong { font-size: 24px; letter-spacing: -0.02em; }
+  .site-menu-layer .site-nav a[data-map] .site-nav__words span { font-size: 15px; }
+  .site-menu-layer .site-nav__map { position: absolute; right: 19px; bottom: 17px; width: 34px; height: 34px; color: #fff; }
   .site-menu-layer .site-nav a[aria-current] .site-nav__words { gap: 13px; }
   .site-menu-layer .site-nav a[aria-current] strong { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
   .site-menu-layer .site-nav a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -8px; box-shadow: none; }
@@ -344,6 +354,7 @@
   .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a { opacity: 1; transform: none; }
   .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:nth-child(2) { transition-delay: 70ms; }
   .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:nth-child(3) { transition-delay: 140ms; }
+  .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:nth-child(4) { transition-delay: 200ms; }
   .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav__shot { transform: scale(1.04); }
   .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:active .site-nav__shot { transform: scale(1.12); transition-duration: 420ms; }
   .site-menu-surface[data-menu-state='open'] .site-menu-layer .site-nav a:active::before { opacity: 0.55; }
@@ -450,6 +461,8 @@
   .site-menu-layer .site-nav__words span { min-height: 2.6em; }
   .site-menu-layer .site-nav__words strong { font-size: 26px; }
   .site-menu-layer .site-nav__arrow { display: none; }
+  .site-menu-layer .site-nav a[data-map] { flex: 0 0 132px; }
+  .site-menu-layer .site-nav__map { top: 14px; right: auto; bottom: auto; left: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

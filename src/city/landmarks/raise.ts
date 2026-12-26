@@ -104,10 +104,12 @@ const AFAR = 0.075
  * for the city to take off (`venues/arena.ts`): its railings, that hang from `stone`, wear what comes with it.
  */
 function farther(mesh: THREE.Mesh, near: THREE.ShaderMaterial, far: THREE.ShaderMaterial, beside: Beside, stone?: THREE.Mesh, until?: { sparing: Sparing; first: THREE.ShaderMaterial }): THREE.Mesh {
-  const { center, radius } = mesh.geometry.boundingSphere!, height = near.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
+  const height = near.uniforms.uHeight as { value: number }, at = new THREE.Vector3()
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     // The river's own eye takes them as they are.
     if (!camera.layers.isEnabled(0)) return
+    // Asked each time: where it stands may not be known until its stone comes (`afar.ts`).
+    const { center, radius } = mesh.geometry.boundingSphere!
     const worn = stone ? (stone.material as THREE.Material).userData.railings as THREE.Material | undefined : ![near, far, until?.first].includes(mesh.material as THREE.ShaderMaterial) ? mesh.material : undefined
     const close = (at.setFromMatrixPosition(camera.matrixWorld).distanceTo(center) - radius) * 2 <= AFAR * height.value * camera.projectionMatrix.elements[5]!
     if (close && !worn) beside.wanted = true

@@ -20,9 +20,9 @@ import { readPaths, Terrain } from './paths'
 import { createQuality, type Quality } from './quality'
 import { createSteady } from './steady'
 import { createUnseen } from './unseen'
-import { nextPicture, whileUp, writeShaders } from './shaders'
+import { nextPicture, Press, whileUp, writeShaders } from './shaders'
 import { handOverPicture } from './shape'
-import { Orbit } from './orbit'
+import { Orbit, type Pose } from './orbit'
 import { createNamer, PLACES, type Place } from './places'
 import { advance, nearestFree, type Controls, type Ride } from './ride'
 import { facadeTexture } from './facades'
@@ -30,6 +30,7 @@ import { buildRiver, buildSky, buildSnowfall, buildTiles } from './scenery'
 import { buildHorizon } from './horizon'
 import { hangMoon } from './moon'
 import { facesSierra } from './sierra'
+import { catchUp } from './spill'
 import { buildStreet } from './street'
 import { traceMaterial } from './trace'
 import { clearTramway } from './tramClear'
@@ -66,6 +67,8 @@ export interface CityOptions {
   onChoose?(id: VenueId, index: number): void
   /** Up at one of the windows worth going up to, or back in the air. */
   onNear?(near: boolean): void
+  /** The city is a map now, with the names of all there is to go into (`venues/overview.ts`), or not any more. */
+  onMap?(on: boolean): void
 }
 
 /**
@@ -87,6 +90,10 @@ const FINEST = { phone: [2.6, 3], desk: [2, 2] } as const
 const LANES = 230
 const EYE = 1.76
 const TAKE_OFF = 2.4
+/** Degrees up and down of an upright window on the scooter and on the map. */
+const ACTION_LENS = 78
+/** Seconds that the city takes to become a map, and to stop being one: no longer than the shortest flight to a gate. How much of the way up is done when its names begin; and how near one comes, of how far it is seen from, for it to be over. */
+const UNFOLDS = 1.4, NAMED = 0.7, MAP_ENDS = 0.7
 /**
  * Metres from the eye at which the picture begins: down in the street, and up in the air, where there is nothing nearer. What tells
  * one thing from another behind it is this distance: with the first, a panel three centimetres off its wall is as far as the wall at
@@ -101,10 +108,16 @@ const LET_GO = 160, ENOUGH = 1500
 const SOON = 3, SLOWER = 6
 /** Seconds of a hand resting on a place, and metres from it, that say one is about to go in. */
 const LEANS = 0.25, BESIDE = 200
+/** Seconds, at the most, that a telephone goes into a room with as many pixels as it had for the city. */
+const FITS = 0.4
+/** Milliseconds that a finger on a place says that one is about to go in: after that it is there for something else. */
+const HOLDS = 1500
 /** Milliseconds since the city opened, and since there was a hand or a pointer over it, that make a moment nobody minds. */
 const SETTLED = 20_000, IDLE = 1200
 /** What a picture costs once `relieve` has done its part, of what it costs when the city opens: measured on an M1. */
 const RELIEVED = 0.86
+/** Milliseconds that the curtain waits for the last two shaders, those of the pictures of the trees. */
+const PATIENCE = 2000
 
 /** The second of the flight the home opens on: the tower with the river below and the Fuertes towers behind it. */
 export const ENTRY = 14.9
@@ -188,9 +201,9 @@ export async function createCity(options: CityOptions) {
   await breathe()
   await announce(materials.farWall, materials.roof, materials.farGround, materials.laceFar, materials.water, materials.bulb)
   await breathe()
-  const horizon = await byTurns(buildHorizon(shared, small), breathe, LOADING)
-  scene.add(buildSky(materials), horizon.group)
   hangMoon(materials.sky, canvas.clientHeight > canvas.clientWidth)
+  const { uMoon, uMoonSun } = materials.sky.uniforms, horizon = await byTurns(buildHorizon(shared, { uMoon: uMoon!, uMoonSun: uMoonSun! }, small), breathe, LOADING)
+  scene.add(buildSky(materials), horizon.group)
   shared.uSnow.value = options.festive ? 1 : 0
   const snowfall = options.festive ? [buildSnowfall(materials, 34, small ? 3500 : 7000), buildSnowfall(materials, 150, small ? 2500 : 7000)] : []
   scene.add(...snowfall)
@@ -224,6 +237,8 @@ export async function createCity(options: CityOptions) {
   let lit = false
   // Those that bring lamps of their own add them to it: none is built before.
   const lighting = painting.then((map) => {
+    // Christmas may have been hung by now, and what it leaves on the streets goes with it.
+    catchUp(map, data.light)
     data.light = map
     light.image = { data: map, width: lightAcross, height: lightAcross }
     light.needsUpdate = lit = true
@@ -253,12 +268,12 @@ export async function createCity(options: CityOptions) {
   // The stone takes longer than all that.
   const carved = await carving.catch(giveUp), river = buildRiver(data.index, carved.river, materials, small)
   await breathe()
-  const afar = carved.afar ? new AfarLandmarks(carved.afar, materials) : null
+  const landmarks = new THREE.Group(), afar = carved.afar && new AfarLandmarks(carved.afar, materials)
   await breathe()
-  const landmarks = afar?.group ?? new THREE.Group()
-  for (const { name, stone, cut } of carved.landmarks) landmarks.add(Object.assign(stand(stone, materials, cut), { name }))
+  const alone = carved.landmarks.map(({ name, stone, cut }) => Object.assign(stand(stone, materials, cut), { name })), each = afar?.meshes ?? alone
+  for (const one of afar ? [afar.group] : alone) landmarks.add(one)
   // Each in the place of the plain one it opened with.
-  const better = (one: Landmark): Finer => afar ? afar.finer(one) : finer(landmarks.getObjectByName(one.name) as THREE.Mesh, one)
+  const better = (one: Landmark): Finer => afar?.finer(one) ?? finer(alone.find(({ name }) => name === one.name)!, one)
   const place = (one: Landmark | null): void => { if (one) better(one).swap() }
   put = place
   finished.forEach(place)
@@ -287,6 +302,7 @@ export async function createCity(options: CityOptions) {
     async () => { const { buildLife } = await afterwards; return (function* () { return { object: (life = yield* buildLife(paths, terrain, materials, small, data)).group } })() },
     async () => (await afterwards).buildCourts(host),
     async () => (await afterwards).buildTram(host, life!.drivers),
+    async () => (await afterwards).overview.buildNames(host, beacons.signs),
     () => ({ object: new THREE.Group().add(tiles.rooftops, river.banks()) }),
     () => ({ object: street.trunks }),
   ])
@@ -326,12 +342,15 @@ export async function createCity(options: CityOptions) {
     const all = arrivals.all()
     // The names of the places first; then what makes all the rest lighter.
     await Promise.race([soon, all])
+    // Its code, for whoever goes straight there: what one looks at all the way down is made with it, and it would be waited for in the air.
+    visits.fetch('services')
     await relieve()
     await all
     // Some brought their own lamps, at Christmas and out of it: the map of the light goes to the card again.
     light.needsUpdate = true
     await polish()
     complete = true
+    if (phone) for (const { door } of extras) if (door) visits.fetch(door.id)
   })().catch((error: unknown) => console.error('[city] it stays as it is', error)))
   /**
    * The long shaders, for what is seen from close by. Each is the longest stop there is: one at a time, and only with nobody
@@ -340,9 +359,12 @@ export async function createCity(options: CityOptions) {
   let sharpened = false
   const sharpen = async (): Promise<void> => {
     const near = [materials.ground, materials.monument, materials.lace]
-    const samples = [tiles.group.children.find((one) => (one as THREE.Mesh).material === materials.farGround), landmarks.children[0], landmarks.children[0]]
+    const plain = landmarks.getObjectByName('landmarks-afar') ?? landmarks.children[0], samples = [tiles.group.children.find((one) => (one as THREE.Mesh).material === materials.farGround), plain, plain]
     for (const [i, material] of near.entries()) {
-      const one = new THREE.Mesh((samples[i] as THREE.Mesh).geometry, material)
+      // One triangle is enough for that, and it hangs from the ground of the whole city, or from all its landmarks.
+      const { attributes, index, boundingBox, boundingSphere } = (samples[i] as THREE.Mesh).geometry
+      const one = new THREE.Mesh(Object.assign(new THREE.BufferGeometry(), { attributes, index, boundingBox, boundingSphere }), material)
+      one.geometry.setDrawRange(0, 3)
       await unhurried()
       await writeShaders({ renderer, camera, rest: unhurried }, one, scene)
       // And drawn with once, on something small, or the first street would stop to wait for it.
@@ -434,8 +456,10 @@ export async function createCity(options: CityOptions) {
     camera.aspect = width / height
     // Upright screens keep the width of what they see, not its height.
     const tall = camera.aspect < 1
-    camera.fov = riding ? (tall ? 78 : 62) : (tall ? 62 : 46)
+    camera.fov = lens()
     camera.updateProjectionMatrix()
+    // On its side, or in another window, the map is another.
+    if (charting && framed && framed !== width) frameMap()
     if (ground) {
       const { camera: hands } = ground.rider
       hands.aspect = camera.aspect
@@ -469,6 +493,16 @@ export async function createCity(options: CityOptions) {
   }
   const lookingAt = (): number => (camera.aspect > 1.1 ? 40 : 28)
 
+  /**
+   * The city as a map: whether it is asked for; how much of one the picture is, from 0 to 1; how many metres higher its middle is looked at, for
+   * the Christ to be in it; how wide the window was, 0 until there has been a map; and how near one comes, going down by hand, for it to be over.
+   */
+  let charting = false, charted = 0, raised = 0, framed = 0, ends = 0
+  let overview: typeof import('./venues/overview') | null = null
+  const chart = (): number => charted * charted * (3 - 2 * charted)
+  /** Degrees up and down. A phone opens its eye for the map, or it would have to go so far back that the city would be lost in the air. */
+  const lens = (tall = camera.aspect < 1): number => (riding ? (tall ? ACTION_LENS : 62) : tall ? THREE.MathUtils.lerp(62, ACTION_LENS, chart()) : 46)
+
   // The flight is on its own until somebody takes hold of the city; from then on it is theirs.
   const orbit = new Orbit()
   let held = false, landing = 1, climb = TAKE_OFF, touched = 0
@@ -484,7 +518,7 @@ export async function createCity(options: CityOptions) {
   const sight = new THREE.Vector3()
   /** The windows worth going up to come with those who live in them. */
   let closeups: Closeups | null = null
-  afterwards.then(({ createCloseups }) => { closeups = createCloseups(camera, data.wallList, options.still) }, () => {})
+  afterwards.then(({ createCloseups, overview: code }) => { closeups = createCloseups(camera, data.wallList, options.still); overview = code }, () => {})
   /** From a window back to where the city was being looked at from. */
   const back = (): boolean => {
     if (!closeups?.on) return false
@@ -493,14 +527,25 @@ export async function createCity(options: CityOptions) {
     options.onNear?.(false)
     return true
   }
-  /** The same, for whoever goes on to somewhere else. */
-  const forget = (): void => { if (closeups?.on) { closeups.drop(); options.onNear?.(false) } }
+  /** The same, for whoever goes on to somewhere else; and the map is over, wherever one is. */
+  const forget = (): void => {
+    if (closeups?.on) { closeups.drop(); options.onNear?.(false) }
+    unmap()
+  }
+  const unmap = (): void => { if (charting) { charting = false; options.onMap?.(false) } }
   let pointed: PlaceId | null = null, hovered = 0
+  /** What there is a finger on, and since when. */
+  let pressing: PlaceId | null = null, pressedAt = 0
   /** All of the city is there, and nobody has a hand or a pointer over it: a short stop is nobody's. */
   const idle = (): boolean => complete && landing >= 1 && visits.id === null && performance.now() - opened > SETTLED && performance.now() - Math.max(touched, hovered) > IDLE
   const air = {
     turn: (right: number, down: number): void => { if (closeups?.on) closeups.lean(right, down); else hold().turn(right, down) },
-    zoom: (times: number): void => { if (!closeups?.on) hold().zoom(times); else if (!closeups.zoom(times)) back() },
+    zoom: (times: number): void => {
+      if (closeups?.on) { if (!closeups.zoom(times)) back(); return }
+      hold().zoom(times)
+      // Going down into the city is a way out of the map as good as any.
+      if (charting && orbit.reach < ends) unmap()
+    },
     pan: (right: number, down: number): void => { if (!closeups?.on) hold().pan(right, down) },
     /** The building that opens, if there is one under that point of the picture (-1 to 1 both ways). Its searchlights answer. */
     over(right: number, up: number): PlaceId | null {
@@ -512,17 +557,37 @@ export async function createCity(options: CityOptions) {
     /** A finger has come down there: if what is under it opens, it is begun already. Only begun, because it may be the start of a drag. */
     press(right: number, up: number): void {
       const id = air.over(right, up), items = id && (isDoor(id) ? NOTHING : offered[id])
-      if (id && items) visits.expect(id, items as ItemsOf<PlaceId>, lends)
+      if (!id || !items) return
+      pressing = id
+      pressedAt = performance.now()
+      visits.expect(id, items as ItemsOf<PlaceId>, lends)
     },
     /** Whether a press there goes up to a window. */
-    worth: (right: number, up: number): boolean => !!closeups?.under(right, up, canvas.clientHeight, small),
-    /** Leaves the window one is at. False if there is none. */
-    back,
-    away(): void { pointed = null },
+    worth: (right: number, up: number): boolean => !charting && !!closeups?.under(right, up, canvas.clientHeight, small),
+    /** Leaves the window one is at, or the map. False if there is neither. */
+    back(): boolean {
+      if (back()) return true
+      if (!charting) return false
+      air.map(false)
+      return true
+    },
+    /** Up until everywhere one can go into is in the picture, each under its name, from wherever one is; and back down to the picture the city opens on. */
+    map(on: boolean): void {
+      if (on === charting) return
+      touched = performance.now()
+      if (on) forget()
+      charting = on
+      options.onMap?.(on)
+      // Out of the building first: from its gate one goes on up, or not (`onOut`).
+      if (visits.id) { if (on) visits.leave() } else if (on) ascend(); else home()
+    },
+    away(): void { pointed = pressing = null },
     /** Named somewhere else, as in the header: its searchlights answer the same. */
     point(id: PlaceId | null): void { pointed = id },
     /** Goes to the ground under a point of the picture, and somewhat closer to it. */
     visit(right: number, up: number): void {
+      // On the map a finger that misses a name goes nowhere.
+      if (charting) return
       // Up at a window, a press is the way out; on the way there, the second half of a double one.
       if (closeups?.on) { if (!closeups.moving) back(); return }
       const window = closeups?.under(right, up, canvas.clientHeight, small)
@@ -534,9 +599,12 @@ export async function createCity(options: CityOptions) {
       orbit.zoom(0.7)
     },
   }
+  /** Where the orbit has the eye. */
+  const aim = (): Pose => orbit.pose(lookingAt() + raised * chart())
   const hover = (elapsed: number): void => {
+    if (charting) orbit.rest()
     orbit.step(elapsed, options.still)
-    const { x, y, z, atX, atY, atZ } = orbit.pose(lookingAt())
+    const { x, y, z, atX, atY, atZ } = aim()
     camera.position.set(x, y, z)
     camera.lookAt(atX, atY, atZ)
     if (landing >= 1) return
@@ -557,27 +625,25 @@ export async function createCity(options: CityOptions) {
     // With a hand on the city they go on all the same, only slower: whoever turned it and then went in was kept waiting at the doors.
     // The theatre is thirty short stops: one by one, with nobody there. The belfry has some as long as ten of those, and they are for whoever is about to go up.
     // A finger on the glass is not a hand at rest: it is there to do something, and it would feel it.
-    spare: (id) => (landing >= 1 && leaning === id && leant > LEANS && (!phone || performance.now() - Math.max(touched, hovered) > IDLE)) || (id === 'services' && idle()),
+    // Over the map the hand goes from name to name to read them, and is about to go into none: what is left to draw waits for the flight, as it does from the header.
+    spare: (id) => (!charting && landing >= 1 && leaning === id && leant > LEANS && (!phone || performance.now() - Math.max(touched, hovered) > IDLE)) || (id === 'services' && idle()),
+    pressed: (id) => phone && pressing === id && performance.now() - pressedAt < HOLDS,
+    aloft: phone,
     quiet: () => landing >= 1 && (performance.now() - touched > LET_GO || (waited = (waited + 1) % SLOWER) === 0),
     onVisit: (state) => {
       options.onVisit?.(state)
     },
     onChoose: (id, index) => options.onChoose?.(id, index),
     onOut(x, z, pace) {
-      if (camera.aspect < 1) {
-        // An upright screen shows little to the sides: back to the opening picture, the one with the three names in it.
-        const { position, quaternion } = camera, from = position.clone(), turned = quaternion.clone()
-        fly(ENTRY)
-        orbit.take({ x: position.x, y: position.y, z: position.z, atX: 0, atY: lookingAt(), atZ: 0 })
-        // From where one is, and from where one was looking.
-        position.copy(from)
-        quaternion.copy(turned)
-      } else {
+      // An upright screen shows little to the sides: back to the opening picture, the one with the three names in it.
+      if (camera.aspect < 1) home(pace)
+      else {
         // Up into the air over the building, looking the way it was being looked at.
         const way = Math.atan2(camera.position.z - z, camera.position.x - x)
         orbit.take({ x: x + Math.cos(way) * 250, y: 165, z: z + Math.sin(way) * 250, atX: x, atY: 0, atZ: z })
+        rise(pace)
       }
-      rise(pace)
+      if (charting) ascend(pace)
       resize()
     },
   })
@@ -586,10 +652,37 @@ export async function createCity(options: CityOptions) {
     if (pace) carried.copy(pace); else carried.set(0, 0, 0)
     held = true
     landing = 0
-    const { x, y, z } = orbit.pose(lookingAt())
+    const { x, y, z } = aim()
     climb = Math.max(TAKE_OFF, Math.min(3.8, 1.4 + camera.position.distanceTo(riderAt.set(x, y, z)) / 500))
     fromPosition.copy(camera.position)
     fromTurn.copy(camera.quaternion)
+  }
+  /** To the opening picture, from where one is and from where one was looking. */
+  const home = (pace?: THREE.Vector3): void => {
+    const { position, quaternion } = camera, from = position.clone(), turned = quaternion.clone()
+    fly(ENTRY)
+    orbit.take({ x: position.x, y: position.y, z: position.z, atX: 0, atY: lookingAt(), atZ: 0 })
+    position.copy(from)
+    quaternion.copy(turned)
+    rise(pace)
+  }
+  /** Has the orbit hold the city as the map does, in this window. */
+  const frameMap = (): void => {
+    const { clientWidth: width, clientHeight: height } = canvas, pose = overview!.overlook(options.festive, width, height, width < height ? ACTION_LENS : 46)
+    framed = width
+    raised = pose.atY - lookingAt()
+    ends = overview!.reachOf(pose) * MAP_ENDS
+    orbit.take(pose)
+  }
+  /** Up to the map. Its code comes just after the city: until then one goes on where one was. */
+  const ascend = (pace?: THREE.Vector3): void => {
+    const go = (): void => {
+      if (!charting || visits.id !== null) return
+      if (riding) { riding = false; resize() }
+      frameMap()
+      rise(pace)
+    }
+    if (overview) go(); else afterwards.then(go).catch(unmap)
   }
   const enter = <K extends VenueId>(id: K, items: Items[K]): void => {
     pointed = null
@@ -611,7 +704,7 @@ export async function createCity(options: CityOptions) {
     if (street.wanted || stone.wanted) approach()
     for (const [done, so] of asked) if (so()) { asked.delete(done); done() }
     furniture?.update(camera.position)
-    trimTo(Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1) * (1 - 0.3 * spared), camera.position, afar?.meshes ?? landmarks.children)
+    trimTo(Math.min(1, canvas.height / 1300) * (small ? 0.5 : 1) * (1 - 0.3 * spared), camera.position, each)
     afar?.choose(camera.position)
     if (sierra) sierra.visible = facesSierra(camera)
     // Further off, a telephone's screen does not tell a lane from the next.
@@ -641,13 +734,20 @@ export async function createCity(options: CityOptions) {
     const before = leant
     leant += elapsed
     if (!to || before > LEANS || leant <= LEANS) return
-    approach()
+    // From the map there is no tree and no wall any nearer, and their shaders are the longest of all.
+    if (!charting) approach()
     const items = isDoor(to) ? NOTHING : offered[to]
     if (items) visits.expect(to, items as ItemsOf<PlaceId>, lends)
   }
   const step = (seconds: number, elapsed: number): void => {
     shared.uTime.value = seconds
     let under: PlaceId | null = null
+    const mapped = Number(charting && framed > 0 && visits.id === null)
+    if (charted !== mapped) {
+      charted = options.still ? mapped : Math.max(0, Math.min(1, charted + (mapped ? elapsed : -elapsed) / UNFOLDS))
+      // Before whoever has the camera by now: they find it, as always, with the lens of the air.
+      if (camera.aspect < 1) { camera.fov = lens(); camera.updateProjectionMatrix() }
+    }
     // Whoever carries a light of their own lights it again in each picture.
     shared.uBeam.value.w = 0
     if (visits.step(elapsed, seconds)) {
@@ -689,7 +789,7 @@ export async function createCity(options: CityOptions) {
     }
     if (!visits.id && !riding && landing >= 1) lean(under ?? beside(), elapsed)
     for (const { door } of extras) door?.point(under === door.id)
-    beacons.update(elapsed, !riding && visits.id === null && !closeups?.on, under, camera)
+    beacons.update(elapsed, !riding && visits.id === null && !closeups?.on, under, camera, chart(), charted === 1 && landing > NAMED)
     // Only when it is another: aboard of something, it is for whoever drives it to say.
     const from = riding || visits.id !== null || closeups?.on ? CLOSE : ALOFT
     if (from !== begins) { begins = camera.near = from; camera.updateProjectionMatrix() }
@@ -724,6 +824,14 @@ export async function createCity(options: CityOptions) {
 
   // --- The clock ------------------------------------------------------------------------------
   let frame = 0, running = false, opened = Infinity
+  /** Since when there is a picture of another size to be asked for, with the card busy writing. */
+  let fitting = 0, aside = false
+  /** Nobody has anything else written until it is done: what is on its way is all it waits for. */
+  const standAside = (): void => {
+    if (aside) return
+    aside = true
+    void Press.for(renderer).send(async () => { do await picture(); while (fitting && running) }).finally(() => { aside = false })
+  }
   const tick = (time: number): void => {
     frame = requestAnimationFrame(tick)
     const seconds = time / 1000, gap = seconds - before
@@ -739,7 +847,11 @@ export async function createCity(options: CityOptions) {
     if (phone) unseen.look(camera, elapsed, visits.onTheWay || !!visits.indoors)
     arrivals.warm()
     const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && !visits.coming ? cabin(visits.id) : quality
-    if (now !== there) {
+    // On a telephone not while something is being written: a picture of another size takes its place at the end of that line, and the room stood still for it.
+    const waits = now !== there && phone && Press.for(renderer).busy && seconds - (fitting ||= seconds) < FITS
+    if (waits) standAside()
+    else fitting = 0
+    if (now !== there && !waits) {
       // The pictures of the change say nothing of either place.
       now = there
       now.frame(Infinity)
@@ -747,7 +859,7 @@ export async function createCity(options: CityOptions) {
     }
     draw()
     // While things are still coming, a late picture says nothing of what this computer can do.
-    if (complete && !due && !visits.coming && !arrivals.sending && now.frame(gap * 1000)) due = seconds
+    if (complete && !due && !waits && !visits.coming && !arrivals.sending && now.frame(gap * 1000)) due = seconds
     if (toSpare() !== spared) { if (phone) due ||= seconds; else spare() }
   }
   resize()
@@ -759,11 +871,9 @@ export async function createCity(options: CityOptions) {
   // Last: they are written one after another, and the curtain waits for all the others but not for these.
   planted.far.ask(renderer)
   const vanguard = createVanguard(renderer, camera, scene)
-  /** How many shaders have been asked for, and how many of them are there. */
-  const tally = (): [number, number] => { const all = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]; return [all.length, all.filter((one) => one.isReady()).length] }
   while (!written) {
-    const [all, ready] = tally()
-    options.onProgress(0.7 + 0.29 * (ready / Math.max(1, all)))
+    const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[]
+    options.onProgress(0.7 + 0.29 * (programs.filter((one) => one.isReady()).length / Math.max(1, programs.length)))
     await (arrived && lit && await arrivals.ahead() ? breathe() : new Promise((done) => setTimeout(done, 25)))
   }
   await writing
@@ -772,7 +882,8 @@ export async function createCity(options: CityOptions) {
   options.onProgress(1)
   await breathe()
   // Those that the trees are photographed with are in no scene, and nobody else waits for them: drawn before they come, they stopped the last of the lights.
-  for (let [all, ready] = tally(); ready < all; [all, ready] = tally()) await new Promise((done) => setTimeout(done, 25))
+  // But not for ever: a card that never answers would keep the city behind its curtain.
+  for (const since = performance.now(); !planted.far.written(renderer) && performance.now() - since < PATIENCE;) await new Promise((done) => setTimeout(done, 25))
   await byTurns(planted.far.developing(renderer), breathe)
   while (vanguard()) await breathe()
 

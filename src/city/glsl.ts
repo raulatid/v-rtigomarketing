@@ -1390,13 +1390,13 @@ void main() {
       gloss = 0.0;
     }
   } else if (kind == 16) {
-    // Slabs of slate and quartzite laid across, each split by hand and of its own colour.
+    // Slabs of a warm grey stone laid across, each split by hand and a shade lighter or darker than the next.
     vec2 q = mat2(0.7071, 0.7071, -0.7071, 0.7071) * vP.xz / vec2(0.66, 0.42);
     q.x += 0.5 * mod(floor(q.y), 2.0) + 0.16 * hash1(floor(q.y));
     float own = hash2(floor(q)), fine = 1.0 - smoothstep(0.010, 0.045, px), seen = 1.0 - smoothstep(0.05, 0.14, px);
     vec2 f = (0.5 - abs(fract(q) - 0.5)) * vec2(0.66, 0.42);
-    vec3 slab = own < 0.34 ? vec3(0.20, 0.215, 0.235) : own < 0.58 ? vec3(0.30, 0.235, 0.165) : own < 0.76 ? vec3(0.27, 0.165, 0.115) : own < 0.9 ? vec3(0.215, 0.235, 0.20) : vec3(0.36, 0.33, 0.285);
-    albedo = mix(vec3(0.255, 0.225, 0.195), mix(vec3(0.255, 0.228, 0.198), slab, 0.62) * (0.92 + 0.42 * fract(own * 17.0)), seen);
+    vec3 slab = own < 0.34 ? vec3(0.215, 0.207, 0.196) : own < 0.58 ? vec3(0.272, 0.246, 0.216) : own < 0.76 ? vec3(0.246, 0.214, 0.184) : own < 0.9 ? vec3(0.226, 0.214, 0.194) : vec3(0.318, 0.294, 0.262);
+    albedo = mix(vec3(0.255, 0.225, 0.195), mix(vec3(0.255, 0.228, 0.198), slab, 0.62) * (0.95 + 0.28 * fract(own * 17.0)), seen);
     float split = sharp(vP.xz * 3.1 + own * 9.0), grain = sharp(vP.xz * 24.0);
     albedo *= 1.0 + fine * (0.42 * (split - 0.5) + 0.34 * (grain - 0.5));
     albedo = mix(albedo, vec3(0.30, 0.27, 0.235) * (0.8 + 0.4 * grain), smoothstep(0.011 + px * 0.5, 0.005, min(f.x, f.y)) * seen * 0.8);

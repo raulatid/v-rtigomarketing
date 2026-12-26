@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { type SectionId, sectionAsked } from '../components/SiteNav'
+import { MAP, type SectionId, sectionAsked } from '../components/SiteNav'
+
+/** A section, or all of them with the city as a map. */
+export type Asked = SectionId | 'map'
+const askedIn = (hash: string): Asked | null => (MAP.href.endsWith(hash) && hash.length > 1 ? 'map' : sectionAsked(hash))
 
 /**
- * The section somebody asks for before there is a city to take them through: in the address they came by, or pressed in the
+ * What somebody asks for before there is a city to take them through: in the address they came by, or pressed in the
  * header while it loads. It is kept, and they are taken there as soon as they can be.
  *
  * `there`: the city has come, or it is known that it will not.
  */
-export function useAsked(there: boolean, go: (id: SectionId) => void) {
-  const [asked, setAsked] = useState<SectionId | null>(() => sectionAsked(location.hash))
+export function useAsked(there: boolean, go: (id: Asked) => void) {
+  const [asked, setAsked] = useState<Asked | null>(() => askedIn(location.hash))
   useEffect(() => {
     if (!asked || !there) return
     setAsked(null)
@@ -18,7 +22,7 @@ export function useAsked(there: boolean, go: (id: SectionId) => void) {
   return {
     /** What is still to come. */
     asked,
-    ask: useCallback((id: SectionId): void => { if (there) go(id); else setAsked(id) }, [there, go]),
+    ask: useCallback((id: Asked): void => { if (there) go(id); else setAsked(id) }, [there, go]),
     /** They have gone for something else meanwhile. */
     forget: useCallback((): void => setAsked(null), []),
   }

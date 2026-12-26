@@ -17,33 +17,46 @@ const EYE = new THREE.Vector3()
 
 /** All that a wall or a roof is, from wherever; and of the ground, the kerbs only from here on: from further they are less than half a pixel. */
 const WHOLE = [Infinity], LEVEL = [Infinity, 300], BANKS = [180]
+/** From this far nothing of what the short half of the ground's shader leaves out was being drawn: the blocks nearer than that are asked for apart, with their kerbs and everybody else's. */
+const PAVED = 90, UNDERFOOT = [PAVED, 300], BEYOND = [-PAVED, 0]
 /** Where all the walls are one mesh, the river's own eye is given the first rows of houses. */
 const alongRiver = (camera: THREE.Camera): readonly number[] => (camera.layers.isEnabled(0) ? WHOLE : BANKS)
 
 /** `rooftops`: what stands on the roofs, that is not told from afar and may come later. */
 export function buildTiles(data: CityData, materials: Materials, small: boolean): { group: THREE.Group; rooftops: THREE.Group; street: Street } {
-  const beside: Beside = materials.beside
   const group = new THREE.Group(), bare: Mesh[] = [], street: Street = { plain: false }
   for (const tile of data.tiles) {
     const from = group.children.length
     if (tile.walls) group.add(onlySeen(shared(meshOf(tile.walls, materials.distantWall), materials, street), small ? alongRiver : () => WHOLE))
     if (tile.roofs && !tile.bare) group.add(onlySeen(meshOf(tile.roofs, materials.roof), () => WHOLE))
     for (const mesh of group.children.slice(from)) handOver((mesh as THREE.Mesh).geometry)
-    if (tile.roofs && (tile.bare || !small)) bare.push(tile.roofs)
+    if (tile.roofs && tile.bare) bare.push(tile.roofs)
     tile.walls = tile.roofs = null
     // The ground is read again, by whoever sets the pavements' furniture on it.
-    if (tile.ground) {
-      const mesh = meshOf(tile.ground, materials.farGround, 1), { boundingBox } = mesh.geometry
-      mesh.onBeforeRender = (_, __, camera) => {
-        // From this far nothing of what the short half of the shader leaves out was being drawn.
-        const close = boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld)) <= 90
-        if (close) beside.wanted = true
-        mesh.material = close && beside.ready ? materials.ground : materials.farGround
-      }
-      group.add(onlySeen(mesh, () => LEVEL))
-    }
+    if (tile.ground) group.add(...paved(tile.ground, materials))
   }
   return { group, rooftops: new THREE.Group().add(buildRooftops(bare, materials.rooftop, !small)), street }
+}
+
+/** The ground twice on the same corners: as it is from afar, and what is at hand with all it has. Each block is in one or the other. */
+function paved(ground: Mesh, { ground: whole, farGround, beside }: Materials & { beside: Beside }): THREE.Mesh[] {
+  const far = meshOf(ground, farGround, 1), near = still(new THREE.Mesh(new THREE.BufferGeometry(), farGround as THREE.Material), 1)
+  Object.assign(near.geometry, { attributes: { ...far.geometry.attributes }, boundingBox: far.geometry.boundingBox, boundingSphere: far.geometry.boundingSphere })
+  near.geometry.setIndex(far.geometry.index)
+  // The same twice: whoever draws it somewhere else has enough with one (`venues/theatreMaquette.ts`).
+  Object.assign(near.userData, { blocks: ground.blocks, twin: true })
+  near.visible = false
+  let split = false
+  far.onBeforeRender = (_renderer, _scene, camera) => {
+    // Who is in this picture was settled before asking: what is found out now is for the next one.
+    split = near.visible
+    const close = far.geometry.boundingBox!.distanceToPoint(EYE.setFromMatrixPosition(camera.matrixWorld)) < PAVED
+    if (close) beside.wanted = true
+    // Whoever writes the shaders of all that stands does not meet the long one before its time.
+    if (beside.ready) near.material = whole
+    near.visible = close && beside.ready
+  }
+  return [onlySeen(far, () => (split ? BEYOND : LEVEL)), onlySeen(near, () => UNDERFOOT)]
 }
 
 /** How many metres of wall a pixel takes where the streets change of program: an awning is less than a pixel, and they go on with the one without anything that hangs from a front. */

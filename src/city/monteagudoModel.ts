@@ -91,6 +91,8 @@ export class Model {
   readonly face: Int8Array
   readonly lit: Uint8Array
   readonly index: number[] = []
+  /** The same with every other thread of its cloths, between corners of the fine ones: it is lit just as they are. */
+  readonly plain: number[] = []
   private readonly cos: number
   private readonly sin: number
   constructor(private readonly lights: Lights, room = ROOM, turn = TURN) {
@@ -172,11 +174,16 @@ export class Model {
       const away = Math.hypot(here[0] - ax, here[1] - ay, here[2] - az) || 1
       this.vertex(here, (here[0] - ax) / away, (here[1] - ay) / away, (here[2] - az) / away, kind, lamp, last)
     }
-    for (let j = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1) {
-      const a = first + j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1
-      if (flip) this.index.push(a, d, b, a, c, d)
-      else this.index.push(a, b, d, a, d, c)
+    const weave = (into: number[], across: readonly number[], down: readonly number[]): void => {
+      for (let j = 0; j + 1 < down.length; j += 1) for (let i = 0; i + 1 < across.length; i += 1) {
+        const top = first + down[j]! * (cols + 1), foot = first + down[j + 1]! * (cols + 1), a = top + across[i]!, b = top + across[i + 1]!, c = foot + across[i]!, d = foot + across[i + 1]!
+        if (flip) into.push(a, d, b, a, c, d)
+        else into.push(a, b, d, a, d, c)
+      }
     }
+    const some = (all: number, n: number): number[] => Array.from({ length: n + 1 }, (_, k) => Math.round((k * all) / n)), half = (all: number): number[] => some(all, all < 6 ? all : Math.ceil(all / 2))
+    weave(this.index, some(cols, cols), some(rows, rows))
+    weave(this.plain, half(cols), half(rows))
   }
 
   /** A flat face with three or four corners. `last`, as in a vertex. */
@@ -186,14 +193,14 @@ export class Model {
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, one = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
     const first = this.count
     for (const corner of corners) this.vertex(corner, nx * one, ny * one, nz * one, kind, share, last)
-    for (let i = 2; i < corners.length; i += 1) this.index.push(first, first + i - 1, first + i)
+    for (let i = 2; i < corners.length; i += 1) for (const into of [this.index, this.plain]) into.push(first, first + i - 1, first + i)
   }
 
   /** Eight faces round a middle: a tree in a yard; or, if it burns by itself, a street lamp, which far away is still a whole pixel and does not blink. */
   gem([x, y, z]: Vec, wide: number, high: number, kind: number, power = 0): void {
     const own: Vec | undefined = power ? [SODIUM[0] * power, SODIUM[1] * power, SODIUM[2] * power] : undefined, first = this.count
     for (const [nx, ny, nz] of [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]] as const) this.vertex([x + nx * wide, y + ny * (power || ny > 0 ? high : high * 0.3), z + nz * wide], nx, ny, nz, kind, 1, power ? wide : 1, own)
-    for (let k = 1; k <= 4; k += 1) this.index.push(first, first + (k % 4) + 1, first + k, first + 5, first + k, first + (k % 4) + 1)
+    for (let k = 1; k <= 4; k += 1) for (const into of [this.index, this.plain]) into.push(first, first + (k % 4) + 1, first + k, first + 5, first + k, first + (k % 4) + 1)
   }
 
   /** Upright, on a rectangle turned `turn`, narrower at the top by `batter` and as worn as `ragged` metres there. */

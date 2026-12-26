@@ -1,43 +1,67 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { Landmark } from '.'
+import { BLOCK } from '../blocks'
 import { AfarLandmarks } from './afar'
 import { apart } from './cut'
-import { joined } from './joined'
-import type { Stone } from './mason'
+import { joined, LEFT_OUT } from './joined'
+import { Mason } from './mason'
+import { paint } from './paint'
 import { stand, type Stones } from './raise'
 
-const wall = (name: string, x: number): Landmark => {
-  const stone: Stone = {
-    position: new Float32Array([x, 0, 0, x + 10, 0, 0, x + 10, 6, 0, x, 6, 0]), face: new Int8Array(16), paint: new Uint8Array(16), wash: new Uint8Array(16),
-    index: new Uint32Array([0, 1, 2, 0, 2, 3]), upTo: [6, 6, 6, 6],
-  }
-  return { name, stone, cut: apart(stone, true) }
+/** A tower `x` metres away, with a shelf on it that is told from no further than the other end of the city, and a moulding that is not told from afar. */
+function tower(name: string, x: number, afar = 0): Landmark {
+  const m = new Mason(0, afar), p = paint(0x888888, 'stone')
+  m.at([x, 0], [x + 10, 0])
+  m.quad([0, 0, 0], [10, 0, 0], [10, 20, 0], [0, 20, 0], p)
+  m.quad([0, 5, 0.1], [10, 5, 0.1], [10, 5.6, 0.1], [0, 5.6, 0.1], p)
+  m.quad([0, 9, 0.1], [10, 9, 0.1], [10, 9.1, 0.1], [0, 9.1, 0.1], p)
+  const stone = m.carve()
+  return { name, stone, cut: apart(stone, afar > 0) }
 }
 const dress = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: { uHeight: { value: 800 } } })
-const stones = (): Stones => ({ monument: dress(), monumentFar: dress(), lace: dress(), laceFar: dress(), beside: { ready: false } })
+const count = ({ cut }: Pick<Landmark, 'cut'>): number => (cut[0].index.length + cut[1].index.length) / 3
 
-describe('a landmark on a telephone, with its detail', () => {
-  it('is not seen until the card has it', () => {
-    const afar = new AfarLandmarks(joined([wall('one', 0), wall('two', 2000)]), stones()), beside = new THREE.Vector3(5, 3, 40), [one] = afar.meshes, plain = one!.geometry
-    const { aside, swap } = afar.finer(wall('one', 0))
-    afar.choose(beside)
-    // Somebody goes by before it has been sent: it goes on being the one of the whole.
-    expect(one!.parent!.visible).toBe(false)
-    expect(one!.geometry).toBe(plain)
-    swap()
-    afar.choose(beside)
-    expect(one!.parent!.visible).toBe(true)
-    // What was sent is what is seen: another one would have to be sent again.
-    expect(one!.geometry).toBe(aside.geometry)
-    afar.choose(new THREE.Vector3(5, 3, 900))
-    expect(one!.parent!.visible).toBe(false)
-  })
+it('tells each landmark once: in the piece of all of them, or by itself from close by', () => {
+  const wear = new THREE.ShaderMaterial({ uniforms: { uHeight: { value: 1350 } } }), stones: Stones = { monument: wear, monumentFar: wear, lace: wear, laceFar: wear, beside: { ready: false } }
+  const { metres, from } = LEFT_OUT, plain = joined([tower('near', 0, metres), tower('far', 900, metres)]), all = new AfarLandmarks(plain, stones)
+  expect(count(plain)).toBe(8)
+  expect(plain.cut[0].blocks.length / BLOCK).toBe(4)
+  // How far each block of the piece is asked for, by the name of its tower.
+  const whole = all.group.children[0] as THREE.Mesh, reach = (all as unknown as { reach: number[] }).reach
+  expect(whole.name).toBe('landmarks-afar')
+  const eye = new THREE.Vector3(5, 10, 100)
+  // Its detail has not come: it goes on being plain.
+  all.choose(eye)
+  expect(reach).toEqual([Infinity, 650, Infinity, 650])
+  const { aside, swap } = all.finer(tower('near', 0))
+  // Nor may it be told by it until the card has it: somebody goes by before that.
+  all.choose(eye)
+  expect(all.meshes[0]!.parent!.visible).toBe(false)
+  swap()
+  // What was sent is what is seen: another one would have to be sent again.
+  expect(all.meshes[0]!.geometry).toBe(aside.geometry)
+  expect(whole.userData.came).toEqual([true, false])
+  all.choose(eye)
+  expect(reach).toEqual([0, 0, Infinity, 650])
+  const near = all.meshes[0]!
+  expect(near.parent!.visible).toBe(true)
+  // A visit has put it out of the way, and has something of its own there.
+  near.visible = false
+  all.choose(eye)
+  expect(reach).toEqual([0, 0, Infinity, 650])
+  near.visible = true
+  // It takes some more metres to leave it than to come to it.
+  all.choose(eye.set(5, 10, from + near.geometry.boundingSphere!.radius + 10))
+  expect(near.parent!.visible).toBe(true)
+  all.choose(eye.set(5, 10, 600))
+  expect(near.parent!.visible).toBe(false)
+  expect(reach).toEqual([Infinity, 650, Infinity, 650])
 })
 
 describe('the long half of the stone', () => {
   it('is asked for by whoever comes close enough to tell it, and is not drawn until it is there', () => {
-    const all = stones(), mesh = stand(wall('one', 0).stone, all), camera = new THREE.PerspectiveCamera(46, 1.6)
+    const all: Stones = { monument: dress(), monumentFar: dress(), lace: dress(), laceFar: dress(), beside: { ready: false } }, mesh = stand(tower('one', 0).stone, all), camera = new THREE.PerspectiveCamera(46, 1.6)
     const renderer = { info: { render: { frame: 0 } }, getContext: () => ({ getExtension: () => null }) }
     const seenFrom = (z: number): THREE.Material | THREE.Material[] => {
       camera.position.set(5, 3, z)

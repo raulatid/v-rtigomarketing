@@ -38,9 +38,12 @@
   pointer-events: none;
   background:
     linear-gradient(to bottom, rgba(7, 11, 22, 0.5), rgba(7, 11, 22, 0) 18%);
-  transition: opacity 700ms ease;
+  transform-origin: top;
+  transition: opacity 700ms ease, transform 700ms ease;
 }
 .home-city[data-riding='true']::after { opacity: 0.45; }
+/* On the map it ends with the header: the Christ has his name just under it, and came out a fifth less golden than the other seven. */
+.home-city[data-map='true']::after { transform: scaleY(0.5); }
 
 .home-mark {
   display: block;
@@ -58,6 +61,26 @@
 .home-door { display: flex; }
 .home-door .contact-trigger { padding: 0 16px; }
 .home-door :is(.site-menu-arrow, .site-menu-caption) { display: none; }
+/* The city as a map, beside the burger. The menu has it too: with that open there is one of them, not two. */
+.home-map {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.home-map svg { width: 30px; height: 30px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)); }
+.home-map[aria-pressed='true'], .home-map:active { background: #fff; color: #0b0e16; }
+.home-map[aria-pressed='true'] svg, .home-map:active svg { filter: none; }
+.home-map:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
+.site-header:is([data-menu-open], [data-panel-open]) .home-map { visibility: hidden; }
 
 .home-title,
 .home-said {

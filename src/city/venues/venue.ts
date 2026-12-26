@@ -36,8 +36,11 @@ export interface VenueHost<T> {
   still: boolean
   /** A phone. */
   small: boolean
-  /** Sends every piece of this to the card, a little in each picture, as `covered` lets it. After its shaders are written and before anybody sees it. */
-  warm(object: THREE.Object3D): Promise<void>
+  /**
+   * Sends every piece of this to the card, a little in each picture, as `covered` lets it. After its shaders are written and before anybody sees it.
+   * `aloft`: it is seen from the air, and does not wait for the gate.
+   */
+  warm(object: THREE.Object3D, aloft?: boolean): Promise<void>
   /**
    * Until something may be drawn for the first time, and how many pieces of it. Writing a shader stops nobody, but the card finishes it
    * the first time it draws with it, and the picture stands still for as long: not in the air, on the way there.

@@ -4,10 +4,16 @@ import type { Landmark } from '.'
 import type { Cut, Part } from './cut'
 import type { Stone } from './mason'
 
-/** `among`: in the order of the numbers their blocks carry where the others say how fine they are; and the ball each fits in, x, y, z and radius. */
-export interface Afar { stone: Stone; cut: Cut; among: { name: string; ball: readonly [number, number, number, number] }[] }
+/** `among`: in the order of the numbers their blocks carry where the others say how fine they are, `FINENESSES` for each; and the box each fits in, from and to. */
+export interface Afar { stone: Stone; cut: Cut; among: { name: string; box: Box }[] }
+export type Box = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number]
 
+/** What is told of each from anywhere, and what is not from the other end of the city (`SLIMMER`, in `mason.ts`). */
+export const FINENESSES = 2
 const NONE = new Uint32Array(0)
+
+/** What the plain ones leave out, in metres (`Mason`), and from how far each stands for all of it: there that is a point and a half of a telephone's screen. */
+export const LEFT_OUT = { metres: 0.55, from: 260 } as const
 
 export function joined(all: readonly Landmark[]): Afar {
   const corners = all.reduce((sum, { stone }) => sum + stone.position.length / 3, 0)
@@ -21,7 +27,7 @@ export function joined(all: readonly Landmark[]): Afar {
     paint.set(stone.paint, at * 4)
     wash.set(stone.wash, at * 4)
     at += stone.position.length / 3
-    among.push({ name, ball: ballOf(stone.position) })
+    among.push({ name, box: boxOf(stone.position) })
   }
   /** One of the two halves of each, one after another. */
   const half = (which: 0 | 1): Part => {
@@ -33,7 +39,7 @@ export function joined(all: readonly Landmark[]): Afar {
         blocks.set(part.blocks.subarray(b, b + BLOCK), block)
         blocks[block + 6]! += end
         blocks[block + 7]! += end
-        blocks[block + 8] = k
+        blocks[block + 8] = k * FINENESSES + blocks[block + 8]!
         block += BLOCK
       }
       end += part.index.length
@@ -43,9 +49,8 @@ export function joined(all: readonly Landmark[]): Afar {
   return { stone: { position, face, paint, wash, index: NONE, upTo: [0, 0, 0, 0] }, cut: [half(0), half(1)], among }
 }
 
-function ballOf(position: Float32Array): readonly [number, number, number, number] {
-  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < position.length; i += 1) { const c = i % 3, value = position[i]!; if (value < low[c]!) low[c] = value; if (value > high[c]!) high[c] = value }
-  const [x, y, z] = low.map((from, c) => (from + high[c]!) / 2) as [number, number, number]
-  return [x, y, z, Math.hypot(high[0]! - x, high[1]! - y, high[2]! - z)]
+function boxOf(position: Float32Array): Box {
+  const box: [number, number, number, number, number, number] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < position.length; i += 1) { const c = i % 3, value = position[i]!; if (value < box[c]!) box[c] = value; if (value > box[c + 3]!) box[c + 3] = value }
+  return box
 }

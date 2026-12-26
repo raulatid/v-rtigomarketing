@@ -14,6 +14,13 @@ describe('the words over the buildings', () => {
     const own = box(0, 0), front = [box(0.1, 0.01), box(-0.1, 0.12)], up = clearance(own, front)
     for (const one of front) expect(own.y + up - own.h).toBeGreaterThan(one.y + one.h)
   })
+  it('do not run into one they had passed on the way over another, and keep a finger apart if they are asked to', () => {
+    const own = box(0, 0), front = [box(0, 0.12), box(0, 0.01), box(0, 0.3)]
+    for (const apart of [0, 0.15]) {
+      const up = clearance(own, front, Infinity, apart)
+      for (const one of front) expect(Math.abs(own.y + up - one.y)).toBeGreaterThan(Math.max(0.09, apart) - 1e-6)
+    }
+  })
   it('go under it when over it is the header', () => {
     const own = box(0, 0.7), front = [box(0.1, 0.72)], down = clearance(own, front, 0.8)
     expect(own.y + down + own.h).toBeLessThan(0.72 - 0.03)
@@ -38,7 +45,7 @@ describe('the neon they are made of', () => {
         expect(x, glyph).toBeGreaterThan(-0.03)
         expect(x, glyph).toBeLessThan(wide + 0.1)
         expect(y, glyph).toBeGreaterThan(-0.03)
-        expect(y, glyph).toBeLessThan(glyph === 'É' ? 1.4 : 1.03)
+        expect(y, glyph).toBeLessThan('ÉÓ'.includes(glyph) ? 1.4 : 1.03)
       }
     }
   })

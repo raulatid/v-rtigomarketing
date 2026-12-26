@@ -3,7 +3,9 @@
  * card, drawn once more with their own shaders and put down wherever a matrix says. Nothing is copied or downloaded.
  */
 import * as THREE from 'three'
+import { BLOCK, type Blocks } from '../blocks'
 import type { Materials } from '../materials'
+import { FINENESSES } from '../landmarks/joined'
 import type { DrawnUpTo } from '../landmarks/mason'
 
 export interface Ground {
@@ -48,6 +50,32 @@ const CUT = /* glsl */ `
 
 export interface Maquette { group: THREE.Group; model: THREE.Matrix4; up: { value: number }; dispose(): void }
 
+/** Corners it is not worth another order to leave out. */
+const GAP = 1500
+/** The same piece of the city, on the card once, but asked for only where it stands round there: of all of it, nine in ten were thrown away a triangle at a time. */
+function around({ index, attributes, boundingBox, boundingSphere }: THREE.BufferGeometry, { blocks, upTo, came }: { blocks?: Blocks; upTo?: DrawnUpTo; came?: readonly boolean[] }, { x, z }: THREE.Vector3, reach: number): THREE.BufferGeometry {
+  const piece = new THREE.BufferGeometry()
+  piece.index = index
+  piece.attributes = attributes
+  // Or it would be measured, corner by corner, to put it in order.
+  piece.boundingSphere = boundingSphere ?? boundingBox?.getBoundingSphere(new THREE.Sphere()) ?? null
+  // Nor what is only told from its foot.
+  if (!blocks) { piece.addGroup(0, upTo ? upTo[2] : Infinity, 0); return piece }
+  let from = 0, to = -Infinity
+  for (let b = 0; b < blocks.length; b += BLOCK) {
+    if ((upTo && blocks[b + 6]! >= upTo[2]) || came?.[Math.floor(blocks[b + 8]! / FINENESSES)] || Math.hypot(Math.max(blocks[b]! - x, 0, x - blocks[b + 3]!), Math.max(blocks[b + 2]! - z, 0, z - blocks[b + 5]!)) > reach) continue
+    if (blocks[b + 6]! - to > GAP) {
+      if (to > from) piece.addGroup(from, to - from, 0)
+      from = blocks[b + 6]!
+    }
+    to = blocks[b + 7]!
+  }
+  if (to > from) piece.addGroup(from, to - from, 0)
+  // `theatre.ts` asks for its first triangle, to have it ready: the first that there is.
+  piece.setDrawRange = (start, count) => { piece.drawRange = { start: Math.max(start, piece.groups[0]?.start ?? 0), count } }
+  return piece
+}
+
 /** Null if the city has nothing there, or its shaders no longer end as they did. */
 export function buildMaquette(city: THREE.Scene, { farWall, distantWall, roof, ground, farGround, monument, monumentFar, lace, laceFar }: Materials, { at, far, half }: Ground): Maquette | null {
   const group = new THREE.Group(), long = Math.hypot(...far), up = { value: 0 }, model = new THREE.Matrix4()
@@ -65,30 +93,36 @@ export function buildMaquette(city: THREE.Scene, { farWall, distantWall, roof, g
     small.set(material, made)
     return made
   }
-  const kinds = new Set<THREE.Material>([farWall, distantWall, roof, ground, farGround, monument, monumentFar, lace, laceFar]), middle = new THREE.Vector3(at[0], 0, at[1]), reach = Math.hypot(...half), whole = { start: 0, count: Infinity }
+  const kinds = new Set<THREE.Material>([farWall, distantWall, roof, ground, farGround, monument, monumentFar, lace, laceFar]), middle = new THREE.Vector3(at[0], 0, at[1]), reach = Math.hypot(...half), pieces = new Set<THREE.BufferGeometry>()
+  // What it is made of is the city's, and stays on the card.
+  const forget = (piece: THREE.BufferGeometry): void => { pieces.delete(piece); piece.index = null; piece.attributes = {}; piece.dispose() }
   city.traverse((one) => {
     const mesh = one as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-    if (!mesh.isMesh || (one as THREE.InstancedMesh).isInstancedMesh || !kinds.has(mesh.material)) return
+    if (!mesh.isMesh || (one as THREE.InstancedMesh).isInstancedMesh || !kinds.has(mesh.material) || mesh.userData.twin) return
     const { boundingBox: box, boundingSphere: ball } = mesh.geometry
     if (box ? box.distanceToPoint(middle) > reach : !ball || ball.center.distanceTo(middle) - ball.radius > reach) return
     // From here the streets take the short half of their shaders, as they do seen from the air.
     const material = reduce(mesh.material === distantWall ? farWall : mesh.material === ground ? farGround : mesh.material === monument ? monumentFar : mesh.material === lace ? laceFar : mesh.material)
     if (!material) return
-    const copy = new THREE.Mesh(mesh.geometry, material)
+    const copy = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial[]>(undefined, [material])
+    let of: THREE.BufferGeometry | null = null, arrived = 0, piece: THREE.BufferGeometry | null = null
     // Always the one that stands in the city: a landmark is given another when the rest of its detail comes (`finer`).
-    Object.defineProperty(copy, 'geometry', { get: () => mesh.geometry })
+    Object.defineProperty(copy, 'geometry', { get: () => {
+      const come = (mesh.userData.came as boolean[] | undefined)?.reduce((sum, one) => sum + Number(one), 0) ?? 0
+      if (piece && of === mesh.geometry && come === arrived) return piece
+      if (piece) forget(piece)
+      of = mesh.geometry
+      arrived = come
+      pieces.add(piece = around(of, mesh.userData, middle, reach))
+      return piece
+    } })
     copy.matrixAutoUpdate = copy.frustumCulled = false
     copy.onBeforeRender = (_renderer, _scene, camera) => {
       uniforms.uSeenFrom.value.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(model).invert())
       material.uniformsNeedUpdate = true
-      // Its own mesh leaves out what is not seen from where the visitor is in the city.
-      Object.assign(whole, mesh.geometry.drawRange)
-      const upTo = mesh.userData.upTo as DrawnUpTo | undefined
-      mesh.geometry.setDrawRange(0, upTo ? upTo[2] : Infinity)
     }
-    copy.onAfterRender = () => { mesh.geometry.setDrawRange(whole.start, whole.count) }
     group.add(copy)
   })
   const inverse = new THREE.Matrix4()
-  return group.children.length ? { group, model, up, dispose() { small.forEach((material) => material?.dispose()) } } : null
+  return group.children.length ? { group, model, up, dispose() { small.forEach((material) => material?.dispose()); pieces.forEach(forget) } } : null
 }

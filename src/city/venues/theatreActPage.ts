@@ -45,13 +45,11 @@ void main() {
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
   vec3 shown = texture2D(uShot, vUv).rgb * uLit * smoothstep(0.0, 0.4, dot(N, V));
   vec3 shine = studio(vP, reflect(-V, N), 0.03) * (0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) + vec3(0.002);
-#ifdef TONE_MAPPING
-  // The picture was already taken through the lens.
-  gl_FragColor = vec4(shown + toneMapping(shine), 1.0);
-#else
-  gl_FragColor = vec4(shown + shine, mix(1.0, clamp((-30.0 - vP.z) / 13.0, 0.0, 1.0), uBelow));
-#endif
-  #include <colorspace_fragment>
+  if (uBelow < 0.5) {
+    // The picture was already taken through the lens.
+    gl_FragColor = vec4(shown + toneMapping(shine), 1.0);
+    #include <colorspace_fragment>
+  } else gl_FragColor = vec4(shown + shine, mix(1.0, clamp((-30.0 - vP.z) / 13.0, 0.0, 1.0), uBelow));
 }
 `
 const SNOW_VERTEX = /* glsl */ `

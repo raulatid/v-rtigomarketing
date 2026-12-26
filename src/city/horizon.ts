@@ -45,6 +45,20 @@ function heightAt({ peaks, rough }: Range, bearing: number, seed: number): numbe
   return height * (1 + crags * rough * 1.6)
 }
 
+/**
+ * The breath of the plain lit by the moon, `d` being which way one looks. The sky has her light down to the very line of the horizon (`SKY_FRAGMENT`),
+ * and from high up, with no sierra before it, that line was a cut: this goes on with the same light under it, and lets it go. Not from where the
+ * city opens, that has the sierras before her.
+ */
+const MOONLIT = /* glsl */ `
+uniform vec3 uMoon;
+uniform vec4 uMoonSun;
+vec3 moonlit(vec3 d) {
+  float off = distance(d, uMoon);
+  return vec3(0.78, 0.83, 0.95) * uMoonSun.w * (0.19 * exp(-off * 34.0) + 0.042 * exp(-off * 9.0)) * exp(min(d.y, 0.0) * 22.0) * smoothstep(170.0, 300.0, cameraPosition.y);
+}
+`
+
 const VERTEX = /* glsl */ `
 attribute vec4 aFar; // way east, way south, distance, metres over the city
 attribute float aTop; // the skyline over this point
@@ -63,6 +77,7 @@ const FRAGMENT = /* glsl */ `
 ${COMMON}
 varying vec4 vFar;
 varying vec2 vWay;
+${MOONLIT}
 void main() {
   float top = vFar.x, y = vFar.y, far = vFar.z;
   float along = atan(vWay.x, -vWay.y) * far;
@@ -75,8 +90,9 @@ void main() {
   vec3 color = mix(rock, ${dusky(0.098, 0.122, 0.188)} * (1.0 + 0.4 * side), white * 0.75);
   float haze = 1.0 - exp(-far / 15000.0);
   // The foot is lost in the breath of the plain.
-  haze = mix(haze, 1.0, exp(-max(y, 0.0) * 0.014));
-  gl_FragColor = vec4(mix(color, uFogFar, haze), 1.0);
+  float foot = exp(-max(y, 0.0) * 0.014);
+  haze = mix(haze, 1.0, foot);
+  gl_FragColor = vec4(mix(color, uFogFar, haze) + moonlit(normalize(vec3(vWay.x, (y - cameraPosition.y) / far, vWay.y))) * foot, 1.0);
 ${OUTPUT}
 }
 `
@@ -92,6 +108,7 @@ const PLAIN_FRAGMENT = /* glsl */ `
 ${COMMON}
 uniform sampler2D uTowns;
 varying vec3 vRay;
+${MOONLIT}
 void main() {
   vec3 d = normalize(vRay);
   d.y = min(d.y, -0.0004);
@@ -101,7 +118,7 @@ void main() {
   // Orchards, and fields under the snow between them.
   vec3 field = mix(${dusky(0.03, 0.038, 0.048)}, ${dusky(0.084, 0.105, 0.158)}, smoothstep(0.40, 0.60, fbm(p * 0.005) * 0.4 + fbm(p * 0.023) * 0.6) * uSnow);
   vec3 color = mix(field, uFogFar, 1.0 - exp(-away * ${PLAIN_AIR}));
-  color += vec3(0.050, 0.030, 0.016) * town * exp(-away * 0.00016);
+  color += vec3(0.050, 0.030, 0.016) * town * exp(-away * 0.00016) + moonlit(d);
   gl_FragColor = vec4(color, 1.0);
 ${OUTPUT}
 }
@@ -202,8 +219,11 @@ function* lampField(): Turns<THREE.BufferGeometry> {
   return field
 }
 
+/** Which way the moon is and how much she lights, as the sky has them. */
+export type Moon = Record<'uMoon' | 'uMoonSun', THREE.IUniform>
+
 /** `sierra`: the one of the south, behind the visitor when the city opens. */
-export function* buildHorizon(shared: Shared, small = false): Turns<{ group: THREE.Group; sierra: () => Turns<THREE.Group> }> {
+export function* buildHorizon(shared: Shared, { uMoon, uMoonSun }: Moon, small = false): Turns<{ group: THREE.Group; sierra: () => Turns<THREE.Group> }> {
   const group = new THREE.Group()
   group.name = 'horizon'
   const far: number[] = [], top: number[] = [], index: number[] = [], pieces: { from: number; to: number; ways: number[] }[] = []
@@ -247,8 +267,8 @@ export function* buildHorizon(shared: Shared, small = false): Turns<{ group: THR
   yield
   const uTowns = { value: townMap() }
   yield
-  add(plain, PLAIN_VERTEX, PLAIN_FRAGMENT, 6, { uTowns })
-  inRuns(add(geometry, VERTEX, FRAGMENT, 6.5), (renderer, camera, runs) => {
+  add(plain, PLAIN_VERTEX, PLAIN_FRAGMENT, 6, { uTowns, uMoon, uMoonSun })
+  inRuns(add(geometry, VERTEX, FRAGMENT, 6.5, { uMoon, uMoonSun }), (renderer, camera, runs) => {
     let used = 0
     for (const { from, to, ways } of pieces) {
       if (from === to || !ahead(renderer, camera, ways)) continue

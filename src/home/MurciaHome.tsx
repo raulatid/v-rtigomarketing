@@ -14,7 +14,7 @@ import { LazyBlog, prefetchBlog } from '../components/LazyBlog'
 import { LegalPanel } from '../components/LazyLegalPanel'
 import { SiteHeader } from '../components/SiteHeader'
 import { SiteMenuLayer, SiteMenuStage } from '../components/SiteMenu'
-import { SiteNav } from '../components/SiteNav'
+import { MAP, MapIcon, SiteNav } from '../components/SiteNav'
 import { HOME_HEADLINE, type LegalDocId } from '../content/site'
 import type { CaseStudy } from '../content/types'
 import type { HeaderMenuState } from '../corner-logo/headerMenuTiming'
@@ -35,7 +35,7 @@ import { saidSoFar } from './loading/plates'
 import { drawCityMap, paintMinimap } from './minimap'
 import { Sheet } from './Sheet'
 import { useAirControls } from './useAirControls'
-import { useAsked } from './useAsked'
+import { type Asked, useAsked } from './useAsked'
 import { useRideControls } from './useRideControls'
 import './home.css'
 
@@ -73,6 +73,8 @@ export function MurciaHome() {
   const [visit, setVisit] = useState<VisitState | null>(null)
   /** Up at one of the windows of the city. */
   const [near, setNear] = useState(false)
+  /** The city is a map, or on its way to be one. */
+  const [mapped, setMapped] = useState(false)
   const [open, setOpen] = useState<Open>(null)
   const [contactOpen, setContactOpen] = useState(false)
   const [contactRequest, setContactRequest] = useState(0)
@@ -110,6 +112,7 @@ export function MurciaHome() {
       city = null
       setVisit(null)
       setNear(false)
+      setMapped(false)
       setRiding(false)
       setLoaded(null)
       setFailed(true)
@@ -134,6 +137,7 @@ export function MurciaHome() {
           onRide: ({ x, z, yaw }) => onRide.current?.(x, z, yaw),
           onVisit: (state) => { if (!gone) setVisit(state) },
           onNear: (is) => { if (!gone) setNear(is) },
+          onMap: (is) => { if (!gone) setMapped(is) },
           onChoose: (id, index) => onChoose.current?.(id, index),
         })
         if (gone) { city.dispose(); return }
@@ -172,7 +176,7 @@ export function MurciaHome() {
   useEffect(() => {
     if (!city) return
     // Without its canvas the city is taken down like any other time.
-    return watchRest(document, () => { setVisit(null); setNear(false); setRiding(false); setAsleep(true) })
+    return watchRest(document, () => { setVisit(null); setNear(false); setMapped(false); setRiding(false); setAsleep(true) })
   }, [city])
   useEffect(() => {
     if (!asleep || blogOpen) return
@@ -225,14 +229,19 @@ export function MurciaHome() {
   }), [city])
   useRideControls(city, canvas, stick, riding && !busy && !blogOpen, rideActions)
   // Every way into a building: pressed in the city, or asked for in the header. Without the city, the plain sheet.
-  const into = useCallback((id: VenueId): void => {
+  const into = useCallback((id: Asked): void => {
     setOpen(null)
-    if (city) { setRiding(false); city.enter(id, content[id]); canvas?.focus() }
+    // Without the city there is nothing to be a map of, nor anything that offers it.
+    if (id === 'map') { setRiding(false); city?.air.map(true); canvas?.focus() }
+    else if (city) { setRiding(false); city.enter(id, content[id]); canvas?.focus() }
     else if (id !== 'blog') setOpen(id)
     else nav.openBlogIndex()
   }, [city, canvas, content, nav])
   // Asked for while it loads, it waits: the plain sheet is only for when there will be no city.
   const { asked, ask: goInto, forget } = useAsked(city !== null || failed, into)
+  /** Pressed again, it is the way back; and while the city loads, a change of mind. */
+  const wantsMap = mapped || asked === 'map'
+  const pressMap = (): void => { if (!wantsMap) { goInto('map'); return } forget(); city?.air.map(false); canvas?.focus() }
   /** What is pressed in the city itself: also what is in no menu. */
   const goTo = useCallback((id: PlaceId): void => {
     if (!isDoor(id)) { goInto(id); return }
@@ -263,7 +272,7 @@ export function MurciaHome() {
   /** Which of the buildings with something to read. There is none of it past the `DOORS`. */
   const section = visit && !isDoor(visit.id) ? visit.id : null, before = visit && section && content[section][visit.index]
   const sections = (
-    <SiteNav current={section ?? asked} pictured={phone} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
+    <SiteNav current={wantsMap ? null : section ?? (asked as Exclude<Asked, 'map'> | null)} pictured={phone} map={failed ? undefined : { on: wantsMap, onPress: pressMap }} onGo={goInto} onPoint={(id) => { city?.air.point(id); if (id === 'blog') prefetchBlog() }} />
   )
 
   return (
@@ -280,7 +289,7 @@ export function MurciaHome() {
           tone="dark"
           hasActions
           brand={
-            <a className="home-mark" href="/" aria-label="Vértigo, inicio" onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); setRiding(false); forget(); city?.visits.leave() } }}>
+            <a className="home-mark" href="/" aria-label="Vértigo, inicio" onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); setRiding(false); forget(); city?.air.map(false); city?.visits.leave() } }}>
               <svg viewBox="0 0 397 400" aria-hidden="true">
                 <path fill="currentColor" d="M33.7 13.6 7.7 39.4l4.7 3.4c92.3 67.2 193 82.8 292.7 45.5 30.2-11.3 63.8-30.1 85-47.4L354.1.2l-3.4 2.3c-37.9 26-78.1 42.2-118.4 47.7-19.1 2.6-39.4 2.9-58.5.7-26.4-3-52.3-10.2-77.5-21.7C79.3 21.5 62.2 11.4 49.9 1.8L47.5 0Z" />
                 <path fill="currentColor" d="M34.5 99.7 168.6 399.5h62.5L365 99.7l-6 2.9c-20.4 10.2-45.7 20.3-65.4 26l-2.5.9-45.5 101.1-45.4 101.2-45.6-101.1L109.1 129.3l-1.7-.3c-13.6-2.4-43.2-14.2-69.4-27.7Z" />
@@ -289,6 +298,7 @@ export function MurciaHome() {
           }
           // One end for the sections and the other for the ask, with the mark between them; on a phone the sections fold away.
           leading={phone ? <div className="home-door" ref={setDoor} /> : sections}
+          extra={phone && !failed ? <button type="button" className="home-map" aria-label={MAP.label} aria-pressed={wantsMap} onClick={pressMap}><MapIcon /></button> : undefined}
           panelOpen={contactOpen || legalDoc !== null || open !== null}
           menuHost={menuHost}
           onActionsHost={setActions}
@@ -301,7 +311,7 @@ export function MurciaHome() {
           {/* Read aloud and by search engines; the client wants nothing written over the city for now. */}
           <h1 className="home-title">{HOME_HEADLINE.headline}</h1>
           <SiteMenuStage className="app__stage" viewportClassName="app__viewport">
-            <div className="home-city" data-ready={loaded !== null} data-riding={riding}>
+            <div className="home-city" data-ready={loaded !== null} data-riding={riding} data-map={mapped}>
               <div ref={poster} className="home-city__poster"><div className="home-city__dusk" /><Wait /></div>
               {!loaded && !failed && <div className="home-said" role="progressbar" aria-label="Cargando Murcia" aria-valuemin={0} aria-valuemax={100} />}
               {!asleep && <canvas key={attempt} ref={setCanvas} className="home-city__canvas" tabIndex={-1} aria-label="Murcia en Navidad, vista en tres dimensiones" />}
@@ -345,9 +355,9 @@ export function MurciaHome() {
           {loaded && !visit && !riding && (Object.keys(DOORS) as DoorId[]).map((id) => (!DOORS[id].festive || loaded.festive) && (
             <button key={id} type="button" className="home-said" onFocus={() => city?.air.point(id)} onBlur={() => city?.air.point(null)} onClick={() => goTo(id)}>{DOORS[id].label}</button>
           ))}
-          {near && !visit && (
+          {(near || mapped) && !visit && (
             <div className="home-visit" data-away={busy}>
-              <button type="button" className="home-visit__leave" aria-label="Volver a la ciudad" title="Esc" onClick={() => city?.air.back()}><CloseIcon /></button>
+              <button type="button" className="home-visit__leave" aria-label={near ? 'Volver a la ciudad' : 'Cerrar el mapa'} title="Esc" onClick={() => city?.air.back()}><CloseIcon /></button>
             </div>
           )}
           {visit && (
