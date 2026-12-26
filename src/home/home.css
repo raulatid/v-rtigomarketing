@@ -30,71 +30,6 @@
 .home-city[data-ready='false'] { cursor: progress; }
 .home-city[data-ready='true'] .home-city__canvas { opacity: 1; cursor: grab; }
 .home-city[data-ready='true'] .home-city__canvas:active { cursor: grabbing; }
-/* At the doors of a place that is not finished (`data-waiting`, from createCity.ts). Late: whoever hardly waits never sees it begin. */
-.home-city::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: #010203;
-  opacity: 0;
-  transition: opacity 420ms ease;
-}
-.home-city:has(> .home-city__canvas[data-waiting])::before { opacity: 1; transition: opacity 260ms ease 160ms; }
-
-/* Going into a place on a telephone (city/crossing.ts). Only `transform` and `opacity`: Safari goes on moving those while the
-   page and the card are busy with the place. The canvas comes closer by itself (`data-nearing`), and goes back from wherever it
-   is (`data-settling`), or at once with neither. */
-.home-city[data-ready='true'] .home-city__canvas[data-nearing] { transform: scale(1.18); transition: opacity 340ms linear, transform 1500ms cubic-bezier(0.2, 0.3, 0.6, 1); }
-.home-city[data-ready='true'] .home-city__canvas[data-settling] { transition: opacity 340ms linear, transform 700ms cubic-bezier(0.3, 0, 0.2, 1); }
-.home-crossing { display: none; position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
-.home-crossing[data-door] { display: block; }
-.home-crossing > i { position: absolute; top: 50%; left: 50%; opacity: 0; }
-/* Towards what is on the horizon it goes no faster than one was flying, and lets go while one flies on. */
-.home-city[data-ready='true'] .home-city__canvas[data-nearing='far'] { transform: scale(1.12); transition: opacity 340ms linear, transform 4000ms cubic-bezier(0.35, 0.1, 0.7, 1); }
-.home-city[data-ready='true'] .home-city__canvas[data-settling='far'] { transition: opacity 340ms linear, transform 2600ms cubic-bezier(0.4, 0, 0.3, 1); }
-/* The night of the doorway. Small, and stretched: the card keeps the size it is laid out with, and its edge is soft anyway. */
-.home-crossing > i:first-child {
-  width: 30vmax;
-  height: 30vmax;
-  margin: -15vmax 0 0 -15vmax;
-  background: radial-gradient(closest-side, #0b1326 0 74%, rgba(62, 52, 58, 0.92) 82%, rgba(255, 190, 112, 0.34) 89%, rgba(255, 190, 112, 0) 100%);
-}
-.home-crossing[data-door='closing'] > i:first-child { animation: home-doorway 340ms cubic-bezier(0.45, 0, 0.85, 0.6) forwards; }
-.home-crossing[data-door='opening'] > i:first-child { animation: home-doorway-gone 360ms ease-out forwards; }
-/* Snow that comes at one: three sheets of it, one after another, for as long as it takes. */
-.home-crossing > i + i {
-  width: 60vmin;
-  height: 60vmax;
-  margin: -30vmax 0 0 -30vmin;
-  background:
-    radial-gradient(circle at 18% 22%, #fff 0 1px, transparent 2.2px), radial-gradient(circle at 74% 14%, #dfe8ff 0 0.8px, transparent 2px),
-    radial-gradient(circle at 88% 46%, #fff 0 1px, transparent 2.2px), radial-gradient(circle at 34% 62%, #dfe8ff 0 0.7px, transparent 1.8px),
-    radial-gradient(circle at 62% 78%, #fff 0 0.9px, transparent 2px), radial-gradient(circle at 12% 84%, #dfe8ff 0 0.8px, transparent 2px),
-    radial-gradient(circle at 46% 36%, #fff 0 0.6px, transparent 1.6px), radial-gradient(circle at 82% 92%, #fff 0 0.7px, transparent 1.8px);
-}
-.home-crossing > i:nth-child(3) { rotate: 67deg; }
-.home-crossing > i:nth-child(4) { rotate: 141deg; }
-.home-crossing[data-door='closing'] > i + i { animation: home-flurry 1200ms linear infinite; }
-.home-crossing[data-door='closing'] > i:nth-child(3) { animation-delay: 400ms; }
-.home-crossing[data-door='closing'] > i:nth-child(4) { animation-delay: 800ms; }
-@keyframes home-doorway {
-  0% { opacity: 0; transform: scale(0.06); }
-  22% { opacity: 1; }
-  100% { opacity: 1; transform: scale(6.8); }
-}
-@keyframes home-doorway-gone {
-  from { opacity: 1; transform: scale(6.8); }
-  to { opacity: 0; transform: scale(9); }
-}
-@keyframes home-flurry {
-  from { opacity: 0; transform: scale(0.7); }
-  30% { opacity: 0.85; }
-  to { opacity: 0; transform: scale(4.4); }
-}
-@keyframes home-doorway-still { from { opacity: 0; } to { opacity: 1; } }
-
 /* A darker sky behind the header. */
 .home-city::after {
   content: '';
@@ -400,9 +335,4 @@
   .home-sheet, .home-sheet__body, .home-ride { animation: none; }
   .home-city__canvas, .home-go, .home-list button, .home-visit, .home-visit button { transition: none; }
   .home-go[data-busy]::before { animation: none; }
-  .home-city[data-ready='true'] .home-city__canvas:is([data-nearing], [data-settling]) { transform: none; transition: none; }
-  .home-crossing > i + i { display: none; }
-  .home-crossing > i:first-child { transform: scale(6.8); }
-  .home-crossing[data-door='closing'] > i:first-child { animation: home-doorway-still 340ms ease forwards; }
-  .home-crossing[data-door='opening'] > i:first-child { animation: home-doorway-still 360ms ease reverse forwards; }
 }

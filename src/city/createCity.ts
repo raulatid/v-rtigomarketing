@@ -6,7 +6,6 @@ import * as THREE from 'three'
 import { createArrivals, createVanguard } from './arrivals'
 import type { Closeups } from './closeups'
 import { coast } from './coast'
-import { createCrossing } from './crossing'
 import { buildChristmas } from './christmas'
 import type { CityData, Reply } from './cityWorker'
 import type { Door, Extra, ExtraHost } from './extra'
@@ -552,17 +551,14 @@ export async function createCity(options: CityOptions) {
   // --- The three buildings that open ----------------------------------------------------
   let waited = 0
   /** A computer with little to spare has no room for one more building than those it always has. */
-  const lends = phone || !small, crossing = phone ? createCrossing(canvas) : null
+  const lends = phone || !small
   const visits = createVisits({ scene, camera, renderer, materials, shared, data, still: options.still, small, warm: arrivals.sendAll }, {
     // With a hand on the city they go on all the same, only slower: whoever turned it and then went in was kept waiting at the doors.
     // The theatre is thirty short stops: one by one, with nobody there. The belfry has some as long as ten of those, and they are for whoever is about to go up.
     // A finger on the glass is not a hand at rest: it is there to do something, and it would feel it.
     spare: (id) => (landing >= 1 && leaning === id && leant > LEANS && (!phone || performance.now() - Math.max(touched, hovered) > IDLE)) || (id === 'services' && idle()),
-    crossing,
     quiet: () => landing >= 1 && (performance.now() - touched > LET_GO || (waited = (waited + 1) % SLOWER) === 0),
     onVisit: (state) => {
-      // The page draws a curtain over the doors: its own fade goes on although the card is busy with what is behind them.
-      canvas.toggleAttribute('data-waiting', state?.waiting === true)
       options.onVisit?.(state)
     },
     onChoose: (id, index) => options.onChoose?.(id, index),
@@ -741,7 +737,7 @@ export async function createCity(options: CityOptions) {
     step(seconds, elapsed)
     if (phone) unseen.look(camera, elapsed, visits.onTheWay || !!visits.indoors)
     arrivals.warm()
-    const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && (!visits.coming || visits.hidden) ? cabin(visits.id) : quality
+    const there = visits.indoors ? room : visits.id && isDoor(visits.id) && DOORS[visits.id].aboard && !visits.coming ? cabin(visits.id) : quality
     if (now !== there) {
       // The pictures of the change say nothing of either place.
       now = there
@@ -857,7 +853,6 @@ export async function createCity(options: CityOptions) {
       cancelAnimationFrame(frame)
       masons.terminate()
       visits.dispose()
-      crossing?.dispose()
       for (const root of ground ? [scene, ground.rider.scene] : [scene]) {
         root.traverse((object) => {
           const { geometry, material } = object as THREE.Mesh
