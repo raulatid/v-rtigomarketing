@@ -95,6 +95,8 @@ function stand(unit: THREE.Matrix4, at: THREE.Vector3, bank: number, scale: numb
 const FLOOR = 108
 /** Larger than life, like Monteagudo: from the air, two metres are four pixels. */
 const SIZE = 1.55
+/** Pixels from the sleigh to the leader below which they are the plain ones: a leg is less than one across. */
+const SMALL = 150
 /** Where on the way the moon is. */
 const BEFORE_MOON = 0.2
 
@@ -103,7 +105,8 @@ export function buildSleigh(host: ExtraHost, moon: THREE.Vector3, sight: Sight) 
   lamps.push({ unit: LEADER, at: [...NOSE], light: [2.4, 0.1, 0.05], size: 1.9 })
   for (let i = 0; i < 11; i += 1) for (const s of [-1, 1]) lamps.push({ unit: 0, at: rimAt(i / 10, s), light: i % 3 === 1 ? [1.5, 1.3, 1.05] : [1.5, 0.86, 0.32], size: 0.62 })
   PAIRS.forEach((_, i) => { for (const s of [-1, 1]) lamps.push({ unit: i + 1, at: [s * (i === LEADER - 1 ? 0.14 : 0.62), 1.1, 0.66], light: [1.3, 0.8, 0.32], size: 0.6 }) })
-  const { mesh, glows, units, shown, stride, wave, hearth, bounds, show } = flyer(host, moon, sculptTeam(), PAIRS.length + 1, lamps, 400)
+  const { geometry, whole } = sculptTeam()
+  const { mesh, glows, units, shown, stride, wave, hearth, bounds, show } = flyer(host, moon, geometry, PAIRS.length + 1, lamps, 400)
   const way = [0, 1, 2, 3].map(() => new THREE.Vector3()), here = new THREE.Vector3(), bend = new THREE.Vector3(), before = new THREE.Vector3(), rest = new THREE.Vector3()
   const random = seeded(2412)
   let share = 2, owed = 0, byMoon = false, pass = 0, embers = 0
@@ -117,7 +120,8 @@ export function buildSleigh(host: ExtraHost, moon: THREE.Vector3, sight: Sight) 
   const heading = (t: number, into: THREE.Vector3): THREE.Vector3 => { const s = 1 - t; return sum(into, -3 * s * s, 3 * s * s - 6 * s * t, 6 * s * t - 3 * t * t, 3 * t * t) }
   const turning = (t: number, into: THREE.Vector3): THREE.Vector3 => sum(into, 6 - 6 * t, 18 * t - 12, 6 - 18 * t, 6 * t)
   const ahead = new THREE.Vector3(), aside = new THREE.Vector3(), above = new THREE.Vector3()
-  let near = 1, pace = 1
+  /** `lens`: half the picture's height, a metre away. */
+  let near = 1, pace = 1, lens = 1, plain = false
   /** A point of the picture as it is when he sets out, `deep` metres into it. Across, a desk's half width is 1, and a phone's not much less. */
   const place = (x: number, y: number, deep: number, eye: THREE.Vector3, into: THREE.Vector3): THREE.Vector3 => {
     into.copy(eye).addScaledVector(ahead, deep).addScaledVector(aside, x * deep).addScaledVector(above, y * deep)
@@ -134,6 +138,7 @@ export function buildSleigh(host: ExtraHost, moon: THREE.Vector3, sight: Sight) 
       sight.through(1, 0, eye, aside).divideScalar(aside.dot(ahead)).sub(ahead)
       sight.through(0, 1, eye, above).divideScalar(above.dot(ahead)).sub(ahead)
       const wide = aside.length()
+      lens = above.length()
       aside.multiplyScalar(M.clamp(wide, 0.36, 0.76) / wide)
       // A phone is crossed in no time: slower there.
       pace = M.clamp(wide * 1.5, 0.66, 1)
@@ -187,7 +192,10 @@ export function buildSleigh(host: ExtraHost, moon: THREE.Vector3, sight: Sight) 
       before.copy(eye)
       const long = Math.max(1, heading(share, Z).length()), far = curve(share, here).distanceTo(eye)
       const cruise = (15 + 0.2 * Math.min(far, 480)) * pace, speed = byMoon ? M.lerp(38, cruise, M.smoothstep(share, BEFORE_MOON + 0.02, 0.45)) : cruise
-      const size = SIZE * (1 + 0.3 * M.smoothstep(far, 220, 620))
+      const size = SIZE * (1 + 0.3 * M.smoothstep(far, 220, 620)), across = (LENGTH * size * host.shared.uHeight.value) / (2 * lens * far)
+      // Not at the same place going as coming, or it would change its mind on the way.
+      plain = across < (plain ? SMALL * 1.1 : SMALL)
+      mesh.geometry.setDrawRange(plain ? whole : 0, plain ? Infinity : whole)
       share += (elapsed * speed) / long
       glows.now.value += elapsed
       stride.value = (stride.value + elapsed * 1.75) % 64

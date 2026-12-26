@@ -1155,7 +1155,7 @@ ${OUTPUT}
 `
 
 export const MONUMENT_VERTEX = /* glsl */ `
-attribute vec4 aFace; // normal, and what it is made of
+attribute vec4 aFace; // normal, and what it is made of, with thirty-two more for each sheet it lies over (layers.ts)
 attribute vec4 aPaint;
 attribute vec4 aWash; // its floodlights, and how open to the air it is
 varying vec3 vP;
@@ -1166,10 +1166,13 @@ flat varying float vKind;
 void main() {
   vP = position;
   vN = aFace.xyz;
-  vKind = aFace.w;
+  float over = floor(aFace.w / 32.0);
+  vKind = aFace.w - 32.0 * over;
   vPaint = vec4(aPaint.rgb * aPaint.rgb, aPaint.a);
   vWash = aWash;
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  // Where the foot of one block lies on the top of another, both are at the same depth and each picture settled it anew. What looks away gives way, by some twenty-five steps of the depth buffer.
+  gl_Position.z += (step(0.0, dot(aFace.xyz, position - cameraPosition)) - 0.12 * over) * 3.2e-6 * gl_Position.w;
 }
 `
 export const MONUMENT_FRAGMENT = /* glsl */ `
@@ -1278,7 +1281,7 @@ void main() {
     albedo *= mix(1.0, 1.0 - 0.6 * smoothstep(0.02, 0.11, abs(x)), step(px, 0.12));
   } else if (kind == 3) {
     // A room behind it, or the sky on it.
-    float lit = step(0.62, vPaint.a), warm = fract(vPaint.a * 37.0);
+    float lit = step(0.62, vPaint.a), warm = fract(floor(vPaint.a * 255.0 + 0.5) / 255.0 * 37.0); // to the step it was stored in: a rounding away from a whole number, the pane would change with every picture
     vec3 R = reflect(V, N);
     float fres = 0.06 + 0.9 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
     glow = mix(vec3(1.0, 0.60, 0.26), vec3(1.0, 0.82, 0.58), warm) * lit * (0.42 + 0.30 * noise(uv * 1.7 + warm * 20.0));

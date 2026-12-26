@@ -1,3 +1,4 @@
+import { Box3, type BufferAttribute, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { flash } from './heavensSky'
 import { sculptPlane, sculptTeam } from './heavensTeam'
@@ -24,6 +25,26 @@ describe('the sky over Murcia', () => {
   })
 
   it('keeps to its triangles', () => {
-    expect(sculptTeam().index!.count / 3 + sculptPlane().index!.count / 3).toBeLessThan(24_000)
+    const { geometry, whole } = sculptTeam(), most = geometry.index!.count
+    expect(whole / 3 + sculptPlane().index!.count / 3).toBeLessThan(24_000)
+    expect((most - whole) / 3).toBeLessThan(5_600)
+  })
+
+  it('is as large near as it is far away', () => {
+    const { geometry, whole } = sculptTeam(), { position, aRig } = geometry.attributes, index = geometry.index!
+    // Of each flying thing and each limb, the box that holds it.
+    const boxes = [0, whole].map((from) => {
+      const of = new Map<string, Box3>(), p = new Vector3()
+      for (let i = from; i < (from ? index.count : whole); i += 1) {
+        const v = index.getX(i), key = [aRig!.getX(v), aRig!.getY(v), aRig!.getZ(v)].join()
+        of.set(key, (of.get(key) ?? new Box3()).expandByPoint(p.fromBufferAttribute(position as BufferAttribute, v)))
+      }
+      return of
+    })
+    expect([...boxes[1]!.keys()].sort()).toEqual([...boxes[0]!.keys()].sort())
+    for (const [key, box] of boxes[1]!) {
+      const { min, max } = boxes[0]!.get(key)!
+      expect(Math.max(box.min.distanceTo(min), box.max.distanceTo(max)), key).toBeLessThan(0.12)
+    }
   })
 })

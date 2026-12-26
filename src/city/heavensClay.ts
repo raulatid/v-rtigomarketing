@@ -29,6 +29,10 @@ export class Clay {
   unit = 0
   limb = 0
   beat = 0
+  /** What comes next is for when it is a few pixels: the same rings with half the sides, and no more pieces between them than they need. */
+  plain = false
+
+  get corners(): number { return this.index.length }
 
   /** A skin `long` by `wide` pieces; `round` when it closes on itself. `burn` is light of its own. */
   sheet(long: number, wide: number, round: boolean, at: (u: number, v: number) => Point, tint: Tint, burn = 0, ends?: readonly [number, number]): this {
@@ -56,9 +60,15 @@ export class Clay {
 
   /** A body along its rings, shut at both ends. */
   body(rings: readonly Ring[], tint: Tint, sides = 8, steps = rings.length * 2, burn = 0): this {
+    if (this.plain) {
+      sides = Math.max(3, Math.round(sides * 0.5))
+      steps = Math.max(1, Math.min(steps, rings.length - 1))
+    }
     const spine = Array.from({ length: steps + 1 }, (_, i) => flow(rings, i / steps))
-    return this.sheet(steps + 2, sides, true, (u, v) => {
-      const i = Math.round(u * (steps + 2)), k = Math.max(0, Math.min(steps, i - 1)), here = spine[k]!
+    // The ends of what is thinner than a pixel are open.
+    const open = this.plain && spine[steps]![3] < 0.09 ? 1 : 0, long = steps + 2 - 2 * open
+    return this.sheet(long, sides, true, (u, v) => {
+      const i = Math.round(u * long) + open, k = Math.max(0, Math.min(steps, i - 1)), here = spine[k]!
       if (i === 0 || i === steps + 2) return [here[0], here[1], here[2]]
       const a = spine[Math.max(0, k - 1)]!, b = spine[Math.min(steps, k + 1)]!
       let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2]
@@ -75,7 +85,8 @@ export class Clay {
   }
 
   ball(x: number, y: number, z: number, r: number, tint: Tint, burn = 0, sides = 8, tall = r, deep = r): this {
-    return this.sheet(Math.max(4, sides - 2), sides, true, (u, v) => {
+    if (this.plain) sides = r < 0.1 ? 3 : 5
+    return this.sheet(this.plain ? sides - 1 : Math.max(4, sides - 2), sides, true, (u, v) => {
       const a = u * Math.PI, b = v * Math.PI * 2
       return [x + Math.sin(a) * Math.cos(b) * r, y + Math.cos(a) * tall, z - Math.sin(a) * Math.sin(b) * deep]
     }, tint, burn)

@@ -59,10 +59,12 @@ export const rimAt = (t: number, side: number): [number, number, number] => hull
 export const LANTERNS = [[-0.52, 1.72, 1.42], [0.52, 1.72, 1.42]] as const
 
 function sleigh(clay: Clay): void {
-  clay.sheet(18, 16, false, (u, v) => hull(u, v * 2 - 1), RED, 0.03)
-  for (const t of [0, 1]) clay.sheet(4, 8, false, (u, v) => { const [x, y, z] = hull(t, v); return [x * (u * 2 - 1), y, z] }, RED, 0.03)
+  const { plain } = clay
+  clay.sheet(plain ? 6 : 18, plain ? 8 : 16, false, (u, v) => hull(u, v * 2 - 1), RED, 0.03)
+  for (const t of [0, 1]) clay.sheet(plain ? 1 : 4, plain ? 4 : 8, false, (u, v) => { const [x, y, z] = hull(t, v); return [x * (u * 2 - 1), y, z] }, RED, 0.03)
   const line = (at: (t: number) => readonly [number, number, number], r: number, steps: number, tint = GOLD, burn = 0.3): void => {
-    clay.body(Array.from({ length: steps + 1 }, (_, i): Ring => [...at(i / steps), r]), tint, 5, steps, burn)
+    const n = plain ? Math.ceil(steps / 3) : steps
+    clay.body(Array.from({ length: n + 1 }, (_, i): Ring => [...at(i / n), r]), tint, 5, n, burn)
   }
   for (const s of [-1, 1]) {
     line((t) => hull(t, s, 0.01), 0.042, 18)
@@ -108,8 +110,7 @@ function driver(clay: Clay): void {
   clay.ball(0.08, 2.11, -0.63, 0.07, FUR, 0.1, 7)
 }
 
-export function sculptTeam(): THREE.BufferGeometry {
-  const clay = new Clay()
+function team(clay: Clay): void {
   sleigh(clay)
   driver(clay)
   // One is modelled, the leader; the rest are that one again.
@@ -134,7 +135,17 @@ export function sculptTeam(): THREE.BufferGeometry {
       }, RED, 0.1, [i, i + 1])
     }
   })
-  return clay.build()
+  clay.unit = 0
+}
+
+/** All of them twice: as they are, and for when the whole team is no longer than a finger. `whole`: the corners of the first. */
+export function sculptTeam(): { geometry: THREE.BufferGeometry; whole: number } {
+  const clay = new Clay()
+  team(clay)
+  const whole = clay.corners
+  clay.plain = true
+  team(clay)
+  return { geometry: clay.build(), whole }
 }
 
 /** Wing tips, tail and belly: where an airliner carries its lights. */

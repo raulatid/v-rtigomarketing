@@ -35,26 +35,30 @@ varying vec3 vAt;
 varying vec3 vJet;
 varying float vShare;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float drops(vec2 p) {
+vec2 wide; // how much of the strip, and of the climb, a pixel takes
+/** Drops so many to the metre, and never smaller than two pixels: finer than that they twinkle as the eye moves. */
+float drops(vec2 often, vec2 shift) {
+  vec2 p = vec2(vAt.x, vAt.z) * min(often, 0.5 / wide) + shift;
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
 }
 void main() {
   float s = vAt.x, t = vAt.y, m = vAt.z, seed = vJet.y * 37.0, water;
+  wide = max(vec2(fwidth(s), fwidth(m)), 1e-5);
   if (vJet.z > 0.5) {
     // A thread that goes to pieces as it falls.
     float thread = 1.0 - smoothstep(0.35, 1.0, abs(s));
-    water = thread * mix(0.75, smoothstep(0.42, 0.62, drops(vec2(s * 1.5 + seed, m * 9.0 - uTime * 11.0))), smoothstep(0.25, 0.75, t));
+    water = thread * mix(0.75, smoothstep(0.42, 0.62, drops(vec2(1.5, 9.0), vec2(seed, -uTime * 11.0))), smoothstep(0.25, 0.75, t));
   } else {
     // A cord at the nozzle that opens as it climbs; at the top it is only drops, and its edge is nowhere. The eye sees them drawn out by their speed.
-    float w = 0.10 + 0.34 * t * t, blow = 0.16 * t * (drops(vec2(seed, m * 1.7 - uTime * 3.0)) - 0.5), x = (s - blow) / w;
-    float climb = drops(vec2(s * 10.0 + seed, m * 1.9 - uTime * 7.0)), fine = drops(vec2(s * 24.0 - seed, m * 4.5 - uTime * 9.0));
+    float w = 0.10 + 0.34 * t * t, blow = 0.16 * t * (drops(vec2(0.0, 1.7), vec2(seed, -uTime * 3.0)) - 0.5), fat = max(w, 0.8 * wide.x), x = (s - blow) / fat; // never thinner than the pixel, but paler
+    float climb = drops(vec2(10.0, 1.9), vec2(seed, -uTime * 7.0)), fine = drops(vec2(24.0, 4.5), vec2(-seed, -uTime * 9.0));
     float loose = smoothstep(0.15, 0.85, t), grain = 0.55 * climb + 0.45 * fine;
-    float core = exp(-x * x * 1.6) * mix(0.62 + 0.5 * climb, 1.5 * smoothstep(0.36, 0.92, grain), loose) * mix(1.0, 0.42, loose);
+    float core = exp(-x * x * 1.6) * w / fat * mix(0.62 + 0.5 * climb, 1.5 * smoothstep(0.36, 0.92, grain), loose) * mix(1.0, 0.42, loose);
     float crest = (1.0 - smoothstep(0.55, 1.0, t + 0.42 * (climb - 0.5) + 0.22 * abs(s))) * smoothstep(0.0, 0.05, t + 0.05 * climb);
     // What comes down: a thin rain round it, thrown wider the lower it is.
-    float low = drops(vec2(s * 15.0 + seed * 1.7, m * 1.5 + uTime * (6.0 - 3.0 * t))), tiny = drops(vec2(s * 33.0 - seed, m * 5.0 + uTime * 9.0));
+    float low = drops(vec2(15.0, 1.5), vec2(seed * 1.7, uTime * (6.0 - 3.0 * t))), tiny = drops(vec2(33.0, 5.0), vec2(-seed, uTime * 9.0));
     float veil = smoothstep(0.46, 0.95, 0.5 * low + 0.6 * tiny) * exp(-3.0 * s * s / (1.0 - 0.6 * t)) * smoothstep(1.0, 0.75, abs(s));
     water = (core + veil * 0.5) * crest;
   }

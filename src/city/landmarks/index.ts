@@ -6,6 +6,7 @@ import { bishopsPalace, bullring, moneo, townHall, victoria } from './civic'
 import { alfonsoX } from './alfonsoX'
 import { arrays } from './arrays'
 import { apart, type Cut } from './cut'
+import { layered } from './layers'
 import { Mason, type Point, type Stone } from './mason'
 import { consejo } from './consejo'
 import { atalayas } from './atalayas'
@@ -123,6 +124,7 @@ export function carveLandmarks(index: CityIndex, finest: Fineness = () => 2, eac
     const mason = new Mason(fineness, afar)
     draw(mason)
     const stone = mason.carve(), landmark = { name, stone, cut: apart(stone, afar) }
+    layered(stone)
     if (each) each(landmark)
     else all.push(landmark)
   }
