@@ -7,6 +7,7 @@ import { BLOCK, ROUND } from './blocks'
 import { onlySeen } from './seen'
 import { handOver } from './shape'
 import { type At, type Change, type Rgb, Trace } from './trace'
+import { atOnce, type Turns } from './turns'
 
 /** Metres of a block, and from how far the plain one takes over through the lens of the first picture. */
 const SIDE = 64, PLAIN = 420, LENS = 2.36
@@ -38,7 +39,8 @@ export class Garlands extends Trace {
     this.home = null
   }
 
-  override build(material: THREE.Material): THREE.Group {
+  override build(material: THREE.Material): THREE.Group { return atOnce(this.building(material)) }
+  *building(material: THREE.Material): Turns<THREE.Group> {
     const cells = [...this.cells].map(([key, lists]) => { const [x, z] = key.split(',').map(Number) as [number, number]; return { x, z, lists, box: boxOf(lists) } }).sort((a, b) => a.x - b.x || a.z - b.z)
     const lines = cells.reduce((sum, { lists }) => sum + lists.reduce((all, list) => all + list.length, 0), 0) / NUMBERS, corners = lines * 4
     const corner = new Int8Array(corners * 4), from = new Float32Array(corners * 3), to = new Float32Array(corners * 3), one = new Uint16Array(corners * 4), two = new Uint16Array(corners * 4), change = new Uint16Array(corners * 4)
@@ -67,6 +69,7 @@ export class Garlands extends Trace {
         index[i + 3] = v; index[i + 4] = v + 2; index[i + 5] = v + 3
       }
       blocks.push(...box, start, line * 6, when, ROUND)
+      yield
     }
     if (blocks.length % BLOCK) throw new Error('[city] a block of garlands is not whole')
     const geometry = new THREE.BufferGeometry(), all = new THREE.Box3()

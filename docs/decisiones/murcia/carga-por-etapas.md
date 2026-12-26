@@ -143,3 +143,38 @@ dibuja nada con ellos, y aun así se estrenaban todos en los primeros veinte seg
 
 **Se ha roto si** al bajar a la calle los árboles son planos pasados un par de segundos sin tocar nada (`closer` no ha acabado), o si al
 abrir y sin acercarse a nada se escribe un programa con `uBoughs` (`wanted` se enciende desde el aire).
+
+## La carga, sin un solo parón largo (26-12-2026)
+
+Raúl, con un iPhone 11 Pro, se quejó del «lag cuando carga». Con las luces de la carga en marcha había cuatro o cinco parones de
+entre 100 y 270 ms. Se buscó marcando cada paso de `createCity`, y casi ninguno era de la tarjeta: eran cálculos de una sola vez.
+
+| Parón | Qué había | Cuánto |
+| --- | --- | --- |
+| 1 | El horizonte y Monteagudo (`buildHorizon`) | 84 a 105 ms |
+| 2 | Las hojas de los árboles y cómo crecen (`plant`) | 129 a 156 ms |
+| 3 | Dónde va cada árbol (`buildStreet`) | 187 a 214 ms |
+| 4 | La Navidad, con sus mercadillos (`buildChristmas`) | 187 a 255 ms |
+| 5 | Las fotos de los árboles de lejos (`develop`) | 106 a 273 ms |
+
+- **Todo eso son generadores y pasa por `byTurns(…, breathe, LOADING)`**: trabaja 12 ms y suelta. `breathe` no espera a la imagen siguiente. Con turnos de 4 ms, como dentro de la ciudad, quien volvía a la web la veía 60 ms más tarde.
+- **Quien no tenga a nadie esperando** (una prueba, otra pieza que lo quiere entero) llama a `atOnce`.
+- **Los dos programas de las fotos de los árboles se piden los últimos** y sus fotos los esperan con el telón ya en marcha. Se escriben de uno en uno, así que pedidos antes retrasaban a los que sí hacen falta para abrir. Y dibujar con uno a medio escribir paraba la página, y con ella las luces.
+- **Las primeras imágenes de prueba (`settling`) van de una en una**, dentro de `createCity`. `settle()` acaba lo que falte.
+- **El resplandor de los pueblos** (`townMap`) sale de dos listas cortas por pueblo, una a lo ancho y otra a lo alto, en vez de una exponencial por pueblo en cada punto. El dibujo es el mismo.
+
+Tres primeras visitas y tres repetidas de cada versión, alternadas en el mismo minuto, tamaño de móvil (375x812), Apple M1:
+
+| | Antes | Ahora |
+| --- | --- | --- |
+| Primera visita: el peor parón | 208 a 277 ms | 65 a 94 ms |
+| Primera visita: tiempo parado hasta verse la ciudad | 1,15 a 1,77 s | 0,65 a 0,79 s |
+| Primera visita: se ve la ciudad | 3,49 a 3,92 s | 3,42 a 3,74 s |
+| Quien vuelve: el peor parón | 183 a 204 ms | 54 ms |
+| Quien vuelve: tiempo parado hasta verse la ciudad | 0,85 a 0,90 s | 0,39 a 0,40 s |
+| Quien vuelve: se ve la ciudad | 2,33 a 2,51 s | 2,29 a 2,49 s |
+
+Sin medir en un iPhone de verdad.
+
+**Se ha roto si** algo nuevo de la carga se construye de un tirón: una función que tarde más de 10 ms en un ordenador es un tirón
+en un teléfono. Que sea un generador con un `yield` en cada vuelta de su bucle.

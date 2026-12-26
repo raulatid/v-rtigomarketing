@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import type { Grown } from './crownsGrow'
 import { CROWN_FRAGMENT, CROWN_VERTEX, CUT_FRAGMENT, CUT_VERTEX, FAR_FRAGMENT, FAR_VERTEX, ROUND, STOREYS } from './crownsShader'
+import { atOnce, type Turns } from './turns'
 
 const PICTURES = ROUND * STOREYS
 type Uniforms = Record<string, THREE.IUniform>
@@ -34,7 +35,7 @@ export function card(): { rim: THREE.BufferGeometry; middle: THREE.BufferGeometr
 }
 
 /** `opaque`: how the cards are cut, by the samples of each pixel. */
-export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; ask: (renderer: THREE.WebGLRenderer) => void; develop: (renderer: THREE.WebGLRenderer) => void } {
+export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: boolean, opaque: THREE.ShaderMaterialParameters): { material: THREE.ShaderMaterial; solid: THREE.ShaderMaterial; ask: (renderer: THREE.WebGLRenderer) => void; developing: (renderer: THREE.WebGLRenderer) => Turns<void>; develop: (renderer: THREE.WebGLRenderer) => void } {
   const side = small ? 96 : 160
   const album = new THREE.WebGLArrayRenderTarget(side, side, PICTURES * grown.length, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false })
   const material = new THREE.ShaderMaterial({ ...opaque, vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT })
@@ -67,16 +68,17 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
     renderer.toneMapping = mapping
     renderer.setRenderTarget(before)
   }
-  const develop = (renderer: THREE.WebGLRenderer): void => {
+  /** A kind at a time, with the card free for others in between. */
+  const developing = function* (renderer: THREE.WebGLRenderer): Turns<void> {
     if (taken) return
     taken = true
     const { atlas, bake, box, size, frame, cut, sitter, stage, sheet, eye } = open ?? studio()
     open = null
-    // This may well be in the middle of another picture: everything is left as it was.
-    const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), mapping = renderer.toneMapping
-    renderer.toneMapping = THREE.NoToneMapping
-    renderer.setClearColor(0, 0)
-    grown.forEach(({ near, radius, height, box: [half, low, high], crowned }, kind) => {
+    for (const [kind, { near, radius, height, box: [half, low, high], crowned }] of grown.entries()) {
+      // This may well be in the middle of another picture: everything is left as it was.
+      const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), mapping = renderer.toneMapping
+      renderer.toneMapping = THREE.NoToneMapping
+      renderer.setClearColor(0, 0)
       sitter.index = near.index
       for (const name of Object.keys(near.attributes)) sitter.setAttribute(name, near.getAttribute(name))
       box.value.set(half, low, high, crowned ? 1 : 0)
@@ -91,14 +93,17 @@ export function farMaterial(grown: readonly Grown[], uniforms: Uniforms, small: 
         renderer.setRenderTarget(album, kind * PICTURES + i)
         renderer.render(sheet, eye)
       }
-    })
-    renderer.setClearColor(clear, alpha)
-    renderer.toneMapping = mapping
-    renderer.setRenderTarget(before)
+      renderer.setClearColor(clear, alpha)
+      renderer.toneMapping = mapping
+      renderer.setRenderTarget(before)
+      yield
+    }
     atlas.dispose()
     bake.dispose()
     cut.dispose()
     sheet.geometry.dispose()
   }
-  return { material, solid, ask, develop }
+  /** All of them at once, for whoever is about to draw one. */
+  const develop = (renderer: THREE.WebGLRenderer): void => { if (!taken) atOnce(developing(renderer)) }
+  return { material, solid, ask, developing, develop }
 }

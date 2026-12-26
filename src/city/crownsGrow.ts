@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { SHEET } from './crownsLeaves'
 import { seeded } from './shape'
+import { atOnce, type Turns } from './turns'
 
 export const ORANGE = 0, PALM = 1, CYPRESS = 2, PLANE = 3, FIG = 4, LAUREL = 5, JACARANDA = 6, PINE = 7
 /** Up to this rank the leaves are in the shorter index too. `crownsShader.ts` reads the same share. */
@@ -414,5 +415,11 @@ export function pole(): THREE.BufferGeometry {
   return trunk.raise().near
 }
 
-/** One of each, by their number. */
-export const grow = (): readonly Grown[] => [orange(), palm(), cypress(), plane(), fig(), laurel(), jacaranda(), pine()]
+const KINDS = [orange, palm, cypress, plane, fig, laurel, jacaranda, pine] as const
+/** One of each, by their number: a tree at a time. */
+export function* growing(): Turns<readonly Grown[]> {
+  const all: Grown[] = []
+  for (const kind of KINDS) { all.push(kind()); yield }
+  return all
+}
+export const grow = (): readonly Grown[] => atOnce(growing())

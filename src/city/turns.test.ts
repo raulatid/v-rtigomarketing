@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { byTurns, type Turns } from './turns'
+import { atOnce, byTurns, type Turns } from './turns'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -12,6 +12,11 @@ describe('work that stops for breath', () => {
     const rest = vi.fn(async () => {})
     expect(await byTurns(work(), rest)).toBe('built')
     expect(rest).toHaveBeenCalledTimes(3)
+  })
+
+  it('goes from end to end for whoever has nobody waiting', () => {
+    function* work(): Turns<number> { let sum = 0; for (let i = 0; i < 4; i += 1) { sum += i; yield } return sum }
+    expect(atOnce(work())).toBe(6)
   })
 
   it('leaves alone what is built at once', async () => {

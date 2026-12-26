@@ -31,7 +31,7 @@ function town(small: boolean) {
   const data = { index, tiles: [], trees: new Float32Array(0), crowns: new Float32Array(0), lamps: new Float32Array(lamps), facades, wallList: new Float32Array(walls), mask: new Uint8Array(4096 * 4096).fill(1) } as unknown as CityData
   const material = new THREE.MeshBasicMaterial(), shared = { uHeight: { value: 1600 }, uLeaves: { value: null } } as unknown as Shared, sparing = { begin: () => {} }
   const alone = { value: 1 }, planted = { painted: { boughs: { dispose: () => {} } }, grown: grow(), zoom: { value: 1700 }, alone, uniforms: {}, cut: {}, far: { material, solid: material, develop: () => {} } } as unknown as Planted
-  const street = buildStreet(data, { prop: material, balcony: material, railing: material, sparing } as unknown as Materials, shared, small, planted)
+  const street = whole(buildStreet(data, { prop: material, balcony: material, railing: material, sparing } as unknown as Materials, shared, small, planted))
   const hung: Made<typeof street.nearby> = whole(street.nearby())
   return { street, hung, alone }
 }

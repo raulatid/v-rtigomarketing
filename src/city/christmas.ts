@@ -7,6 +7,7 @@ import { buildFestival } from './festival'
 import { DYKE } from './grounds'
 import type { Path, Terrain } from './paths'
 import { part, seeded, weld } from './shape'
+import type { Turns } from './turns'
 
 type Rgb = readonly [number, number, number]
 const GOLD: Rgb = [1.5, 0.82, 0.32], ICE: Rgb = [0.75, 1.05, 1.5], RED: Rgb = [1.7, 0.16, 0.09], WHITE: Rgb = [1.5, 1.3, 1.0]
@@ -42,7 +43,7 @@ class Bulbs {
 /** Before the town hall, in the market. */
 const SQUARE_TREE = { x: -155.9, z: 125.2, height: 12, radius: 3.1 } as const
 
-export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, festive: boolean, small = false): THREE.Group {
+export function* buildChristmas(data: CityData, paths: Path[], terrain: Terrain, materials: Materials, festive: boolean, small = false): Turns<THREE.Group> {
   const bulbs = new Bulbs(small ? Infinity : CHUNK)
   const random = seeded(24)
   const { lamps } = data
@@ -52,6 +53,7 @@ export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, 
     else if (lamps[i + 4] === 2) for (const s of [0.72, -0.72]) bulbs.add(lamps[i]! + lamps[i + 2]! * s, DYKE + 4.56, lamps[i + 1]! + lamps[i + 3]! * s, [1.25, 0.76, 0.36], 1.7)
     else bulbs.add(lamps[i]!, 3.42, lamps[i + 1]!, [1.25, 0.72, 0.32], 1.7)
   }
+  yield
   // The blue glare of the Fuertes towers' neon, all year round.
   for (const [a, b] of neon()) {
     const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 1.5))
@@ -62,7 +64,9 @@ export function buildChristmas(data: CityData, paths: Path[], terrain: Terrain, 
   }
   const group = new THREE.Group()
   if (festive) {
-    group.add(buildFestival(data, paths, terrain, materials, small))
+    yield
+    group.add(yield* buildFestival(data, paths, terrain, materials, small))
+    yield
     group.add(coneTree(SQUARE_TREE, 1300, 1))
   }
   group.add(bulbs.build(materials.bulb))

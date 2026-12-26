@@ -16,6 +16,7 @@ import { GREAT_TREE } from './season'
 import { box, part, rod, weld, type Colour } from './shape'
 import { spill } from './spill'
 import { thinLast } from './stalls'
+import type { Turns } from './turns'
 import { arc, type At, type Change, type Rgb, traceMaterial } from './trace'
 
 const GOLD: Rgb = [1.35, 0.8, 0.3], ICE: Rgb = [0.62, 0.86, 1.25], WHITE: Rgb = [1.15, 1.05, 0.88], RED: Rgb = [1.6, 0.12, 0.07], GREEN: Rgb = [0.12, 1.0, 0.28]
@@ -30,7 +31,7 @@ type Place = readonly [x: number, z: number, turn: number]
 /** A frame to draw a street's ornament in: metres across it, up, and along it. */
 type Frame = (across: number, up: number, on?: number) => At
 
-export function buildFestival({ light, trees }: CityData, paths: Path[], terrain: Terrain, materials: Materials, small = false): THREE.Group {
+export function* buildFestival({ light, trees }: CityData, paths: Path[], terrain: Terrain, materials: Materials, small = false): Turns<THREE.Group> {
   const group = new THREE.Group(), trace = new Garlands()
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0 }, hung = new Set<string>()
   let count = 0
@@ -55,6 +56,7 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
       if (sunk(x + nx * (right + 2), z + nz * (right + 2), 1) || sunk(x - nx * (left + 2), z - nz * (left + 2), 1)) continue
       const beside = Math.max(-left, Math.min(right, (THEATRE.x - x) * nx + (THEATRE.z - z) * nz))
       if (Math.hypot(x + nx * beside - THEATRE.x, z + nz * beside - THEATRE.z) < 5) continue
+      yield
       const at: Frame = (t, y, on = 0) => [x + nx * (middle + t) + spot.dx * on, y, z + nz * (middle + t) + spot.dz * on]
       count += 1
       const glow: Rgb = main ? [0.34, 0.27, 0.2] : path.name.includes('Platería') ? [0.2, 0.26, 0.36] : [0.3, 0.21, 0.11]
@@ -73,6 +75,7 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     angel(x, z, height, side)
     for (let i = 0; i < 12; i += 1) terrain.block(x + Math.cos(i) * height * 0.2, z + Math.sin(i) * height * 0.2)
     spill(light, [x, z], height * 1.6, [0.5, 0.36, 0.17])
+    yield
   }
   const row: At[] = [0, 1, 2, 3, 4].map((i) => [-108 + i * 10.6, 8.6, 46 - i * 2.6])
   row.forEach((from, i) => {
@@ -84,10 +87,13 @@ export function buildFestival({ light, trees }: CityData, paths: Path[], terrain
     spill(light, [half[0], half[2]], 10, [0.34, 0.25, 0.13])
   })
 
-  buildMarkets(group, trace, light, trees, terrain, materials, small)
+  yield
+  yield* buildMarkets(group, trace, light, trees, terrain, materials, small)
   fair()
+  yield
   squareAtChristmas(trace, light, (x, z) => terrain.block(x, z))
-  group.add(trace.build(traceMaterial(materials.bulb.uniforms)))
+  yield
+  group.add(yield* trace.building(traceMaterial(materials.bulb.uniforms)))
   return group
 
   /** Gran Vía: three lobes that overlap, the middle one of ice and the outer ones of gold, each of three lines, and globes hung in them. */

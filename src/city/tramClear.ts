@@ -3,9 +3,10 @@ import type { CityData } from './cityWorker'
 import { MAP_MIN } from './format'
 import { Line } from './tramLine'
 import { INBOUND, OUTBOUND } from './tramRoute'
+import type { Turns } from './turns'
 
 /** Trees and lamps that the map has too near the rails for a tram to go by. Before they are planted. */
-export function clearTramway(data: CityData): void {
+export function* clearTramway(data: CityData): Turns<void> {
   const lines = [new Line(OUTBOUND), new Line(INBOUND)], cells = new Map<number, number[]>()
   const key = (x: number, z: number): number => Math.floor(x / 8) * 4096 + Math.floor(z / 8)
   for (const [l, line] of lines.entries()) for (let s = 0; s <= line.length; s += 1) {
@@ -13,6 +14,7 @@ export function clearTramway(data: CityData): void {
     if (cell) cell.push(l, s)
     else cells.set(at, [l, s])
   }
+  yield
   const away = [0, 0], from = [0, 0]
   const measure = (x: number, z: number): void => {
     away.fill(Infinity)
@@ -40,7 +42,10 @@ export function clearTramway(data: CityData): void {
     list[o + 1] = (a.z[sa]! + b.z[sb]!) / 2
     return Math.hypot(a.x[sa]! - b.x[sb]!, a.z[sa]! - b.z[sb]!) / 2 > Math.min(room, 1.6)
   }
-  for (let i = 0; i < data.lamps.length; i += 5) push(data.lamps, i, 1.8)
+  for (let i = 0; i < data.lamps.length; i += 5) { push(data.lamps, i, 1.8); if (i % 160 === 0) yield }
   // A tree with nowhere to go is planted in the corner of the map, where nobody is.
-  for (let i = 0; i < data.trees.length; i += 4) if (!push(data.trees, i, 2.2)) data.trees.set([MAP_MIN.x + 3, MAP_MIN.z + 3], i)
+  for (let i = 0; i < data.trees.length; i += 4) {
+    if (!push(data.trees, i, 2.2)) data.trees.set([MAP_MIN.x + 3, MAP_MIN.z + 3], i)
+    if (i % 128 === 0) yield
+  }
 }

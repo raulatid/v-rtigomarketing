@@ -15,6 +15,7 @@ import { ball, box, part, rod, seeded, weld } from './shape'
 import { spill } from './spill'
 import { CLOTHS, eavesOf, raiseCrowd, raiseHeap, raiseStalls, raiseWares, type Shape, type Stall, type Stander, thinLast, TINT, type Trade } from './stalls'
 import { type At, type Rgb, strand } from './trace'
+import type { Turns } from './turns'
 
 const GOLD: Rgb = [1.35, 0.8, 0.3], WARM: Rgb = [0.8, 0.66, 0.44]
 const TRADES: readonly Trade[] = ['toys', 'clay', 'baubles', 'sweets', 'wool', 'candles', 'flowers', 'wicker']
@@ -30,18 +31,21 @@ export const walkers = { out: false }
 
 const ground = ([x, , z]: At): [number, number] => [x, z]
 
-export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Array, trees: Float32Array, terrain: Terrain, materials: Materials, small = false): void {
+export function* buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Array, trees: Float32Array, terrain: Terrain, materials: Materials, small = false): Turns<void> {
   const random = seeded(1224), trunks: number[] = []
   for (let i = 0; i < trees.length; i += 4) if (trees[i]! > -900 && trees[i]! < -90 && trees[i + 1]! > 90 && trees[i + 1]! < 320) trunks.push(trees[i]!, trees[i + 1]!)
   const stands: Stall[] = [], heaps = new Crowd(raiseHeap(), materials.prop, 64, true), trays = new Map<Trade, Crowd>(), dealt = new THREE.Vector3(Infinity, 0, 0)
   const clear = (x: number, z: number, room: number): boolean => { for (let i = 0; i < trunks.length; i += 2) if (Math.hypot(trunks[i]! - x, trunks[i + 1]! - z) < room) return false; return true }
 
   group.add(heaps.mesh)
-  glorieta()
-  malecon()
+  yield
+  yield* glorieta()
+  yield
+  yield* malecon()
+  yield
 
   /** Everything of one market: its stalls in one piece, their wares in another, and its people. */
-  function market(stalls: readonly Stall[], strollers: readonly Stander[], seed: number, also: THREE.BufferGeometry): void {
+  function* market(stalls: readonly Stall[], strollers: readonly Stander[], seed: number, also: THREE.BufferGeometry): Turns<void> {
     const people: Stander[] = [...strollers]
     for (const stall of stalls) {
       const { x, z, turn, shape, y = 0 } = stall, c = Math.cos(turn), s = Math.sin(turn), half = shape === 'fryer' ? 2.6 : shape === 'chestnuts' ? 0.7 : 1.5
@@ -58,7 +62,12 @@ export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Ar
       for (const u of half > 2 ? [-1.5, 0, 1.5] : [0]) { const spot = at(u, 0, 2.3); terrain.counters.push(spot[0], spot[2], turn + Math.PI) }
       for (let u = -half; u <= half; u += 0.5) for (let d = -1; d <= 1.5; d += 0.5) { const spot = at(u, 0, d); terrain.block(spot[0], spot[2]) }
     }
-    const stood = weld([raiseStalls(stalls, seed, 'shell'), also]), broad = thinLast(stood, [THIN])[0]!, shell = put(stood), { center, radius } = shell.geometry.boundingSphere ?? (shell.geometry.computeBoundingSphere(), shell.geometry.boundingSphere!)
+    yield
+    const raised = raiseStalls(stalls, seed, 'shell')
+    yield
+    const stood = weld([raised, also])
+    yield
+    const broad = thinLast(stood, [THIN])[0]!, shell = put(stood), { center, radius } = shell.geometry.boundingSphere ?? (shell.geometry.computeBoundingSphere(), shell.geometry.boundingSphere!)
     let stocked = false
     shell.onBeforeRender = (_renderer, _scene, { position, projectionMatrix }) => {
       stood.setDrawRange(0, position.distanceTo(center) - radius > lens(BOARDS_REACH, projectionMatrix) ? broad : Infinity)
@@ -69,9 +78,12 @@ export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Ar
     }
     stands.push(...stalls.filter(({ shape }) => shape !== 'fryer' && shape !== 'chestnuts'))
     if (!people.length) return
+    yield
     // On a telephone one in three is enough of a crowd from where nobody has a face, so those three thirds go one after another.
     const some = small ? [0, 1, 2].flatMap((k) => people.filter((_, i) => i % 3 === k)) : people, out = (eye: THREE.Vector3, far: number): boolean => (!walkers.out || eye.y > STREET || far > NEAR) && far < CROWD_REACH
-    const crowd = raiseCrowd(some, seed), coats = raiseCrowd(small ? some.slice(0, Math.ceil(some.length / 3)) : some, seed, true), third = Math.floor(crowd.getAttribute('position').count / 9) * 3
+    const crowd = raiseCrowd(some, seed)
+    yield
+    const coats = raiseCrowd(small ? some.slice(0, Math.ceil(some.length / 3)) : some, seed, true), third = Math.floor(crowd.getAttribute('position').count / 9) * 3
     put(crowd, (eye, far, plain) => out(eye, far) && !plain && (small && far > FACELESS ? third : true))
     put(coats, (eye, far, plain) => out(eye, far) && plain)
   }
@@ -127,7 +139,7 @@ export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Ar
     return out
   }
 
-  function glorieta(): void {
+  function* glorieta(): Turns<void> {
     const south = -0.083, stalls: Stall[] = []
     const add = (u: number, d: number, turn: number, shape: Shape, trade: Trade, cloth?: Stall['cloth']): void => { const [x, z] = glorietaAt(u, d); if (clear(x, z, 2)) stalls.push({ x, z, turn, shape, trade, ...(cloth && { cloth }) }) }
     // Backs to the beds, counters to the street; and on the other side, before the town hall, the other way.
@@ -138,6 +150,7 @@ export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Ar
     add(-9.4, 11.2, south + 0.4, 'chestnuts', 'sweets')
     // The carpet before them, and lamps from side to side over it.
     const carpet = (u: number, d: number, long: number): THREE.BufferGeometry => { const [x, z] = glorietaAt(u, d); return part(box(long, 0.04, 1.7), [0.15, 0.008, 0.012], { at: [x, 0.17, z], turn: [0, -0.083, 0] }) }
+    yield
     const cloth = weld([carpet(-23.4, 11.9, 26), carpet(26.2, 13.0, 26)]), n = cloth.getAttribute('normal')
     for (let i = 0; i < n.count; i += 1) if (n.getY(i) > 0.5) n.setXYZ(i, 0.5, 0.5, 0.7)
     const post = (u: number, d: number, y = 3.75): At => { const [x, z] = glorietaAt(u, d); return [x, y, z] }
@@ -147,10 +160,11 @@ export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Ar
     zigzag([[-37, 7.3], [-23, 7.3], [-9.6, 7.3]])
     zigzag([[12, 8.6], [24.5, 8.6], [37.6, 8.6]])
     for (const u of [12, 37.6]) hang(post(u, -2.2), post(24.8, -2.4, 4.4))
-    market(stalls, strollers(84, () => { const u = -56 + random() * 116, front = random() < 0.55, [x, z] = glorietaAt(u, front ? 11.2 + random() * 1.8 : -8.6 + random() * 3); return [x, z, Math.PI / 2 - 0.083, 0] }), 31, weld([cloth, pole(...glorietaAt(24.8, -2.4), 0, 4.45)]))
+    yield
+    yield* market(stalls, strollers(84, () => { const u = -56 + random() * 116, front = random() < 0.55, [x, z] = glorietaAt(u, front ? 11.2 + random() * 1.8 : -8.6 + random() * 3); return [x, z, Math.PI / 2 - 0.083, 0] }), 31, weld([cloth, pole(...glorietaAt(24.8, -2.4), 0, 4.45)]))
   }
 
-  function malecon(): void {
+  function* malecon(): Turns<void> {
     /** Metres from the gates back into the country, and aside of the middle of the walk: less than none, the garden. */
     const onWalk = (s: number, d: number): readonly [x: number, z: number, heading: number] => {
       let left = s
@@ -182,7 +196,9 @@ export function buildMarkets(group: THREE.Group, trace: Garlands, light: Uint8Ar
       hang(over, next)
       poles.push(pole(...ground(over), DYKE, 4.65), pole(...ground(next), DYKE, 4.65))
     }
-    market(stalls, strollers(120, () => { const [x, z, heading] = onWalk(4 + random() * 190, -0.4 + random() * 3.2); return [x, z, heading + Math.PI / 2, DYKE] }), 77, weld(poles))
+    yield
+    yield* market(stalls, strollers(120, () => { const [x, z, heading] = onWalk(4 + random() * 190, -0.4 + random() * 3.2); return [x, z, heading + Math.PI / 2, DYKE] }), 77, weld(poles))
+    yield
     dreams()
   }
 

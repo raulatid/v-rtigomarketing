@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { COMMON, OUTPUT } from './glsl'
 import type { Shared } from './materials'
-import { buildMonteagudo } from './monteagudo'
+import { raiseMonteagudo } from './monteagudo'
 import { dusky } from './nightSky'
 import { ahead, inRuns } from './seen'
 import { buildSierra, PLAIN_AIR, sierraLamps } from './sierra'
@@ -113,11 +113,13 @@ const TOWNS: readonly (readonly [number, number, number])[] = [
   [8.2, -3.2, 0.6], [7, -8.7, 0.8], [-1.6, 2.4, 0.6], [0.5, 2.1, 0.7], [3.6, 1.6, 0.5], [2.4, 2.9, 0.4], [-4.4, 2.6, 0.5], [5.2, -2.2, 0.45], [12.4, -8.8, 1.2],
 ]
 function townMap(): THREE.DataTexture {
-  const n = 256, map = new Uint8Array(n * n)
+  const n = 256, map = new Uint8Array(n * n), at = (i: number): number => ((i + 0.5) / n - 0.5) * 28
+  // The glow of a town is what it is across times what it is down: two short lists for each, instead of a power in every point of the map.
+  const glow = TOWNS.map(([x, z, r]) => [x, z].map((middle) => Float64Array.from({ length: n }, (_, i) => Math.exp(-((at(i) - middle) ** 2 / (r * r)) * 1.6))) as [Float64Array, Float64Array])
   for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) {
-    const x = ((i + 0.5) / n - 0.5) * 28, z = ((j + 0.5) / n - 0.5) * 28
+    const x = at(i), z = at(j)
     let sum = 0
-    for (const [tx, tz, r] of TOWNS) sum += Math.exp(-(((x - tx) ** 2 + (z - tz) ** 2) / (r * r)) * 1.6)
+    for (const [across, down] of glow) sum += across[i]! * down[j]!
     // Between them the huerta is never quite dark: a lane, a house, a lane.
     sum = Math.min(1, sum + 0.07 * Math.max(0, 1 - Math.hypot(x, z) / 9))
     map[j * n + i] = Math.round(sum * 255)
@@ -150,7 +152,7 @@ ${OUTPUT}
 }
 `
 /** The lamps of the vega: streets in every town, a string along each road between two of them, a farm here and there. */
-function lampField(): THREE.BufferGeometry {
+function* lampField(): Turns<THREE.BufferGeometry> {
   let seed = 7
   const random = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
   const at: number[] = [], light: number[] = []
@@ -183,11 +185,13 @@ function lampField(): THREE.BufferGeometry {
     string(x * 1000, z * 1000, 0, 0, 85, 0.34)
     const near = TOWNS.filter((town) => town[0] !== x).sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z))[0]!
     string(x * 1000, z * 1000, near[0] * 1000, near[1] * 1000, 85, 0.3)
+    yield
   }
   for (let i = 0; i < 1500; i += 1) {
     const a = random() * Math.PI * 2, far = 1700 + random() * 7000
     lamp(Math.cos(a) * far, Math.sin(a) * far, 0.34)
   }
+  yield
   for (const [x, y, z, strength, red] of sierraLamps()) {
     at.push(x, y, z)
     light.push(strength, 0, red)
@@ -199,12 +203,13 @@ function lampField(): THREE.BufferGeometry {
 }
 
 /** `sierra`: the one of the south, behind the visitor when the city opens. */
-export function buildHorizon(shared: Shared, small = false): { group: THREE.Group; sierra: () => Turns<THREE.Group> } {
+export function* buildHorizon(shared: Shared, small = false): Turns<{ group: THREE.Group; sierra: () => Turns<THREE.Group> }> {
   const group = new THREE.Group()
   group.name = 'horizon'
   const far: number[] = [], top: number[] = [], index: number[] = [], pieces: { from: number; to: number; ways: number[] }[] = []
-  RANGES.forEach((range, r) => {
+  for (const [r, range] of RANGES.entries()) {
     for (let i = 0; i <= COLUMNS; i += 1) {
+      if (i % 100 === 99) yield
       const bearing = (i / COLUMNS) * 360, a = (bearing * Math.PI) / 180, height = heightAt(range, bearing % 360, r * 13)
       const at = far.length / 4
       for (const y of [0, height * 0.4, height]) { far.push(Math.sin(a), -Math.cos(a), range.distance, y); top.push(height) }
@@ -215,7 +220,7 @@ export function buildHorizon(shared: Shared, small = false): { group: THREE.Grou
       index.push(at, at + 3, at + 4, at, at + 4, at + 1, at + 1, at + 4, at + 5, at + 1, at + 5, at + 2)
       piece.to = index.length
     }
-  })
+  }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(top.length * 3), 3))
   geometry.setAttribute('aFar', new THREE.Float32BufferAttribute(far, 4))
@@ -239,7 +244,9 @@ export function buildHorizon(shared: Shared, small = false): { group: THREE.Grou
   const plain = new THREE.BufferGeometry()
   plain.setAttribute('position', new THREE.Float32BufferAttribute(ring, 3))
   plain.setIndex(seam)
+  yield
   const uTowns = { value: townMap() }
+  yield
   add(plain, PLAIN_VERTEX, PLAIN_FRAGMENT, 6, { uTowns })
   inRuns(add(geometry, VERTEX, FRAGMENT, 6.5), (renderer, camera, runs) => {
     let used = 0
@@ -250,13 +257,13 @@ export function buildHorizon(shared: Shared, small = false): { group: THREE.Grou
     }
     return used
   })
-  const lamps = new THREE.Points(lampField(), new THREE.ShaderMaterial({ uniforms: { uRatio: { value: 1 } }, vertexShader: LAMPS_VERTEX, fragmentShader: LAMPS_FRAGMENT, transparent: true, depthWrite: false }))
+  const lamps = new THREE.Points(yield* lampField(), new THREE.ShaderMaterial({ uniforms: { uRatio: { value: 1 } }, vertexShader: LAMPS_VERTEX, fragmentShader: LAMPS_FRAGMENT, transparent: true, depthWrite: false }))
   lamps.frustumCulled = false
   lamps.renderOrder = 6.7
   lamps.name = 'lamps'
   // A lamp is as big on a phone's fine screen as on any other.
   lamps.onBeforeRender = (renderer) => { (lamps.material as THREE.ShaderMaterial).uniforms['uRatio']!.value = renderer.getPixelRatio() }
   group.add(lamps)
-  group.add(buildMonteagudo(shared, small))
+  group.add(yield* raiseMonteagudo(shared, small))
   return { group, sierra: () => buildSierra(shared, uTowns) }
 }

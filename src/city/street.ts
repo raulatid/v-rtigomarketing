@@ -17,8 +17,8 @@ const WARM = [1, 0.66, 0.34] as const
  * The trees as they are seen from the air; and for later, what is modelled for whoever comes down among the houses: `nearby`, what hangs
  * from them and the lamps, and `leaves`, the trees themselves.
  */
-export function buildStreet(data: CityData, materials: Materials, shared: Shared, small: boolean, planted: Planted) {
-  const trees = buildTrees(data, materials, shared, small, planted)
+export function* buildStreet(data: CityData, materials: Materials, shared: Shared, small: boolean, planted: Planted) {
+  const trees = yield* buildTrees(data, materials, shared, small, planted)
   let hang: Made<typeof hangings> | null = null
   return {
     group: trees.group,

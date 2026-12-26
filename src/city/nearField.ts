@@ -35,6 +35,9 @@ const keyOf = (x: number, z: number): number => (x + 512) * 1024 + z + 512
 
 const shapeOf = ({ projectionMatrix: { elements } }: THREE.Camera): number => elements[5]! / elements[0]!
 
+/** Metres more than the ball that is asked for: it is seldom quite the size of what is in it. */
+export const SPARE = 5
+
 /**
  * What falls inside the picture, for things dealt out by hand. It leaves room for the few metres and degrees the eye
  * may move before they are dealt out again, and for the river, that shows them upside down.
@@ -75,7 +78,7 @@ export class Sight {
   /** `far`: metres from the eye. `radius`: of the ball it fits in. */
   sees(x: number, y: number, z: number, radius: number, far: number): boolean {
     if (this.open) return true
-    const { planes } = this, near = -(radius + 5 + this.metres), room = near - far * this.lean
+    const { planes } = this, near = -(radius + SPARE + this.metres), room = near - far * this.lean
     if (planes[16]! * x + planes[17]! * y + planes[18]! * z + planes[19]! < near) return false
     for (let i = 0; i < 16; i += 4) if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < room) return false
     return true

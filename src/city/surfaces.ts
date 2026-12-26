@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { handOverPicture, seeded, wipe } from './shape'
+import { byTurns, LOADING, type Turns } from './turns'
 
 /**
  * The sheet of surfaces (`textures.py`), in four columns of cells of 512, or of 256 in the one for phones. The first sixteen are a layer each: asphalt, pavement
@@ -20,7 +21,7 @@ const GREYS = [
  * Ten metres of trodden snow, half of grey where nobody has been: people who crossed it, each at their own pace, a dog that
  * did not go straight, and a bicycle. The rim of every print is what the boot pushed up.
  */
-function paintTracks(side: number): Uint8ClampedArray {
+function* paintTracks(side: number): Turns<Uint8ClampedArray> {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = side
   const g = canvas.getContext('2d', { willReadFrequently: true })!, random = seeded(41), metre = side / 10.24
@@ -54,10 +55,10 @@ function paintTracks(side: number): Uint8ClampedArray {
     }
   }
   const boot = [[0.05, 0, 0.17, 0.105], [-0.1, 0, 0.09, 0.075]] as const, paw = [[0, 0, 0.055, 0.05]] as const
-  for (let i = 0; i < 9; i += 1) walk(random() * 10, random() * 10, random() * 6.283, 14 + random() * 16, 0.62 + random() * 0.16, 0.1, 0.16, boot, 88)
+  for (let i = 0; i < 9; i += 1) { walk(random() * 10, random() * 10, random() * 6.283, 14 + random() * 16, 0.62 + random() * 0.16, 0.1, 0.16, boot, 88); yield }
   walk(2, 7, 0.4, 60, 0.21, 0.06, 0.5, paw, 60)
   // The bicycle: the front wheel wanders over the track of the back one.
-  for (const lean of [0, 0.05]) for (let i = 0; i < 260; i += 1) print(i * 0.06, 3 + Math.sin(i * 0.0368) * 0.8 + lean * Math.sin(i * 0.11), 0.05, [[0, 0, 0.09, 0.035]], 46)
+  for (const lean of [0, 0.05]) for (let i = 0; i < 260; i += 1) { print(i * 0.06, 3 + Math.sin(i * 0.0368) * 0.8 + lean * Math.sin(i * 0.11), 0.05, [[0, 0, 0.09, 0.035]], 46); if (i % 32 === 0) yield }
   const { data } = g.getImageData(0, 0, side, side)
   wipe(canvas)
   return data
@@ -68,7 +69,7 @@ function paintTracks(side: number): Uint8ClampedArray {
  * render, places where it fell, and what ran down from sills and gutters. Its shapes are from half a metre to six, so they
  * are still there when the grain of the wall is lost.
  */
-function paintHistory(side: number): Uint8ClampedArray {
+function* paintHistory(side: number): Turns<Uint8ClampedArray> {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = side
   const g = canvas.getContext('2d', { willReadFrequently: true })!, random = seeded(67), metre = side / 14
@@ -103,6 +104,7 @@ function paintHistory(side: number): Uint8ClampedArray {
   for (let i = 0; i < 26; i += 1) {
     const w = between(0.8, 3.2), h = between(0.5, 2.2), path = blot(w, h, 0.05, 40, 0.28), tone = random() < 0.5 ? 0 : 255, much = between(0.08, 0.2)
     lay(random() * 14, random() * 14, 4, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone} / ${much})`; g.fill(path) })
+    yield
   }
   // Runs, from a point down.
   for (let i = 0; i < 90; i += 1) {
@@ -115,11 +117,13 @@ function paintHistory(side: number): Uint8ClampedArray {
       g.fillStyle = down
       for (const k of [1, 0.55]) { g.beginPath(); g.moveTo(-wide * k * 0.35, 0); g.lineTo(wide * k * 0.35, 0); g.lineTo(wide * k + lean * long, long); g.lineTo(-wide * k + lean * long, long); g.fill() }
     })
+    yield
   }
   // Mended: new render, squared off with the float.
   for (let i = 0; i < 9; i += 1) {
     const w = between(0.22, 1), h = between(0.18, 0.7), path = blot(w, h, 0.09, 30, 0.45), tone = between(196, 226)
     lay(random() * 14, random() * 14, 1.4, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone})`; g.fill(path) })
+    yield
   }
   // Fallen: in clusters, a large one and its crumbs.
   for (let i = 0; i < 11; i += 1) {
@@ -128,15 +132,20 @@ function paintHistory(side: number): Uint8ClampedArray {
       const small = k ? size * between(0.08, 0.34) : size, path = blot(small * between(0.8, 1.5), small, 0.62, 46, 0.9), tone = between(14, 34)
       lay(x + (k ? between(-1.5, 1.5) * size : 0), y + (k ? between(-1.3, 1.3) * size : 0), 2.2, () => { g.fillStyle = `rgb(${tone} ${tone} ${tone})`; g.fill(path) })
     }
+    yield
   }
   const { data } = g.getImageData(0, 0, side, side)
   wipe(canvas)
   return data
 }
 
-export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture> {
+/** `rest`: what the page has to do meanwhile. All of it at once is a tenth of a second on a computer, and several times that on a telephone. */
+export async function loadSurfaces(url: string, rest: () => Promise<void>): Promise<THREE.DataArrayTexture> {
+  return byTurns(layers(await loadImage(url)), rest, LOADING)
+}
+function* layers(image: HTMLImageElement): Turns<THREE.DataArrayTexture> {
   // A telephone's sheet has cells half as wide: it has a third of the pixels to spend them on.
-  const image = await loadImage(url), side = image.naturalWidth / COLUMNS, bytes = side * side * 4
+  const side = image.naturalWidth / COLUMNS, bytes = side * side * 4
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = side
   const context = canvas.getContext('2d', { willReadFrequently: true })!
@@ -145,12 +154,13 @@ export async function loadSurfaces(url: string): Promise<THREE.DataArrayTexture>
     return context.getImageData(0, 0, side, side).data
   }
   const data = new Uint8Array(bytes * LAYERS).fill(255)
-  for (let i = 0; i < COLOURS; i += 1) data.set(cell(i), i * bytes)
+  for (let i = 0; i < COLOURS; i += 1) { data.set(cell(i), i * bytes); yield }
   for (const [from, layer, channel] of GREYS) {
     const grey = cell(from)
     for (let k = 0, o = layer * bytes + channel; k < bytes; k += 4) data[o + k] = grey[k]!
+    yield
   }
-  for (const [drawn, layer] of [[paintTracks(side), 17], [paintHistory(side), 16]] as const) for (let k = 0, o = layer * bytes + 3; k < bytes; k += 4) data[o + k] = drawn[k]!
+  for (const [drawn, layer] of [[yield* paintTracks(side), 17], [yield* paintHistory(side), 16]] as const) { for (let k = 0, o = layer * bytes + 3; k < bytes; k += 4) data[o + k] = drawn[k]!; yield }
   wipe(canvas)
   const texture = new THREE.DataArrayTexture(data, side, side, LAYERS)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
@@ -200,7 +210,7 @@ export function paintSigns(): THREE.CanvasTexture {
 }
 
 /** Value noise in green and three octaves of it in red, over 32 cells that meet at the edges. */
-export function paintNoise(): THREE.DataTexture {
+export function* paintNoise(): Turns<THREE.DataTexture> {
   const size = 512, random = seeded(77), data = new Uint8Array(size * size * 4)
   const octave = (cells: number): ((x: number, y: number) => number) => {
     const grid = Float32Array.from({ length: cells * cells }, random)
@@ -213,11 +223,14 @@ export function paintNoise(): THREE.DataTexture {
     }
   }
   const one = octave(32), two = octave(64), three = octave(128)
-  for (let y = 0, o = 0; y < size; y += 1) for (let x = 0; x < size; x += 1, o += 4) {
-    const base = one(x, y)
-    data[o] = (base * 0.5 + two(x, y) * 0.28 + three(x, y) * 0.22) * 255
-    data[o + 1] = base * 255
-    data[o + 3] = 255
+  for (let y = 0, o = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1, o += 4) {
+      const base = one(x, y)
+      data[o] = (base * 0.5 + two(x, y) * 0.28 + three(x, y) * 0.22) * 255
+      data[o + 1] = base * 255
+      data[o + 3] = 255
+    }
+    if (y % 16 === 15) yield
   }
   const texture = new THREE.DataTexture(data, size, size)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping

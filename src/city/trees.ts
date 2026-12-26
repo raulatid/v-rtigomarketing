@@ -6,15 +6,16 @@
 import * as THREE from 'three'
 import type { CityData } from './cityWorker'
 import { card, farMaterial, kindsOf } from './crownsFar'
-import { CYPRESS, FIG, grow, JACARANDA, KEPT, LAUREL, ORANGE, PALM, PINE, PLANE, pole } from './crownsGrow'
+import { CYPRESS, FIG, growing, type Grown, JACARANDA, KEPT, LAUREL, ORANGE, PALM, PINE, PLANE, pole } from './crownsGrow'
 import { paintBoughs } from './crownsLeaves'
 import { CROWN_FRAGMENT, CROWN_VERTEX, TURNS, WHOLE } from './crownsShader'
 import { MAP_MIN, MAP_SIZE } from './format'
 import type { Materials, Shared } from './materials'
 import { setByHand } from './grounds'
 import { buildLawn } from './lawn'
-import { Places, Sight } from './nearField'
+import { Places, Sight, SPARE } from './nearField'
 import { along, readPaths, type Spot } from './paths'
+import type { Made, Turns } from './turns'
 
 // --- What stands where ---------------------------------------------------------------------
 
@@ -79,7 +80,7 @@ const GARLAND = 1, PAVED = 2
 /** What `data.mask` says of the river and the ponds. */
 const WATER = 2
 
-function survey(data: CityData): Float32Array {
+function* survey(data: CityData): Turns<Float32Array> {
   const { trees, crowns, lamps, mask } = data
   const rows: number[] = []
   const nearLamps = new Places(lamps, 5)
@@ -87,6 +88,7 @@ function survey(data: CityData): Float32Array {
   for (const path of readPaths(data.index)) {
     if (path.festive) for (let s = 0; s < path.length; s += 5) { along(path, s, spot); route.push(spot.x, spot.z) }
   }
+  yield
   const festive = new Places(new Float32Array(route), 2)
   const add = (x: number, z: number, kind: number, radius: number, height: number, chance: number, paved: boolean, lit: boolean): void => {
     let garland = lit
@@ -109,6 +111,7 @@ function survey(data: CityData): Float32Array {
       add(x, z, kind, radius * (0.92 + 0.16 * chance), height * (0.94 + 0.12 * ((chance * 7.13) % 1)), chance, kind !== FIG, lit === 1)
       giants.push(x, z, radius)
     }
+    yield
   }
   /** What a crown this wide is, where nobody has written it down. A street is planted with one kind, so it goes by stretches of it. */
   const habit = (x: number, z: number, crown: number, wild: boolean, chance: number): number => {
@@ -121,6 +124,7 @@ function survey(data: CityData): Float32Array {
   // The map's own trees come first and stand in a pit; the rest were counted from the air.
   const mapped = data.index.mapped * 4
   for (let i = 0; i < trees.length; i += 4) {
+    if (i % 64 === 0) yield
     const x = trees[i]!, z = trees[i + 1]!, chance = trees[i + 3]! / 255, other = (chance * 7.13) % 1
     if (Math.hypot(x + 192.2, z + 874.6) < 66) continue // the island of the Plaza Circular is all in PLANTED
     if (mask[Math.floor(z - MAP_MIN.z) * MAP_SIZE + Math.floor(x - MAP_MIN.x)] === WATER) continue // counted before the river had its true banks
@@ -152,6 +156,11 @@ function survey(data: CityData): Float32Array {
     add(x, z, kind, radius, height, chance, i < mapped, false)
   }
   return new Float32Array(rows)
+}
+
+/** Metres from the middle of a tree this wide and tall to the last of its leaves. Its limbs go farther than what it measures, in some by as much again. */
+export function reach({ box: [wide, , high], card, crowned, radius, height }: Grown, across: number, tall: number): number {
+  return Math.hypot((wide / radius) * 1.15 * across, crowned ? tall / 2 + (high / radius) * across : Math.max(0.5, high / height - 0.5) * tall) + 0.45 * card * Math.max(across, crowned ? 0 : (tall / height) * radius)
 }
 
 // --- The ones near enough to draw --------------------------------------------------------------
@@ -223,8 +232,8 @@ class Grove {
 }
 
 /** One tree of each kind, the leaves of all of them and what they are drawn with: it needs nothing of the city, and is done while that comes down. */
-export function plant(materials: Materials, shared: Shared, small: boolean) {
-  const painted = paintBoughs(small ? 256 : 512, small ? 192 : 384), grown = grow()
+export function* plant(materials: Materials, shared: Shared, small: boolean) {
+  const painted = yield* paintBoughs(small ? 256 : 512, small ? 192 : 384), grown = yield* growing()
   shared.uLeaves.value = painted.flat
   const zoom = { value: 1700 }, alone = { value: 1 }
   const uniforms = { ...materials.leaf.uniforms, ...kindsOf(grown), uBoughs: { value: painted.boughs }, uZoom: zoom, uMid: { value: 0 }, uAlone: alone }
@@ -233,13 +242,13 @@ export function plant(materials: Materials, shared: Shared, small: boolean) {
   const cut: THREE.ShaderMaterialParameters = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }
   return { painted, grown, zoom, alone, uniforms, cut, far: farMaterial(grown, uniforms, small, cut) }
 }
-export type Planted = ReturnType<typeof plant>
+export type Planted = Made<typeof plant>
 
 /**
  * `trunks`: what a palm stands on, under its picture. `nearby`: the ones with leaves, and the grass; nobody sees them from the air,
  * and until somebody comes down (`wanted`) and they are there (`join`), the pictures stand for them however near.
  */
-export function buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown, zoom, alone, uniforms, cut, far }: Planted): { group: THREE.Group; trunks: THREE.Group; nearby: THREE.Group; readonly wanted: boolean; join: () => void; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void } {
+export function* buildTrees(data: CityData, materials: Materials, shared: Shared, small: boolean, { painted, grown, zoom, alone, uniforms, cut, far }: Planted): Turns<{ group: THREE.Group; trunks: THREE.Group; nearby: THREE.Group; readonly wanted: boolean; join: () => void; update: (eye: THREE.Vector3, camera?: THREE.Camera) => void }> {
   const group = new THREE.Group(), trunks = new THREE.Group(), nearby = new THREE.Group()
   /** `mid`: those with fewer leaves. It is not a shader of its own: two kinds were five, and each stops the picture the first time. */
   const variant = (defines: Record<string, string>, mid = 0): THREE.ShaderMaterial => {
@@ -249,7 +258,8 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
   }
   const close = variant({}), middle = variant({}, 1), closeSolid = variant({ SOLID: '' }), middleSolid = variant({ SOLID: '' }, 1), { rim, middle: core } = card()
   close.addEventListener('dispose', () => painted.boughs.dispose())
-  const rows = survey(data), total = rows.length / FIELDS
+  const rows = yield* survey(data), total = rows.length / FIELDS
+  yield
   const near = grown.map(({ near: whole, solid }) => new Grove(whole, close, 160, { material: closeSolid, part: solid[0] })), mid = grown.map(({ mid: some, solid }) => new Grove(some, middle, 420, { material: middleSolid, part: solid[1] }))
   const lights = grown.map(({ bulbs }) => bulbs && new Grove(bulbs, close, 160))
   const pictures = new Grove(rim, far.material, total, { material: far.solid, part: core }), poles = new Grove(pole(), variant({ POLE: '' }, 1), total)
@@ -258,27 +268,29 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
   materials.sparing.begin(pictures.solid!, far.solid, far.material)
   const leafy = [...near, ...mid, ...lights.filter((one) => one !== null)], all = [...leafy, poles, pictures]
   for (const grove of all) (grove === pictures ? group : grove === poles ? trunks : nearby).add(grove.mesh, ...(grove.solid ? [grove.solid] : []))
+  yield
   const lawn = buildLawn(data, uniforms)
   nearby.add(lawn.group)
 
-  const last = new THREE.Vector3(Infinity, 0, 0), sight = new Sight()
+  /** Metres the eye may go before those with leaves are dealt out again: few, or a telephone was sent as many from beside the picture as from in it. */
+  const ROOM = 3
+  const last = new THREE.Vector3(Infinity, 0, 0), sight = new Sight(5, ROOM)
   const by = (a: readonly [number, number], b: readonly [number, number]): number => a[0] - b[0]
-  /** Metres the eye may go before those with leaves are dealt out again. */
-  const ROOM = 7
   /**
    * The pictures of all the others have more room, or turning the city sorted thousands of them in every other picture. The card leaves out by itself
    * those out of sight (`FAR_VERTEX`). `wide`: how many metres of it; `about`: those that may have leaves before they are dealt out again.
    */
-  const dealt = new THREE.Vector3(Infinity, 0, 0), ZOOM = 1.1, about: number[] = [], rimmed = new Uint32Array(total), whole = new Uint32Array(total), around = new Sight(15)
+  const dealt = new THREE.Vector3(Infinity, 0, 0), ZOOM = 1.1, about: number[] = [], rimmed = new Uint32Array(total), whole = new Uint32Array(total), around = new Sight(6)
   let wide = 0, dealtAt = 1, dealtFrom = 0, wanted = false
   /** From the street, houses hide most of what is far; from the air, nothing does. */
   const reaches = (eye: THREE.Vector3): number => (eye.y > 45 ? 1500 : small ? 300 : 420)
   const deal = (eye: THREE.Vector3, scale: number, camera?: THREE.Camera): void => {
     dealt.copy(eye)
     dealtAt = scale
-    around.metres = wide = ROOM + Math.min(60, Math.max(0, eye.y) * 0.45)
+    around.metres = wide = 7 + Math.min(20, Math.max(0, eye.y) * 0.15)
     around.look(camera)
-    const most = (dealtFrom = reaches(eye)) + wide
+    // Not `wide`: the last of them would stand nearer, and from over the river two were missed.
+    const most = (dealtFrom = reaches(eye)) + 7 + Math.min(60, Math.max(0, eye.y) * 0.45)
     let edges = 0, cores = 0
     about.length = 0
     pictures.start()
@@ -317,7 +329,7 @@ export function buildTrees(data: CityData, materials: Materials, shared: Shared,
     const front: [number, number][] = [], back: [number, number][] = []
     for (const o of about) {
       const radius = rows[o + 4]!, height = rows[o + 5]!, kind = rows[o + 6]!, d = Math.hypot(rows[o]! - eye.x, rows[o + 1]! - eye.z, eye.y - height * 0.6)
-      if (d > (scale * Math.max(height, 2 * radius)) / TURNS + ROOM || !sight.sees(rows[o]!, height / 2, rows[o + 1]!, Math.max(radius, height / 2), d)) continue
+      if (d > (scale * Math.max(height, 2 * radius)) / TURNS + ROOM || !sight.sees(rows[o]!, height / 2, rows[o + 1]!, reach(grown[kind]!, radius, height) - SPARE, d)) continue
       wanted ||= d * TURNS < scale * Math.max(height, 2 * radius) * STRETCHED
       if (grown[kind]!.card * radius * scale > 46 * Math.sqrt(KEPT) * (d - ROOM)) front.push([d, o])
       else back.push([d, o])

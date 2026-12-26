@@ -16,6 +16,7 @@ import {
 import { streetLamps, village } from './monteagudoVillage'
 import { dusky } from './nightSky'
 import { ahead } from './seen'
+import { atOnce, type Turns } from './turns'
 
 /**
  * Times its real size, standing on the same spot. As it is, the Christ would be two pixels of a laptop: whoever looks at
@@ -398,15 +399,21 @@ function beside(renderer: THREE.WebGLRenderer, camera: THREE.Camera): boolean {
 }
 
 /** `small`: for a telephone, where the whole rock is not a finger high. */
-export function buildMonteagudo(shared: Shared, small = false): THREE.Group {
+export const buildMonteagudo = (shared: Shared, small = false): THREE.Group => atOnce(raiseMonteagudo(shared, small))
+export function* raiseMonteagudo(shared: Shared, small = false): Turns<THREE.Group> {
   const street = streetLamps(), model = new Model({ ...floods(), street })
   model.coarse = small
   castle(model)
+  yield
   plinth(model)
+  yield
   christ(model)
+  yield
   village(model, street)
+  yield
   const cliff = model.index.length
   crag(model) // the last one: it is what costs most to paint, and the rest hides a good part of it
+  yield
 
   const { count, at, face, lit, index } = model
   const geometry = new THREE.BufferGeometry(), sheet = new THREE.BufferGeometry()

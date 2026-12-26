@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three'
 import { handOverPicture, seeded, wipe } from './shape'
+import type { Turns } from './turns'
 
 /** Which layer of the pile holds which bough. */
 export const SHEET = { orange: 0, orange2: 1, plane: 2, plane2: 3, fig: 4, fig2: 5, laurel: 6, cypress: 7, frond: 8, dates: 9, jacaranda: 10, pine: 11 } as const
@@ -181,7 +182,7 @@ function painters(g: Brush): readonly (() => void)[] {
 }
 
 /** The pile, for the crowns, and the old flat sheet of four columns by two rows that `furniture.ts` and `scenery.ts` cut their loose cards from. */
-export function paintBoughs(side: number, cell: number): { boughs: THREE.DataArrayTexture; flat: THREE.DataTexture } {
+export function* paintBoughs(side: number, cell: number): Turns<{ boughs: THREE.DataArrayTexture; flat: THREE.DataTexture }> {
   const canvas = document.createElement('canvas'), sheet = document.createElement('canvas')
   canvas.width = canvas.height = side
   sheet.width = cell * 4
@@ -189,7 +190,7 @@ export function paintBoughs(side: number, cell: number): { boughs: THREE.DataArr
   const g = canvas.getContext('2d', { willReadFrequently: true })!, flat = sheet.getContext('2d', { willReadFrequently: true })!
   const pile = new Uint8Array(side * side * 4 * SHEETS), paint = painters(g)
   const cells: Partial<Record<number, readonly [number, number]>> = { [SHEET.orange]: [0, 0], [SHEET.orange2]: [0, 1], [SHEET.plane]: [1, 0], [SHEET.plane2]: [1, 1], [SHEET.fig]: [2, 0], [SHEET.cypress]: [2, 1], [SHEET.frond]: [3, 0], [SHEET.dates]: [3, 1] }
-  paint.forEach((draw, i) => {
+  for (const [i, draw] of paint.entries()) {
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.clearRect(0, 0, side, side)
     g.setTransform(side / 512, 0, 0, side / 512, side / 2, side / 2)
@@ -199,7 +200,8 @@ export function paintBoughs(side: number, cell: number): { boughs: THREE.DataArr
     pile.set(data, i * data.length)
     const at = cells[i]
     if (at) flat.drawImage(canvas, at[0] * cell, at[1] * cell, cell, cell)
-  })
+    yield
+  }
   const boughs = new THREE.DataArrayTexture(pile, side, side, SHEETS), loose = flat.getImageData(0, 0, sheet.width, sheet.height).data
   // The hearts of the crowns are papered with them, one next to another.
   boughs.wrapS = boughs.wrapT = THREE.RepeatWrapping
