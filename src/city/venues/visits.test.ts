@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GATES, type Venue } from './venue'
-import { createVisits, NOTHING, type VisitState } from './visits'
+import { GATES, type PlaceId, type Venue } from './venue'
+import { byPieces, createVisits, NOTHING, type VisitState } from './visits'
 
-type Host = { rest(): Promise<void>; together(): number; covered(): Promise<number>; warm(object: unknown, aloft?: boolean): Promise<void> }
+type Host = { rest(): Promise<void>; together(): number; covered(evenly?: boolean): Promise<number>; warm(object: unknown, aloft?: boolean): Promise<void> }
 const made = vi.hoisted(() => ({ hosts: {} as Record<string, unknown>, venues: {} as Record<string, unknown> }))
 const opener = (name: string) => async (host: unknown): Promise<unknown> => { made.hosts[name] = host; return made.venues[name] }
 vi.mock('./theatre', () => ({ openTheatre: (host: unknown) => opener('services')(host) }))
@@ -179,6 +179,34 @@ describe('what the card has to finish, and stops for', () => {
     void host.warm({})
     await picture()
     expect(sent).toEqual([1, 4, 1])
+  })
+
+  it('is told evenly, by whoever asks for that: one at a time all the way there, none in the last metres, and the rest at the gate', async () => {
+    const { visits } = city(), items: never[] = [], steps = (n: number): void => { for (let i = 0; i < n; i += 1) visits.step(0.05, i * 0.05) }
+    visits.open('services', items)
+    await settle()
+    const host = made.hosts.services as Host
+    expect(await host.covered(true)).toBe(4)
+    steps(12)
+    expect(await host.covered(true)).toBe(1)
+    // Whoever does not ask for it waits, as always, on a computer.
+    const other = vi.fn()
+    void host.covered().then(other)
+    await settle()
+    expect(other).not.toHaveBeenCalled()
+    let many = 1, flown = 12
+    for (; many === 1 && flown < 400; flown += 1) { steps(1); many = await host.covered(true) }
+    expect(many).toBe(0)
+    let last = 0
+    for (; many === 0 && last < 40; last += 1) { steps(1); many = await host.covered(true) }
+    expect(many).toBe(3)
+    // Half a second, and a picture more or less.
+    expect(last * 0.05).toBeGreaterThan(0.45)
+    expect(last * 0.05).toBeLessThan(0.7)
+  })
+
+  it('waits for the flight, over the map, if any piece of it is too heavy for one picture', () => {
+    expect((['cases', 'services', 'blog', 'belfry', 'wheel', 'boat', 'helicopter', 'christ'] satisfies PlaceId[]).filter((id) => !byPieces(id))).toEqual(['belfry', 'boat'])
   })
 
   it('goes before anybody comes, if there is a moment to spare', async () => {

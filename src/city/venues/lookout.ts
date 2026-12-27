@@ -12,6 +12,7 @@ import { coast } from '../coast'
 import { buildSky } from '../scenery'
 import { writeShaders } from '../shaders'
 import { buildFlurry, buildGust, buildTown, type Flare } from './lookoutAir'
+import { layDown, type Print } from './formPack'
 import { DRIFT } from './horizonDoor'
 import { Veil } from './lookoutVeil'
 import { type Sight, type Spot, swoop, Vantage, type View, whenAt } from './vantage'
@@ -21,6 +22,8 @@ import type { Venue, VenueHost } from './venue'
 export interface Stage {
   /** All there is but the sky, the horizon and the snow. */
   object: THREE.Object3D
+  /** The large ones it wears: on the card before what wears them, a strip to each picture. */
+  pictures: readonly Print[]
   view: View
   /** The one that is seen from the city: where its foot is, and how many times its size it has there. */
   afar: { foot: Spot; scale: number }
@@ -71,8 +74,14 @@ export async function openLookout(host: VenueHost<never>, make: () => Promise<St
   await rest()
   gust.visible = veil.mesh.visible = true
   scene.add(gust, veil.mesh)
+  // Meanwhile, and not after: whoever comes straight here is already on the way.
+  const laid = layDown(stage.pictures, host)
+  laid.catch(() => {})
   await writeShaders({ renderer, camera, rest, together: host.together }, scene, scene)
-  await host.warm(scene)
+  try {
+    await laid
+    await host.warm(scene)
+  } catch (error) { stage.dispose(); throw error }
   gust.visible = veil.mesh.visible = false
 
   const vantage = new Vantage(stage.view, still), inverse = materials.sky.uniforms.uInverse!.value as THREE.Matrix4, strike = materials.sky.uniforms.uStrike?.value as THREE.Vector4 | undefined

@@ -20,6 +20,8 @@ Raúl pidió «Mapa» en la cabecera para que se ubique lo importante: Servicios
 - A Raúl no le gustan los paneles sobre la ciudad, ni nada que tape la imagen al entrar o salir.
 - Los cinco nombres llegan con lo tardío (`afterwards.ts`), cada palabra en su turno: la ciudad no abre más tarde.
 - Tres nombres por malla como mucho: así el código del sombreador es el mismo y no se compila otro.
+- Con el mapa abierto, la mano quieta en un nombre va preparando ese sitio de pieza en pieza, una por imagen: la mano está leyendo, y de cuatro en cuatro la imagen se paraba 266 ms. El teatro, que también se prepara solo cuando nadie toca nada, va en el mapa al mismo paso. Las campanas y la barca no: alguna de sus piezas no cabe en una imagen (`HEAVY`, en `venues/visits.ts`). Lo que falte espera al vuelo, como al entrar desde la cabecera.
+- Las dos láminas del Cristo paraban la imagen al abrirlas (70 y 36 ms) y al pasarlas a la tarjeta (88 y 51). Se abren y se cortan en tiras en un hilo aparte (`venues/formWorker.ts`), una lámina detrás de otra, y cada tira va en una imagen y se suelta ahí. Si el navegador no sabe hacerlo aparte, se abren en la página y enteras, como antes.
 
 ## Qué se descartó
 
@@ -33,10 +35,10 @@ Raúl pidió «Mapa» en la cabecera para que se ubique lo importante: Servicios
 - Falta un nombre, dos se pisan o uno sale de la ventana (`overview.test.ts` lo mide en 16 tamaños).
 - El Cristo se queda sin nombre: está a más de 5 km y la cámara dibuja hasta 4,2. Que algo esté delante no se decide por su profundidad.
 - Fuera del mapa aparece un rótulo que no sea Servicios, Casos o Blog, o uno de ellos no tiene su color.
-- Un nombre sale más pálido que otro: los ocho se dibujan a 200 m del ojo para que la bruma les quite lo mismo.
+- Un nombre sale más pálido que otro: los ocho se dibujan a 200 m del ojo para que la bruma les quite lo mismo. Y el velo oscuro de la cabecera (`.home-city::after`) se recoge a la mitad en el mapa: entero, en ordenador le quitaba un quinto de luz al Cristo.
 - Desde lo alto, el campo acaba en una raya recta bajo la luna: `horizon.ts` le da el mismo resplandor que el cielo tiene ahí, solo por encima de la altura de entrada.
 - Al entrar en un sitio desde el mapa la lente no ha vuelto a 62 antes de llegar a la puerta (`UNFOLDS`, por debajo del vuelo más corto).
 
 ## Afecta a
 
-`src/city/venues/overview.ts`, `signs.ts`, `signLetters.ts`, `beacons.ts`, `src/city/createCity.ts`, `orbit.ts`, `horizon.ts`, `src/components/SiteNav.tsx`, `siteHeader.css`, `siteMenu.css`, `src/home/MurciaHome.tsx`, `useAsked.ts`.
+`src/city/venues/overview.ts`, `signs.ts`, `signLetters.ts`, `beacons.ts`, `src/city/createCity.ts`, `orbit.ts`, `horizon.ts`, `src/components/SiteNav.tsx`, `siteHeader.css`, `siteMenu.css`, `src/home/MurciaHome.tsx`, `home.css`, `useAsked.ts`.

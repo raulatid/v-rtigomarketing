@@ -8,18 +8,20 @@
  * Once there it stays, for whoever comes out, and for whoever comes again. The landmark is behind it with its doors shut.
  */
 import * as THREE from 'three'
-import { Mason } from '../landmarks/mason'
+import { Mason, paint } from '../landmarks/mason'
 import { raise } from '../landmarks/raise'
 import { Press, writeShaders } from '../shaders'
 import { doorLeaf, DOORS, FACADE, FLOOD, gateLeaf, onArch, PORCH, STEPS, through } from './theatreDoors'
 import { square } from './theatreSquare'
 import type { VenueHost } from './venue'
 
-type Host = Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' | 'materials' | 'warm' | 'rest'>
+type Host = Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' | 'materials' | 'shared' | 'warm' | 'rest'> & { /** The shaders before the stone, as `createPace` says. */ evenly: boolean }
 export interface Porch {
   /** How far the gates and the doors of the middle bay are open, from 0 to 1. */
   open(gated: number, doored: number): void
 }
+/** Whatever it is made of, the shader is the same. */
+const CHIP = paint(0xffffff, 'plaster')
 interface Leaf { mesh: THREE.Mesh; /** Radians, inwards. */ turn(angle: number): void }
 
 const mason = (): Mason => {
@@ -71,10 +73,30 @@ export function seal(): THREE.BufferGeometry {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)).setIndex(index)
 }
 
-async function build({ scene, camera, renderer, materials, warm, rest }: Host): Promise<Porch> {
+async function build({ scene, camera, renderer, materials, shared, warm, rest, evenly }: Host): Promise<Porch> {
   let since = performance.now()
   const breathe = async (): Promise<void> => { if (performance.now() - since > 6) { await rest(); since = performance.now() } }
-  const { bays, w, gate, door } = PORCH, group = new THREE.Group(), still = mason(), sides = [-1, 1] as const
+  const { monument } = materials, group = new THREE.Group()
+  const stop = new THREE.Mesh(seal(), new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', colorWrite: false }))
+  stop.matrixAutoUpdate = false
+  // Before all that is still to be written of the city or of the theatre: whoever asks for something else stands aside, or it would be at the end of their line.
+  const write = (what: THREE.Object3D): Promise<void> => Press.for(renderer).send(() => writeShaders({ renderer, camera, rest, together: () => 4 }, what, scene))
+  /**
+   * The shaders before the stone, on a chip of it: the long one takes a third of a second to write and stops the picture as it is met,
+   * and that way it is met on its own, as one sets off, and not halfway there.
+   */
+  const ahead = async (): Promise<void> => {
+    const first = new THREE.Group(), speck = mason()
+    speck.quad([0, -1, 0], [0.1, -1, 0], [0.1, -0.9, 0], [0, -0.9, 0], CHIP)
+    const chip = raise(speck.carve(), monument)
+    first.add(chip, stop)
+    try { await write(first); await warm(first, true) } finally { chip.geometry.dispose() }
+  }
+  const met = evenly ? ahead() : null
+  met?.catch(() => {})
+  // The long shader has the leaves of the hedges in it, and they would go to the card with the first thing it draws: now, that nothing moves yet.
+  if (evenly && shared.uLeaves.value) { renderer.initTexture(shared.uLeaves.value); await rest() }
+  const { bays, w, gate, door } = PORCH, still = mason(), sides = [-1, 1] as const
   for (const u of bays) {
     through(still, u, 0)
     await breathe()
@@ -86,7 +108,7 @@ async function build({ scene, camera, renderer, materials, warm, rest }: Host): 
   }
   // Nothing here is seen through: the scrolls of the iron are cut one by one, and the hall is painted on the glass. The shader of
   // what has holes would have made the card draw all that is behind each piece, and whoever stood before the doors saw five pictures a second.
-  const { monument } = materials, walls = raise(still.carve(), monument), floor = raise(await square(mason(), breathe), monument), gates: Leaf[] = [], doors: Leaf[] = []
+  const walls = raise(still.carve(), monument), floor = raise(await square(mason(), breathe), monument), gates: Leaf[] = [], doors: Leaf[] = []
   // The river asks for every box when the window grows, and by then the card has the only copy.
   for (const { geometry } of [walls, floor]) geometry.computeBoundingBox()
   await breathe()
@@ -95,14 +117,11 @@ async function build({ scene, camera, renderer, materials, warm, rest }: Host): 
     doors.push(leaf(monument, s * door, DOORS + 0.05, s, (m) => doorLeaf(m, s * door, s === 1 ? -1 : 1, DOORS + 0.05)))
     await breathe()
   }
-  const stop = new THREE.Mesh(seal(), new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', colorWrite: false }))
-  stop.matrixAutoUpdate = false
   group.add(floor, walls, ...[...gates, ...doors].map(({ mesh }) => mesh), stop)
   // Only the solids: a group with an order of its own would go before everything, and Monteagudo has to be first.
   for (const one of group.children) one.renderOrder = one === stop ? -1 : -2
 
-  // Before all that is still to be written of the city or of the theatre: whoever asks for something else stands aside, or it would be at the end of their line.
-  await Press.for(renderer).send(() => writeShaders({ renderer, camera, rest, together: () => 4 }, group, scene))
+  await (met ?? write(group))
   await warm(group, true)
   scene.add(group)
   return {

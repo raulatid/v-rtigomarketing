@@ -95,11 +95,33 @@ Medido en este Mac con el motor de Safari, primera visita, una pareja en cada ta
 | Imágenes por segundo, de 150 a 40 m | 60 | 47 | 61 | 60 |
 | Imágenes por segundo, últimos 40 m | 60 | 60 | 60 | 53 |
 
-Lo que baja de 60 es el estreno de los programas del teatro, que ahora llega a tiempo de hacerse en el aire. Antes se hacía entero en la puerta. En un iPhone no se ha comprobado.
+Lo que baja de 60 en el ordenador es el estreno de los programas del teatro, que ahora llega a tiempo de hacerse en el aire. Se arregló al día siguiente (apartado siguiente). El 47 del teléfono era de una sola pasada: en las cuatro del 27-12 lo mismo va de 58,7 a 60,1. En un iPhone no se ha comprobado.
 
 El coste de una imagen en la puerta, con la cámara fija: 4,8 ms en teléfono y 7,5 en ordenador. Con la fachada entera en el programa largo, 10 y 18,5: por eso se queda con el suyo. La plaza no se nota.
 
 Qué se rompe si se toca: si el porche vuelve a depender de la visita (`city.visible`), la puerta cambia otra vez delante de los ojos. La losa tiene que quedar por encima de la del edificio en toda su extensión, o parpadean una contra otra. Lo comprueban `theatrePorch.test.ts`, `theatreSquare.test.ts`, `landmarks/afar.test.ts` y `visits.test.ts`.
+
+## El vuelo al Romea en un ordenador (27-12-2026)
+
+En un ordenador, los nueve programas del escenario se escribían juntos y se estrenaban juntos al llegar, justo en los últimos 40 metros. Ahora se reparten (`pace.ts`):
+
+- **Se escriben unos pocos y se estrenan esos**, uno por imagen y nunca dos seguidos. Las láminas de los programas de mano entran en la misma cola.
+- **Nada nuevo en los últimos 40 m** (`LAST_METRES` en `visits.ts`). Lo que no cabe en el vuelo se deja para la puerta y no frena lo que falta por escribir.
+- **El porche pide sus programas antes de tallar la piedra**, con una esquirla, y sube aparte las hojas de los setos (`uLeaves`), que van dentro del programa largo.
+
+**En un teléfono no se hace nada de esto.** Sigue el orden de antes: todos los programas escritos seguidos. Con el reparto, la sala tardaba más (de 3,7 y 3,9 s a 4,3 y 5,3), porque cada estreno retrasa lo que se está escribiendo, y el vuelo ya iba a 60. Lo decide una sola línea: `const evenly = !small` en `theatre.ts`. También cuenta como teléfono un ordenador flojo.
+
+Medido en este Mac con el motor de Safari, dos parejas alternas en cada tamaño contra lo publicado. La primera de cada par es la primera visita tras compilar:
+
+| | Teléfono, antes | Teléfono, ahora | Ordenador, antes | Ordenador, ahora |
+|---|---|---|---|---|
+| De soltar el dedo a la sala entera | 3.652 y 3.639 ms | 3.790 y 3.671 ms | 5.137 y 5.124 ms | 4.440 y 4.294 ms |
+| Cámara parada en la puerta | 402 y 449 ms | 450 y 403 ms | 430 y 369 ms | 419 y 415 ms |
+| Imagen más larga | 46 y 40 ms | 47 y 45 ms | 70 y 68 ms | 68 y 70 ms |
+| Imágenes por segundo, de 150 a 40 m | 59,8 y 59,4 | 59,7 y 60,2 | 59,9 y 59,8 | 57,3 y 60,2 |
+| Imágenes por segundo, últimos 40 m | 60,0 y 58,8 | 60,0 y 60,0 | 53,8 y 54,3 | 60,3 y 59,9 |
+
+**El toldo y los naranjos siguen siendo los del edificio.** Con el programa largo se ven mejor (estrías, volutas de los soportes, hojas), pero en la puerta cuestan 2,5 ms más por imagen en un ordenador y 1 en un teléfono. El tope era de 1,5 y 1.
 
 ## Resultado
 
@@ -107,6 +129,6 @@ En una primera visita en este Mac: el Romea está listo a los 8 s de abrir y el 
 
 ## Cómo se comprueba
 
-- `visits.test.ts`, `useAirControls.test.tsx` y `landmarks/fineness.test.ts`.
+- `visits.test.ts`, `pace.test.ts`, `useAirControls.test.tsx` y `landmarks/fineness.test.ts`.
 - A mano, siempre con sombreadores nuevos y pulsando al segundo de abrir. Para ver la espera en el vestíbulo hay que retrasar `raiseHouse()` unos segundos.
 - Sin comprobar: un teléfono de verdad y un ordenador con Windows.

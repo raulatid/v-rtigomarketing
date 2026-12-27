@@ -44,8 +44,9 @@ export interface VenueHost<T> {
   /**
    * Until something may be drawn for the first time, and how many pieces of it. Writing a shader stops nobody, but the card finishes it
    * the first time it draws with it, and the picture stands still for as long: not in the air, on the way there.
+   * `evenly`: in the air as well, one at a time, but for the last metres: there it is told none, 0, and has the gate to wait for.
    */
-  covered(): Promise<number>
+  covered(evenly?: boolean): Promise<number>
   /** Until the next picture; or, while nobody has asked for the building yet, until nobody is touching the city. */
   rest(): Promise<void>
   /** How many shaders to ask for at once: the closer to the gate, the more. */

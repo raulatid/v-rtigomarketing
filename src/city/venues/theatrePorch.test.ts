@@ -12,12 +12,12 @@ const local = (x: number, y: number, z: number): THREE.Vector3 => {
   return new THREE.Vector3(dx * ux + dz * uz, y, dz * ux - dx * uz)
 }
 
-function city() {
+function city(evenly = true) {
   const scene = new THREE.Scene(), romea = Object.assign(new THREE.Mesh(), { name: 'romea' }), order: string[] = [], monument = new THREE.ShaderMaterial()
   scene.add(romea)
-  const compile = vi.fn(() => { order.push('written') }), renderer = { compile, properties: { get: () => ({}) }, getRenderTarget: () => null, setRenderTarget: () => {} }
+  const compile = vi.fn(() => { order.push('written') }), renderer = { compile, initTexture: vi.fn(() => { order.push('leaves') }), properties: { get: () => ({}) }, getRenderTarget: () => null, setRenderTarget: () => {} }
   const warm = vi.fn(async (_group: THREE.Object3D, _aloft?: boolean) => { order.push('sent'); expect(scene.children).toEqual([romea]) })
-  const host = { scene, camera: new THREE.PerspectiveCamera(), renderer, materials: { monument }, warm, rest: async () => {} } as unknown as VenueHost<never>
+  const host = { scene, camera: new THREE.PerspectiveCamera(), renderer, materials: { monument }, shared: { uLeaves: { value: new THREE.Texture() } }, warm, rest: async () => {}, evenly } as unknown as VenueHost<never> & { evenly: boolean }
   return { scene, romea, order, monument, warm, host }
 }
 
@@ -39,12 +39,28 @@ describe('the way into the theatre', () => {
     expect(new Set(middles)).toEqual(new Set(PORCH.bays))
   })
 
+  it('is cut first and met whole on a telephone, as it always was', async () => {
+    const { scene, order, warm, host } = city(false)
+    await porchOf(host)
+    expect(order).toEqual(['written', 'written', 'sent'])
+    expect(warm.mock.calls).toEqual([[scene.children[1], true]])
+  })
+
   it('is on the card before anybody sees it, and does not wait for the gate', async () => {
     const { scene, romea, order, monument, warm, host } = city()
     await porchOf(host)
-    // The stone, and the sheet that nobody sees.
-    expect(order).toEqual(['written', 'written', 'sent'])
-    expect(warm.mock.calls[0]![1]).toBe(true)
+    // The shader of the stone, and that of the sheet that nobody sees; the leaves on their own; then both shaders met on a chip, and only after that all of it.
+    expect(order.filter((one) => one !== 'leaves')).toEqual(['written', 'written', 'sent', 'sent'])
+    expect(order.filter((one) => one === 'leaves')).toHaveLength(1)
+    expect(order.indexOf('leaves')).toBeLessThan(order.indexOf('sent'))
+    expect(warm.mock.calls.map(([, aloft]) => aloft)).toEqual([true, true])
+    const [chip] = (warm.mock.calls[0]![0].children as THREE.Mesh[]).filter(({ material }) => material === monument), like = (scene.children[1]!.children as THREE.Mesh[]).find(({ material }) => material === monument)!
+    expect(chip!.geometry.getAttribute('position').count).toBeLessThan(9)
+    // The card makes a shader ready for one way of laying the corners down, and has to do it again for another.
+    for (const [name, { itemSize, normalized, array }] of Object.entries(like.geometry.attributes as Record<string, THREE.BufferAttribute>)) {
+      const own = chip!.geometry.getAttribute(name) as THREE.BufferAttribute
+      expect([own.itemSize, own.normalized, own.array.constructor], name).toEqual([itemSize, normalized, array.constructor])
+    }
     const group = scene.children[1]!, solids = (group.children as THREE.Mesh[]).filter(({ material }) => material === monument), [sheet] = (group.children as THREE.Mesh[]).filter(({ material }) => material !== monument)
     // The three bays, the ground before them, and the four leaves that turn.
     expect(solids).toHaveLength(6)
@@ -83,7 +99,7 @@ describe('the way into the theatre', () => {
     const first = porchOf(host), second = porchOf(host)
     await expect(first).rejects.toThrow()
     expect(await second).toBe(await porchOf(host))
-    expect(warm).toHaveBeenCalledTimes(2)
+    expect(warm).toHaveBeenCalledTimes(3)
     expect(scene.children).toHaveLength(2)
   })
 })

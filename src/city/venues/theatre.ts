@@ -10,6 +10,7 @@ import type { Service } from '../../content/types'
 import { MAP_MIN, MAP_SIZE } from '../format'
 import { kinds, Press, programsOf, type Writer, writeShaders } from '../shaders'
 import { siteType } from './board'
+import { createPace } from './pace'
 import { DOORS, FACADE, PORCH } from './theatreDoors'
 import { type Act, cue } from './theatreCue'
 import { ARCH, buildHall, OPENING, PELMET } from './theatreHall'
@@ -58,7 +59,8 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     if (was !== 1) { taken.push([at, was]); mask[at] = 1 }
   }
   // What one looks at all the way down goes before everything.
-  const porching = porchOf({ ...host, rest: frame })
+  // How the card is made to meet all this, and the one place where it is said: a telephone is in the house sooner without it.
+  const evenly = !small, porching = porchOf({ ...host, rest: frame, evenly })
   porching.catch(() => {})
   let since = performance.now()
   /** Lets a frame go by when this one has had enough. */
@@ -108,6 +110,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   }), pane = new THREE.PlaneGeometry(2, 2)
   const veils = [city, inside].map((where) => { const mesh = new THREE.Mesh(pane, veil); mesh.frustumCulled = false; mesh.renderOrder = 99; mesh.visible = false; where.add(mesh); return mesh })
 
+  const press = Press.for(renderer), meets = createPace({ evenly, clear: () => press.clear(frame), covered: (evenly) => host.covered(evenly), together: () => host.together(), frame })
   /**
    * One triangle of each solid under the pavement, in the frame of whatever is being drawn: the card takes the whole of it, and
    * makes ready to draw it. Without this the first steps inside stumble. One shader in each picture, for the card finishes it now,
@@ -116,17 +119,18 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
   let indoors = false
   const known = new Set<string>(), met = new Set<unknown>()
   const pieces = (what: THREE.Object3D): THREE.Mesh[] => { const all: THREE.Mesh[] = []; what.traverse((one) => { if ((one as THREE.Mesh).material) all.push(one as THREE.Mesh) }); return all }
-  const press = Press.for(renderer), taste = async (all: readonly THREE.Mesh[]): Promise<void> => {
-    const tastes = all.filter((mesh) => {
-      const key = `${mesh.geometry.id} ${(mesh.material as THREE.Material).id}`
-      return mesh.geometry !== pane && !known.has(key) && known.add(key)
-    })
+  const keyOf = (mesh: THREE.Mesh): string => `${mesh.geometry.id} ${(mesh.material as THREE.Material).id}`
+  const taste = async (all: readonly THREE.Mesh[], now = false): Promise<void> => {
+    const tastes = all.filter((mesh) => mesh.geometry !== pane && !known.has(keyOf(mesh)) && known.add(keyOf(mesh)))
     while (tastes.length) {
-      await host.covered()
+      if (!await meets.turn(now)) { for (const mesh of tastes) known.delete(keyOf(mesh)); return }
       await press.send(async () => {
         await press.clear(frame)
         const end = tastes.findIndex((mesh, i) => i > 3 || (i > 0 && programsOf(renderer, mesh).some((one) => !met.has(one)))), where = indoors ? inside : scene
-        const few = tastes.splice(0, end < 1 ? tastes.length : end).map((mesh) => {
+        const few = tastes.splice(0, end < 1 ? tastes.length : end)
+        // What the card has met is nothing to it.
+        if (few.every((mesh) => programsOf(renderer, mesh).every((one) => met.has(one)))) meets.known()
+        const bits = few.map((mesh) => {
           for (const one of programsOf(renderer, mesh)) met.add(one)
           const bit = mesh.clone(false), { start, count: many } = mesh.geometry.drawRange
           bit.userData = { start, many }
@@ -138,7 +142,7 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
           return bit
         })
         try { await frame() } finally {
-          for (const bit of few) { where.remove(bit); bit.geometry.setDrawRange(bit.userData.start as number, bit.userData.many as number); if (bit instanceof THREE.InstancedMesh) bit.dispose() }
+          for (const bit of bits) { where.remove(bit); bit.geometry.setDrawRange(bit.userData.start as number, bit.userData.many as number); if (bit instanceof THREE.InstancedMesh) bit.dispose() }
         }
       })
     }
@@ -160,26 +164,45 @@ export const openTheatre: OpenVenue<Service> = async (host) => {
     /**
      * Every shader, every texture and every corner on the card before anybody sees them. The stage goes first, for nearly all the
      * shaders are its own: they are written, and the card meets them one by one, while the stone of the house is still being cut.
-     * All of it waited for that, and came together at the end, with somebody standing at the doors.
+     * All of it waited for that, and came together at the end, with somebody standing at the doors. Each few are met as soon as they
+     * are written: all nine running were a quarter of a second in jolts, just where one comes down to the square. Whatever finds no more
+     * flight to be met in does not hold up what is still to be written, and has its turn after it.
      */
     let line = Promise.resolve()
     const next = (work: () => Promise<unknown>): void => { line = line.then(async () => { await work() }); line.catch(() => {}) }
     /** Those that are there now: what joins them meanwhile has no shader yet, and drawing it would write one with everybody waiting. */
-    const meet = (what: THREE.Object3D): void => { const all = pieces(what), some = kinds(what); next(async () => { await writeShaders(writer, some, aside); await doorsDone; await taste(all) }) }
+    const all: THREE.Mesh[] = [], meet = (what: THREE.Object3D): void => {
+      const here = pieces(what), some = kinds(what)
+      all.push(...here)
+      next(async () => {
+        do {
+          const few = some.splice(0, meets.few())
+          await writeShaders(writer, few, aside)
+          await doorsDone
+          if (evenly) await load(true)
+          await taste(some.length ? few : here, true)
+        } while (some.length)
+      })
+    }
+    /** What is painted by now of what the acts show: with the first shader that draws it, it would be twice the wait. */
+    let loaded = 0
+    const load = async (now = false): Promise<void> => { for (; loaded < made.prints.length && await meets.sheet(now); loaded += 1) { renderer.initTexture(made.prints[loaded]!); await frame() } }
     try {
       made.group.add(trial)
       aside.add(made.group)
       meet(made.group)
       await breathe()
       await made.prepare(at, breathe)
-      next(async () => { for (const texture of made.prints) { renderer.initTexture(texture); await frame() } })
+      next(() => load(true))
       meet(made.group)
       hall = await buildHall(stuff, small, breathe)
       aside.add(hall.group)
       meet(hall.group)
+      next(() => load())
+      next(() => taste(all))
       await line
       made.group.remove(trial)
-      await host.covered()
+      await meets.turn()
       await press.send(async () => { await press.clear(frame); await made.rehearse(camera, aside, frame) })
     } catch (error) { made.dispose(); throw error }
     inside.add(hall.group, made.group)

@@ -38,7 +38,7 @@ import { plant } from './trees'
 import { buildBeacons } from './venues/beacons'
 import { type DoorId, DOORS, isDoor } from './venues/doors'
 import { type Gate, GATES, type Items, type ItemsOf, type PlaceId, type VenueId } from './venues/venue'
-import { createVisits, NOTHING, venueUnder, type VisitState } from './venues/visits'
+import { byPieces, createVisits, NOTHING, venueUnder, type VisitState } from './venues/visits'
 import { clearWheel } from './wheelRoom'
 import { loadImage, loadSurfaces, paintNoise, paintSigns } from './surfaces'
 import { cardOf, type Strength, strengthOf } from './strength'
@@ -625,9 +625,9 @@ export async function createCity(options: CityOptions) {
     // With a hand on the city they go on all the same, only slower: whoever turned it and then went in was kept waiting at the doors.
     // The theatre is thirty short stops: one by one, with nobody there. The belfry has some as long as ten of those, and they are for whoever is about to go up.
     // A finger on the glass is not a hand at rest: it is there to do something, and it would feel it.
-    // Over the map the hand goes from name to name to read them, and is about to go into none: what is left to draw waits for the flight, as it does from the header.
-    spare: (id) => (!charting && landing >= 1 && leaning === id && leant > LEANS && (!phone || performance.now() - Math.max(touched, hovered) > IDLE)) || (id === 'services' && idle()),
-    pressed: (id) => phone && pressing === id && performance.now() - pressedAt < HOLDS,
+    // Over the map the hand goes from name to name to read them: a piece to each picture is all it may cost, and the rest waits for the flight.
+    spare: (id) => !charting && ((landing >= 1 && leaning === id && leant > LEANS && (!phone || performance.now() - Math.max(touched, hovered) > IDLE)) || (id === 'services' && idle())),
+    pressed: (id) => (phone ? pressing === id && performance.now() - pressedAt < HOLDS : charting && landing >= 1 && leaning === id && leant > LEANS && byPieces(id)) || (charting && id === 'services' && idle()),
     aloft: phone,
     quiet: () => landing >= 1 && (performance.now() - touched > LET_GO || (waited = (waited + 1) % SLOWER) === 0),
     onVisit: (state) => {

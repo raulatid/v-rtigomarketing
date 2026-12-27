@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildMonteagudo } from '../monteagudo'
 import { BRICK, CONCRETE, PLACE } from '../monteagudoModel'
 import type { Shared } from '../materials'
+import { atOnce } from '../turns'
 import { buildChristGround, pools } from './christGround'
 import { AHEAD, HEIGHTS } from './christPlan'
 
@@ -52,7 +53,7 @@ describe('what the Christ stands on', () => {
     expect(Array.isArray(rock.material)).toBe(true)
   })
   it('lights the ground under each lamp and nowhere else', () => {
-    const map = pools([PLACE.x + 300, 5, PLACE.z - 200], [], 256), spot = (x: number, z: number): number => map[Math.floor((z / 2400 + 0.5) * 256) * 256 + Math.floor((x / 2400 + 0.5) * 256)]!
+    const map = atOnce(pools([PLACE.x + 300, 5, PLACE.z - 200], [], 256)), spot = (x: number, z: number): number => map[Math.floor((z / 2400 + 0.5) * 256) * 256 + Math.floor((x / 2400 + 0.5) * 256)]!
     expect(spot(300, -200)).toBeGreaterThan(120)
     expect(spot(-300, 200)).toBe(0)
   })

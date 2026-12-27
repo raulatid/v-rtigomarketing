@@ -11,7 +11,7 @@ interface Shared extends Pick<VenueHost<never>, 'scene' | 'camera' | 'renderer' 
   /** `sendAll`, in `../arrivals.ts`. */
   warm(object: THREE.Object3D, turn: () => Promise<number>): Promise<void>
 }
-interface Handlers { /** Nobody is touching the city: a good moment to work. */ quiet(): boolean; /** Nobody would notice if the picture stood still for an instant for the sake of this one. */ spare(which: PlaceId): boolean; /** There is a finger on it. */ pressed?(which: PlaceId): boolean; /** Whether something may be drawn for the first time in the middle of the flight. */ aloft?: boolean; onVisit(state: VisitState | null): void; onChoose(id: VenueId, index: number): void; /** Back in the air, over this point of the ground. */ onOut(x: number, z: number, pace?: THREE.Vector3): void }
+interface Handlers { /** Nobody is touching the city: a good moment to work. */ quiet(): boolean; /** Nobody would notice if the picture stood still for an instant for the sake of this one. */ spare(which: PlaceId): boolean; /** There is a finger on it, or a hand at rest on its name: one piece to each picture. */ pressed?(which: PlaceId): boolean; /** Whether something may be drawn for the first time in the middle of the flight. */ aloft?: boolean; onVisit(state: VisitState | null): void; onChoose(id: VenueId, index: number): void; /** Back in the air, over this point of the ground. */ onOut(x: number, z: number, pace?: THREE.Vector3): void }
 
 const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[number]>) => Promise<Venue>> } = {
   cases: async () => (await import('./arena')).openArena,
@@ -27,6 +27,11 @@ const OPENERS: { [K in PlaceId]: () => Promise<(host: VenueHost<ItemsOf<K>[numbe
 /** What there is to see in those of `doors.ts`, for whoever makes them ready: always the same nothing. */
 export const NOTHING: readonly never[] = []
 
+/** Those with some piece too heavy for one picture: at one it stood still a quarter of a second, with a hand only reading the names of the map. They wait for the flight. */
+const HEAVY: ReadonlySet<PlaceId> = new Set(['belfry', 'boat'])
+/** Whether it may be made ready piece by piece under a hand at rest on its name, over the map. */
+export const byPieces = (id: PlaceId): boolean => !HEAVY.has(id)
+
 /**
  * Seconds of the flight in which the camera has hardly moved yet, and nobody can tell that it stands still, and those in which it has all but got there;
  * and pieces that go in one picture: as it sets off, as it lands and at the gate. Nothing is ever put before the picture to hide it.
@@ -34,6 +39,8 @@ export const NOTHING: readonly never[] = []
 const SETS_OFF = 0.35, LANDS = 0.4, ONE_PICTURE = 4, LANDING = 1, AT_GATE = 3
 /** And in the middle of the flight, on a telephone: what waited for the landing came all together, just where one looks at the place from close by. */
 const ALOFT = 1
+/** Seconds before the gate, some forty metres, where the place is all there is to look at: whoever draws evenly draws nothing new in them. */
+const LAST_METRES = 0.55
 /** Of the time the card takes from the flight, how much faster it goes until it has it back. */
 const CATCHES_UP = 0.6
 /** Metres that one drifts past a gate with nobody to open it, at the most: past the last roofs there is nothing to see. */
@@ -77,7 +84,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
   const picture = whileUp(nextPicture, () => over)
   /** Whoever waits for a moment to draw something for the first time. They are asked again in each picture, and are forgotten with the city. */
   const waiting = new Set<() => void>()
-  const covered = (which: PlaceId, visit: Making, aloft = handlers.aloft): Promise<number> => new Promise((done, failed) => {
+  const covered = (which: PlaceId, visit: Making, aloft = handlers.aloft, evenly = false): Promise<number> => new Promise((done, failed) => {
     const ask = (): void => {
       const mine = visit.turn > 0 && visit.turn === turn
       if (visit.turn < 0) failed(new Error('nobody came for it'))
@@ -86,6 +93,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
       else if (!visit.turn && !id && handlers.pressed?.(which)) done(1)
       else if (visit.turn && !mine) done(Infinity)
       else if (mine && clock >= length) done(AT_GATE)
+      else if (mine && evenly) done(clock < length - LAST_METRES ? ALOFT : 0)
       else if (mine && clock >= length - LANDS) done(LANDING)
       else if (mine && aloft) done(ALOFT)
       else { waiting.add(ask); return }
@@ -97,7 +105,7 @@ export function createVisits(shared: Shared, handlers: Handlers) {
     ...shared, items,
     // What the card has of one that nobody came for goes with it.
     warm: (object, aloft) => shared.warm(object, () => covered(which, visit, aloft)).catch((error: unknown) => { object.traverse((one) => (one as THREE.Mesh).geometry?.dispose()); throw error }),
-    covered: () => covered(which, visit),
+    covered: (evenly) => covered(which, visit, undefined, evenly),
     rest: async () => { do await picture(); while (!visit.turn && (id || !handlers.quiet())) },
     // With the camera already at the gate there is nothing left to stop, unless there is somebody going in.
     // On a telephone whatever is drawn waits for all that were asked for before it: two keep the card busy, and it is a short line.

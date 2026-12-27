@@ -11,7 +11,7 @@ import { byTurns } from '../turns'
 import { buildChristGround, FLARES } from './christGround'
 import { AHEAD, CHRIST_VIEW, HEIGHTS } from './christPlan'
 import { FIGURE_FRAGMENT, FIGURE_VERTEX, IRON_FRAGMENT, IRON_VERTEX } from './christShader'
-import { FormPack, formPicture } from './formPack'
+import { FormPack, formPictures } from './formPack'
 import { openLookout } from './lookout'
 import type { OpenVenue } from './venue'
 
@@ -65,25 +65,25 @@ export function rays(): THREE.BufferGeometry {
 export const openChrist: OpenVenue<never> = (host) => openLookout(host, async () => {
   const { shared, small, rest } = host, files = FILES[small ? 'small' : 'large'], url = ([name, stamp]: readonly [string, number]): string => `/city/${name}?v=${stamp}`
   // What stands under him is made while he comes.
-  const [bytes, form, light, ground] = await Promise.all([gunzip(url(files.pack)), formPicture(url(files.form)), formPicture(url(files.light)), byTurns(buildChristGround(shared, host.scene.getObjectByName('horizon')), rest)])
+  const [bytes, [form, light], ground] = await Promise.all([gunzip(url(files.pack)), formPictures([url(files.form), url(files.light)]), byTurns(buildChristGround(shared, host.scene.getObjectByName('horizon')), rest)])
   const pack = new FormPack(bytes), object = Object.assign(new THREE.Group(), { name: 'christ' }), him = new THREE.Group()
   him.position.set(PLACE.x, HEIGHTS.feet, PLACE.z)
   him.rotation.y = Math.atan2(AHEAD[0], AHEAD[1])
   him.updateMatrixWorld()
   const uTurn = { value: new THREE.Matrix3().setFromMatrix4(him.matrixWorld) }
-  const skin = new THREE.ShaderMaterial({ uniforms: { ...shared, uForm: { value: form }, uLuz: { value: light }, uTurn }, vertexShader: FIGURE_VERTEX, fragmentShader: FIGURE_FRAGMENT })
+  const skin = new THREE.ShaderMaterial({ uniforms: { ...shared, uForm: { value: form!.texture }, uLuz: { value: light!.texture }, uTurn }, vertexShader: FIGURE_VERTEX, fragmentShader: FIGURE_FRAGMENT })
   const iron = new THREE.ShaderMaterial({ uniforms: { ...shared, uTurn }, vertexShader: IRON_VERTEX, fragmentShader: IRON_FRAGMENT, side: THREE.DoubleSide })
   for (const { name } of pack.pieces) him.add(new THREE.Mesh(await byTurns(pack.geometry(name), rest), skin))
   him.add(new THREE.Mesh(rays(), iron))
   object.add(ground.object, him)
   return {
-    object, view: CHRIST_VIEW, afar: { foot: { x: PLACE.x, y: 0, z: PLACE.z }, scale: SCALE }, change: CHANGE, instead: ['monteagudo'],
+    object, pictures: [form!, light!], view: CHRIST_VIEW, afar: { foot: { x: PLACE.x, y: 0, z: PLACE.z }, scale: SCALE }, change: CHANGE, instead: ['monteagudo'],
     flares: FLARES, tint: [1, 0.885, 0.7],
     says: 'Ante el Cristo de Monteagudo, sobre su castillo, con la huerta nevada debajo y Murcia enfrente. Las flechas dan la vuelta, más y menos acercan y alejan, y Escape vuelve a la ciudad.',
     dispose() {
       ground.dispose()
       for (const one of him.children as THREE.Mesh[]) one.geometry.dispose()
-      for (const one of [skin, iron, form, light]) one.dispose()
+      for (const one of [skin, iron, form!.texture, light!.texture]) one.dispose()
     },
   }
 })

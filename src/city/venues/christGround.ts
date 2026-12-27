@@ -236,7 +236,7 @@ function fixtures(m: Model): void {
 }
 
 /** The light that the lamps of the vega leave on the ground, over so many metres (`POOLS`), him in the middle. */
-export function pools(lamps: ArrayLike<number>, streets: readonly Flood[], size = 512): Uint8Array {
+export function* pools(lamps: ArrayLike<number>, streets: readonly Flood[], size = 512): Turns<Uint8Array> {
   const map = new Float32Array(size * size), cell = POOLS / size, spill = 17
   const add = (x: number, z: number, power: number): void => {
     const u = (x / POOLS + 0.5) * size, v = (z / POOLS + 0.5) * size, r = Math.ceil((spill * 2) / cell)
@@ -246,17 +246,22 @@ export function pools(lamps: ArrayLike<number>, streets: readonly Flood[], size 
       if (d < 4) map[j * size + i]! += power * (1 - d / 4) ** 2 / (1 + d * 3)
     }
   }
-  for (let k = 0; k < lamps.length; k += 3) add(lamps[k]! - PLACE.x, lamps[k + 2]! - PLACE.z, 0.62)
+  for (let k = 0; k < lamps.length; k += 3) { add(lamps[k]! - PLACE.x, lamps[k + 2]! - PLACE.z, 0.62); if (k % 120 === 0) yield }
   for (const { at, power } of streets) add(at[0], at[2], Math.min(1, 0.3 + power * 0.15))
-  return Uint8Array.from(map, (light) => Math.min(255, Math.sqrt(Math.min(1, light)) * 255))
+  yield
+  const out = new Uint8Array(size * size)
+  for (let at = 0; at < out.length; at += 1) { out[at] = Math.min(255, Math.sqrt(Math.min(1, map[at]!)) * 255); if (at % 65536 === 65535) yield }
+  return out
 }
 
 /** All that is in it, for the card. */
-function sheet({ count, at, face, lit, index }: Model): THREE.BufferGeometry {
+function* sheet({ count, at, face, lit, index }: Model): Turns<THREE.BufferGeometry> {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(at.slice(0, count * 3), 3))
+  yield
   geometry.setAttribute('aFace', new THREE.BufferAttribute(face.slice(0, count * 4), 4, true))
   geometry.setAttribute('aLit', new THREE.BufferAttribute(lit.slice(0, count * 4), 4, true))
+  yield
   geometry.setIndex(index)
   return geometry
 }
@@ -275,7 +280,7 @@ export function* buildChristGround(shared: Shared, far: THREE.Object3D | undefin
   yield
   village(m, street, true)
   yield
-  const group = Object.assign(new THREE.Group(), { name: 'monteagudo-near' }), made = sheet(m)
+  const group = Object.assign(new THREE.Group(), { name: 'monteagudo-near' }), made = yield* sheet(m)
   const material = new THREE.ShaderMaterial({ uniforms: { ...shared }, vertexShader: CHRIST_GROUND_VERTEX, fragmentShader: CHRIST_GROUND_FRAGMENT })
   const add = (one: THREE.Mesh, order = 0): void => { one.position.set(PLACE.x, 0, PLACE.z); one.updateMatrix(); one.matrixAutoUpdate = false; one.renderOrder = order; group.add(one) }
   add(new THREE.Mesh(made, material))
@@ -284,7 +289,7 @@ export function* buildChristGround(shared: Shared, far: THREE.Object3D | undefin
   // Only its last part (`addGroup`): the rest is what was made here. It is the city's, and goes on being so.
   if (rock) add(Object.assign(new THREE.Mesh(rock, [material]), { frustumCulled: false }))
   const lamps = (far?.getObjectByName('lamps') as THREE.Points | undefined)?.geometry.getAttribute('position')
-  const light = new THREE.DataTexture(pools(lamps?.array ?? [], street), 512, 512, THREE.RedFormat)
+  const light = new THREE.DataTexture(yield* pools(lamps?.array ?? [], street), 512, 512, THREE.RedFormat)
   light.minFilter = light.magFilter = THREE.LinearFilter
   light.needsUpdate = true
   yield
