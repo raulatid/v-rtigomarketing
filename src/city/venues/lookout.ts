@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { coast } from '../coast'
 import { buildSky } from '../scenery'
 import { writeShaders } from '../shaders'
+import { facesSierra } from '../sierra'
 import { buildFlurry, buildGust, buildTown, type Flare } from './lookoutAir'
 import { layDown, type Print } from './formPack'
 import { DRIFT } from './horizonDoor'
@@ -57,20 +58,23 @@ export const toCity = ({ foot, scale }: Stage['afar'], p: Spot): Spot => ({ x: f
 
 const smooth = (t: number): number => { const s = Math.max(0, Math.min(1, t)); return s * s * (3 - 2 * s) }
 
-/** What of the city's own horizon is wanted here too: the same pieces, that the card has already. */
+/**
+ * What of the city's own horizon is wanted here too: the same pieces, that the card has already. A copy forgets what its piece does each time it is drawn,
+ * and that is where the ranges leave out what is not ahead: without it, they stayed as the city last saw them, and whoever turned round had none.
+ */
 function backdrop(city: THREE.Scene, instead: readonly string[]): THREE.Object3D[] {
   const horizon = [...(city.getObjectByName('horizon')?.children ?? [])], sierra = city.getObjectByName('sierra')
   if (sierra) horizon.push(sierra)
-  return horizon.filter(({ name }) => !instead.includes(name)).map((one) => one.clone())
+  return horizon.filter(({ name }) => !instead.includes(name)).map((one) => Object.assign(one.clone(), { visible: true, onBeforeRender: one.onBeforeRender, onAfterRender: one.onAfterRender }))
 }
 
 export async function openLookout(host: VenueHost<never>, make: () => Promise<Stage>): Promise<Venue> {
   const { scene: city, camera, renderer, materials, shared, still, small, rest } = host, stage = await make()
   await rest()
-  const scene = new THREE.Scene(), gust = buildGust(shared, still), veil = new Veil(), flurry = buildFlurry(shared, stage.flares, stage.tint, small), town = buildTown(host.data, materials, small)
+  const scene = new THREE.Scene(), gust = buildGust(shared, still), veil = new Veil(), flurry = buildFlurry(shared, stage.flares, stage.tint, small), town = buildTown(host.data, materials, small), around = backdrop(city, stage.instead), sierra = around.find(({ name }) => name === 'sierra')
   scene.name = 'lookout'
   flurry.visible = shared.uSnow.value > 0
-  scene.add(buildSky(materials), ...backdrop(city, stage.instead), town, stage.object, flurry)
+  scene.add(buildSky(materials), ...around, town, stage.object, flurry)
   await rest()
   gust.visible = veil.mesh.visible = true
   scene.add(gust, veil.mesh)
@@ -154,6 +158,7 @@ export async function openLookout(host: VenueHost<never>, make: () => Promise<St
       camera.updateMatrixWorld()
       // The city does this for its sky, and there is no city now; and no lightning is left lit from it.
       inverse.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()
+      if (sierra) sierra.visible = facesSierra(camera)
       if (strike) strike.z = 0
       stage.update?.(seconds, elapsed, camera.position)
     },

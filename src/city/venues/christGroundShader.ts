@@ -50,56 +50,75 @@ varying vec3 vWay;
 flat varying float vKind;
 ${FROM}
 ${WEATHERED}
-/** One look for whatever way a surface faces: along it and up it if it is a wall, over it if it is a floor. */
-float over(vec3 p, vec2 wall, float floor_, float size) { return mix(noise(wall * size), noise(p.xz * size + 5.0), floor_); }
+/** Clouds and grains, so many to the metre, on whatever way a surface faces. Choosing one side or another would leave a seam between them, and a black one: there the card reads its blurriest noise. */
+vec2 round3(vec3 p, vec3 w, float size) {
+  p *= size / 32.0;
+  return texture2D(uNoise, p.xy).rg * w.z + texture2D(uNoise, p.zy + 0.37).rg * w.x + texture2D(uNoise, p.xz + 0.71).rg * w.y;
+}
+/** How much of a line there is so far from its middle. Under a pixel or so it gets no thinner, only fainter. */
+float line_(float off, float wide, float px) { float w = max(wide, px * 1.3); return smoothstep(w, w * 0.2, off) * wide / w; }
+/** Limestone comes apart along three sets of joints, square to one another and none of them plumb. */
+const mat3 JOINTS = mat3(0.883, -0.174, -0.437, 0.301, 0.923, 0.241, 0.361, -0.344, 0.867);
+/** The block that is there, in a rock that is all blocks: which way it has come to lean, and its tone. joint: metres over the surface to where the next one begins. */
+vec4 block(vec3 p, vec3 N, vec3 size, vec3 bent, out float joint) {
+  vec3 q = p * JOINTS / size + bent;
+  q.x += 7.3 * hash1(floor(q.y));
+  q.z += 5.1 * hash2(floor(q.yx));
+  vec3 one = floor(q), n = N * JOINTS, edge = (0.5 - abs(q - one - 0.5)) * size / sqrt(max(1.0 - n * n, 0.01));
+  joint = min(edge.x, min(edge.y * 2.2, edge.z)); // it opens from top to bottom sooner than along its beds
+  return vec4(hash3(one), hash3(one + 17.0), hash3(one + 41.0), hash3(one + 73.0)) - 0.5;
+}
 void main() {
   vec3 N = normalize(vN), dx = dFdx(vP), dy = dFdy(vP);
   int kind = int(vKind + 0.5);
   float px = max(length(dx), length(dy)), y = vP.y, far = length(vWay), lying = smoothstep(0.62, 0.80, N.y);
-  // Along what is flat, by the way it faces; what bends is measured along one axis or the other, or it would stretch with every turn of it.
-  vec2 side = kind == ${ROCK} || kind == ${EARTH} ? (abs(N.x) > abs(N.z) ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) : normalize(vec2(-N.z, N.x) + 0.0001), uv = vec2(dot(vP.xz, side), y);
+  // Along what is flat, by the way it faces; what bends is measured along one axis or the other, or it would stretch with every turn of it: only for what is worked out, never for what is read from a picture.
+  vec2 side = kind == ${EARTH} ? (abs(N.x) > abs(N.z) ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) : normalize(vec2(-N.z, N.x) + 0.0001), uv = vec2(dot(vP.xz, side), y);
   float broad = 1.0 - smoothstep(0.5, 1.9, px), close = 1.0 - smoothstep(0.12, 0.5, px), tiny = 1.0 - smoothstep(0.012, 0.05, px);
   vec3 albedo, light = vLit.rgb, glow = vec3(0.0);
-  float open = 1.0, bed = 0.0, h = 0.0, white = 1.0, rough = fbm(uv * 0.21) - 0.5;
+  float open = 1.0, bed = 0.0, h = 0.0, white = 1.0;
   // Seventy years on what was built for him, nine hundred on what was there before.
-  vec3 w = sides(N), old = years3(vP, w, kind == ${EARTH} ? 11.0 : 5.6), coat = photo3(vP, w, 0.62, PLASTER), leaning = N;
+  vec3 w = sides(N), old = years3(vP, w, kind == ${EARTH} ? 11.0 : 5.6), coat = kind == ${ROCK} ? vec3(1.0) : photo3(vP, w, 0.62, PLASTER), leaning = N;
+  vec2 large = round3(vP, w, 0.21);
+  float rough = large.r - 0.5;
   if (kind == ${ROCK}) {
     open = vLit.w;
-    float cliff = 1.0 - smoothstep(0.52, 0.76, N.y), fresh = smoothstep(0.40, 0.60, fbm(vec2(uv.x * 0.055, y * 0.03) + 3.0));
-    // Split in blocks from top to bottom and by its strata, each block with its own face; and the grain of what broke last.
-    float split = abs(mix(fbm(uv * vec2(0.34, 0.075) + 3.0), fbm(vP.xz * 0.21), lying) - 0.5) * 2.0, chink = abs(mix(fbm(uv * vec2(0.95, 0.24) + 11.0), fbm(vP.xz * 0.8 + 3.0), lying) - 0.5) * 2.0;
-    float grain = over(vP, uv, lying, 1.9), sand = over(vP, uv, lying, 7.3), bared = 1.0 - 0.85 * lying * uSnow;
-    h = (0.55 * smoothstep(0.0, 0.30, split) * broad + 0.22 * smoothstep(0.0, 0.34, chink) * broad + (0.16 * grain + 0.05 * sand * tiny) * close) * bared;
-    albedo = mix(vec3(0.26, 0.235, 0.20), mix(vec3(0.36, 0.305, 0.245), vec3(0.42, 0.30, 0.21), fresh), cliff) * (1.0 + 0.9 * rough * broad + 0.5 * (grain - 0.5) * close);
-    open *= (1.0 - 0.6 * smoothstep(0.16, 0.0, split) * broad * bared) * (1.0 - 0.5 * smoothstep(0.14, 0.0, chink) * close * bared);
-    leaning = leant3(leant3(N, vP, w, 0.13, PLASTER + RELIEF, 1.0), vP + 3.0, w, 0.7, FROST + RELIEF, 0.8);
-    albedo *= mix(0.80, 1.16, old.r) * mix(0.86, 1.14, old.g);
+    float cliff = 1.0 - smoothstep(0.52, 0.76, N.y), fresh = smoothstep(0.40, 0.60, fbm(vec2(dot(vP.xz, vec2(0.046, 0.031)), y * 0.03) + 3.0)), bared = 1.0 - smoothstep(0.48, 0.70, N.y) * uSnow;
+    // Broken in blocks as large as a room, and those in others as large as a chair: each leans its own way and has its own tone. And the grain of what broke last.
+    vec2 fair = round3(vP, w, 1.3), sand = round3(vP, w, 6.1);
+    float gap, chink;
+    vec4 room = block(vP, N, vec3(3.6, 5.4, 3.1), vec3(1.8 * large.r, 1.3 * large.g, 0.4 * fair.g), gap), chair = block(vP + 40.0, N, vec3(1.6, 2.3, 0.85), vec3(1.4 * fair.g, 0.5 * fair.r, 2.6 * large.r), chink);
+    // Few of them have come all the way apart.
+    float split = line_(gap, 0.30, px) * smoothstep(0.34, 0.60, fair.r) * bared, slit = line_(chink, 0.10, px) * smoothstep(0.46, 0.68, large.g) * bared;
+    // What rises within a pixel or two would come out as squares: from further off its lines tell it.
+    float crisp = 1.0 - smoothstep(0.03, 0.08, px);
+    h = (0.22 * smoothstep(0.0, 0.6, gap) * mix(0.35, 1.0, crisp) * close + 0.07 * smoothstep(0.0, 0.22, chink) * crisp + (0.20 * fair.g + 0.05 * sand.g * tiny) * close) * bared;
+    leaning = normalize(leant3(leant3(N, vP, w, 0.13, PLASTER + RELIEF, 1.0), vP + 3.0, w, 0.7, FROST + RELIEF, 0.8) + (0.75 * room.xyz + 0.45 * chair.xyz * close) * bared);
+    albedo = mix(vec3(0.26, 0.235, 0.20), mix(vec3(0.36, 0.305, 0.245), vec3(0.42, 0.30, 0.21), fresh), cliff) * (1.0 + 0.7 * rough * broad + 0.5 * (fair.g - 0.5) * close + 0.4 * (sand.g - 0.5) * tiny);
+    albedo *= (1.0 + 0.30 * room.w + 0.22 * chair.w * close) * mix(0.80, 1.16, old.r) * mix(0.86, 1.14, old.g) * (1.0 + 1.3 * min(old.b - 0.5, 0.05));
+    open *= (1.0 - 0.62 * split) * (1.0 - 0.45 * slit);
     // Lichen where nothing washes it.
-    albedo = mix(albedo, vec3(0.31, 0.30, 0.25), 0.45 * smoothstep(0.52, 0.70, over(vP, uv, lying, 0.9)) * close);
-    // Thorn and prickly pear on what is not a cliff, each with its round of snow and its dark side.
-    vec2 at = vP.xz * 0.62 + 1.3 * (noise(vP.xz * 0.5) - 0.5), one = floor(at), in_ = fract(at) - 0.5;
-    float lot = hash2(one), thick = 0.28 + 0.56 * smoothstep(0.38, 0.62, fbm(vP.xz * 0.045 + 9.0)), size = 0.20 + 0.26 * hash2(one + 7.0);
-    vec2 off = in_ - 0.35 * (vec2(hash2(one + 3.0), hash2(one + 5.0)) - 0.5);
-    float twigs = 0.36 * (noise(vP.xz * 4.3) - 0.5) + 0.16 * (noise(vP.xz * 11.0) - 0.5), shrub = step(lot, thick) * smoothstep(size, size * 0.45, length(off) + twigs);
-    // What has settled on the crown, and the side of it that the wind has left bare.
-    float cap = smoothstep(size * 1.02, size * 0.50, length(off + size * vec2(0.42, 0.30)) - 0.7 * twigs) * close;
-    float scrub = mix(thick * 0.62, shrub, close) * (1.0 - cliff) * smoothstep(1.0, 9.0, y) * smoothstep(104.0, 101.0, y);
-    albedo = mix(albedo, vec3(0.080, 0.082, 0.050) * (0.7 + 0.7 * noise(vP.xz * 6.0)), scrub * 0.75);
-    h += 0.7 * scrub * close;
-    bed = smoothstep(0.56, 0.74, N.y + 0.30 * rough * broad) * (1.0 - 0.50 * scrub * (0.5 + noise(vP.xz * 4.0)) * (1.0 - 0.85 * cap));
+    albedo = mix(albedo, vec3(0.31, 0.30, 0.25), 0.45 * smoothstep(0.52, 0.70, fair.g) * close);
+    // Thorn and prickly pear on what is not a cliff, each with its load of snow and its twigs through it: more of them on the side that faces whoever looks.
+    vec2 at = vP.xz * 0.55 + 1.3 * (noise(vP.xz * 0.5) - 0.5), one = floor(at), off = fract(at) - 0.5 - 0.45 * (vec2(hash2(one + 3.0), hash2(one + 5.0)) - 0.5);
+    float thick = 0.10 + 0.62 * smoothstep(0.40, 0.62, fbm(vP.xz * 0.045 + 9.0)), size = 0.22 + 0.30 * hash2(one + 7.0) * hash2(one + 13.0), shrub = step(hash2(one), thick) * smoothstep(1.05, 0.35, length(off) / size + 0.9 * (noise(vP.xz * 2.7) - 0.5));
+    shrub *= clamp(0.62 - 0.75 * dot(off, normalize(vWay.xz)) / size, 0.12, 1.0) * mix(0.75, 1.5 * smoothstep(0.28, 0.72, noise(vP.xz * 8.3)), tiny);
+    float scrub = mix(thick * 0.35, min(shrub, 1.0), close) * smoothstep(0.62, 0.80, N.y) * smoothstep(1.0, 9.0, y) * smoothstep(104.0, 101.0, y);
+    albedo = mix(albedo, vec3(0.200, 0.190, 0.125), scrub);
+    bed = smoothstep(0.56, 0.74, N.y + 0.30 * rough * broad + 0.13 * (fair.g - 0.5) * close) * (1.0 - 0.72 * scrub);
   } else if (kind == ${EARTH}) {
     // Rammed in courses of a cubit and a half, washed by nine centuries: the joints open, the pebbles come out, and the holes of the scaffolding are still there.
-    float row = y / 0.86, course = abs(fract(row) - 0.5) * 2.0, line = floor(row), worn = fbm(uv * vec2(0.33, 0.7) + 3.0);
+    float row = y / 0.86, line = floor(row), worn = large.g;
     vec2 hole = vec2(fract(uv.x / 1.05 + hash1(line) * 0.6) - 0.5, fract(row + 0.5) - 0.5) * vec2(1.05, 0.86);
-    float dark = smoothstep(0.075 + px * 0.5, 0.045 - px * 0.2, length(hole * vec2(1.0, 0.8))) * step(0.74, hash2(vec2(floor(uv.x / 1.05 + hash1(line) * 0.6), line))) * (1.0 - lying) * close;
-    float pebble = noise(uv * 5.2), grit = noise(uv * 15.0), run = noise(vec2(uv.x * 2.3, y * 0.13));
-    float joint = smoothstep(0.80, 0.99, course) * smoothstep(0.36, 0.58, worn);
+    float dark = line_(length(hole * vec2(1.0, 0.8)), 0.075, px) * step(0.74, hash2(vec2(floor(uv.x / 1.05 + hash1(line) * 0.6), line))) * (1.0 - lying) * close;
+    vec2 stones = round3(vP, w, 5.2);
+    float pebble = stones.g, grit = stones.r, joint = line_(abs(fract(row + 0.5) - 0.5) * 0.86, 0.075, px) * smoothstep(0.36, 0.58, worn);
     h = (0.05 * smoothstep(0.42, 0.75, pebble) + 0.012 * grit * tiny - 0.06 * joint - 0.10 * smoothstep(0.55, 0.75, worn) - 0.16 * dark) * close;
-    albedo = vec3(0.54, 0.425, 0.31) * (1.0 + 0.9 * (fbm(vec2(uv.x * 0.55, y * 0.14)) - 0.5) * broad + 0.45 * (pebble - 0.5) * close + 0.35 * (grit - 0.5) * tiny);
+    albedo = vec3(0.54, 0.425, 0.31) * (1.0 + 0.9 * rough * broad + 0.45 * (pebble - 0.5) * close + 0.35 * (grit - 0.5) * tiny);
     leaning = leant3(leant3(N, vP, w, 0.21, PLASTER + RELIEF, 0.9), vP + 3.0, w, 1.3, FROST + RELIEF, 0.7);
     albedo *= mix(0.78, 1.14, old.r) * mix(0.84, 1.16, old.g) * (1.0 + 1.1 * min(old.b - 0.5, 0.05)) * coat;
     h *= 1.0 - 0.85 * lying * uSnow;
-    albedo *= (0.93 + 0.14 * hash1(line * 1.7 + floor(uv.x / 2.6))) * (1.0 - 0.30 * joint * close) * (1.0 - 0.30 * smoothstep(0.50, 0.72, run) * broad) * (1.0 - 0.66 * dark);
+    albedo *= (0.93 + 0.14 * hash1(line * 1.7 + floor(uv.x / 2.6))) * (1.0 - 0.30 * joint * close) * (1.0 - 0.66 * dark);
   } else if (kind == ${BRICK}) {
     // A course to every two inches and a half, as the photograph has them.
     vec2 at = vec2(uv.x, -y);
@@ -145,7 +164,8 @@ void main() {
   // Every lamp here stands at the foot of what it lights: what faces down takes more of it than what the point it was worked out for does, and what faces up, less.
   float turned = dot(bumpy - N, normalize(vec3(0.0, -1.0, 0.0) + N * 0.35));
   light *= lampsOn() * clamp(1.0 + 1.5 * turned, 0.35, 1.7) * mix(1.0, open / max(vLit.w, 0.05), kind == ${ROCK} ? 0.8 : 0.0);
-  if (kind != ${ROCK}) bed = smoothstep(0.48, 0.76, bumpy.y + 0.62 * rough) * white;
+  // On rammed earth, by what is as large as a hand: what would lie in each joint and behind each pebble is thinner than a pixel, and would blink.
+  if (kind != ${ROCK}) bed = smoothstep(0.48, 0.76, (kind == ${EARTH} ? leaning.y : bumpy.y) + 0.62 * rough) * white;
   float snow = bed * uSnow * 0.94;
   if (snow > 0.01 && kind != ${LAMP}) {
     // It lies smooth over what it covers, and what sticks out of it is bare.

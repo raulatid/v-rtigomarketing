@@ -296,15 +296,28 @@ void main() { gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition 
 /** The depth buffer tells apart what is three metres from it that far, at best: the lamps are nearer by twenty five, the plain further by as much. */
 const SEAL_AT = 3672
 
-/** Which way it lies, in degrees clockwise from the north, and from end to end. */
+/** Which way the strip lies, in degrees clockwise from the north, and from end to end: with room for whoever goes about the city. */
 const MIDDLE = 167.5, WIDE = 195
-/** Whether any of it can be in the picture. The camera's reach ends long before it, and it is not where it seems: a sphere round it would never be left out. */
-export function facesSierra({ matrixWorld: { elements: e }, projectionMatrix: { elements: p } }: THREE.Camera): boolean {
-  // Straight down, or nearly, one can see all round.
-  const flat = Math.hypot(e[8]!, e[10]!)
-  if (flat < 0.35) return true
-  const half = Math.atan(1 / p[0]! / flat), off = Math.atan2(-e[8]!, e[10]!) - (MIDDLE * Math.PI) / 180
-  return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half + (WIDE * Math.PI) / 360
+/** Where it ends, east and south: going about, now one and now another is the last of it to be seen. */
+const EAST = [[3745, 220], [6971, 122], [8782, 153], [18351, 320]] as const, WEST = [[-3666, 2593], [-6690, 3018], [-8776, 3603], [-14865, 5515], [-17208, 6385]] as const
+/** How far round from the south that is, towards the east (-1) or the west. */
+const farthest = (ends: readonly (readonly [number, number])[], x: number, z: number, side: number): number => ends.reduce((far, [east, south]) => Math.max(far, side * Math.atan2(x - east, south - z)), -Math.PI)
+const VIEW = new THREE.Matrix4(), SLICES = 8
+/** Whether any of it can be in the picture. The camera's reach ends long before it, and it is not where it seems: of a sphere round it, now an end was left out until it jumped in, and now all of it, by whoever looked straight at it. */
+export function facesSierra({ matrixWorld: { elements: at }, matrixWorldInverse, projectionMatrix }: THREE.Camera): boolean {
+  const x = at[12]!, z = at[14]!, east = -farthest(EAST, x, z, -1), wide = farthest(WEST, x, z, 1) - east, e = VIEW.multiplyMatrices(projectionMatrix, matrixWorldInverse).elements
+  // How steep, from its nearest foot to over its tops.
+  const low = -0.02 - Math.max(0, at[13]!) / 2200, high = 0.2
+  next: for (let slice = 0; slice < SLICES; slice += 1) {
+    for (let side = 0; side < 4; side += 1) {
+      const row = side >> 1, sign = side & 1 ? -1 : 1, a = e[3]! + sign * e[row]!, b = e[7]! + sign * e[row + 4]!, c = e[11]! + sign * e[row + 8]!
+      let inside = false
+      for (let corner = 0; corner < 4 && !inside; corner += 1) { const way = east + (wide * (slice + (corner & 1))) / SLICES; inside = b * (corner & 2 ? high : low) + c * Math.cos(way) - a * Math.sin(way) >= 0 }
+      if (!inside) continue next
+    }
+    return true
+  }
+  return false
 }
 export function* buildSierra(shared: Shared, uTowns: THREE.IUniform<THREE.Texture>): Turns<THREE.Group> {
   const { white, amber } = shrineFloods(), street: Flood[] = sierraLamps().filter((lamp) => !lamp[4]).map(([x, y, z]) => ({ at: [x, y, z], far: 9, power: 2.2 }))
@@ -334,8 +347,6 @@ export function* buildSierra(shared: Shared, uTowns: THREE.IUniform<THREE.Textur
   geometry.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1))
   geometry.addGroup(0, things, 0)
   geometry.addGroup(things, index.length - things, 1)
-  // Not where it is, which is past the camera's reach, but so that it is left out when one looks north.
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(1900, 0, 11800), 11000)
   const ring: number[] = [], seam: number[] = []
   for (let i = 0; i <= 40; i += 1) {
     const a = ((MIDDLE - WIDE / 2 + (i / 40) * WIDE) * Math.PI) / 180
@@ -344,15 +355,15 @@ export function* buildSierra(shared: Shared, uTowns: THREE.IUniform<THREE.Textur
   }
   strip.setAttribute('position', new THREE.Float32BufferAttribute(ring, 3))
   strip.setIndex(seam)
-  const add = (shape: THREE.BufferGeometry, order: number, culled: boolean, material: THREE.ShaderMaterial | THREE.ShaderMaterial[]): void => {
+  const add = (shape: THREE.BufferGeometry, order: number, material: THREE.ShaderMaterial | THREE.ShaderMaterial[]): void => {
     const mesh = new THREE.Mesh(shape, material)
-    mesh.frustumCulled = culled
+    mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
     mesh.renderOrder = order
     group.add(mesh)
   }
   const uniforms = { ...shared, uTowns }
-  add(geometry, -20, true, [new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }), new THREE.ShaderMaterial({ uniforms, vertexShader: LAND_VERTEX, fragmentShader: LAND_FRAGMENT })])
-  add(strip, -19, false, new THREE.ShaderMaterial({ vertexShader: SEAL_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, colorWrite: false, depthFunc: THREE.GreaterDepth }))
+  add(geometry, -20, [new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }), new THREE.ShaderMaterial({ uniforms, vertexShader: LAND_VERTEX, fragmentShader: LAND_FRAGMENT })])
+  add(strip, -19, new THREE.ShaderMaterial({ vertexShader: SEAL_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, colorWrite: false, depthFunc: THREE.GreaterDepth }))
   return group
 }
