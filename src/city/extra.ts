@@ -19,6 +19,8 @@ export interface ExtraHost {
   small: boolean
   /** An upright window, as `src/home/loading/plates.ts` chooses its picture: the city comes out from behind it and has to match. */
   tall: boolean
+  /** What whoever looks is about: the city turns on its own, somebody has it in hand, it is a map with its names, or they are at something else that is not to be disturbed. */
+  watch(): 'flight' | 'hand' | 'map' | 'busy'
 }
 
 /** The way into one of `venues/doors.ts`, seen from the city. */
@@ -37,4 +39,6 @@ export interface Extra {
   /** Once a frame while the city is what is seen. */
   update?(seconds: number, elapsed: number, eye: THREE.Vector3): void
   door?: Door
+  /** How much it would have the eye look up now, in radians. */
+  readonly gaze?: number
 }

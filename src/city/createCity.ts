@@ -112,6 +112,8 @@ const LEANS = 0.25, BESIDE = 200
 const FITS = 0.4
 /** Milliseconds that a finger on a place says that one is about to go in: after that it is there for something else. */
 const HOLDS = 1500
+/** Milliseconds since a hand was last on the city for it to go on its own again; and how fast the eye goes where it is asked to look, in shares a second. */
+const LEFT_ALONE = 5000, GAZES = 2.4
 /** Milliseconds since the city opened, and since there was a hand or a pointer over it, that make a moment nobody minds. */
 const SETTLED = 20_000, IDLE = 1200
 /** What a picture costs once `relieve` has done its part, of what it costs when the city opens: measured on an M1. */
@@ -280,7 +282,7 @@ export async function createCity(options: CityOptions) {
   scene.add(landmarks, river.group)
 
   // --- What joins it later -------------------------------------------------------------------
-  const host: ExtraHost = { data, lamps: carved.river.lamps, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth }
+  const host: ExtraHost = { data, lamps: carved.river.lamps, materials, shared, festive: options.festive, still: options.still, small, tall: canvas.clientHeight > canvas.clientWidth, watch: () => watch() }
   const extras: Extra[] = [], beacons = buildBeacons(shared, options.still)
   let life: import('./life').Life | null = null, sierra: THREE.Group | null = null, roads: THREE.Group | null = null
   /** It has been taken down. */
@@ -538,6 +540,19 @@ export async function createCity(options: CityOptions) {
   let pressing: PlaceId | null = null, pressedAt = 0
   /** All of the city is there, and nobody has a hand or a pointer over it: a short stop is nobody's. */
   const idle = (): boolean => complete && landing >= 1 && visits.id === null && performance.now() - opened > SETTLED && performance.now() - Math.max(touched, hovered) > IDLE
+  /** How much it is looking up, in radians: there is something to be seen up there. */
+  let gazing = 0
+  const gaze = (elapsed: number): void => {
+    const asked = charting || closeups?.on || landing < 1 ? 0 : extras.reduce((most, one) => Math.max(most, one.gaze ?? 0), 0)
+    gazing += (asked - gazing) * (1 - Math.exp(-elapsed * GAZES))
+    if (gazing < 1e-5) gazing = 0
+    else if (!closeups?.on) camera.rotateX(gazing)
+  }
+  const watch = (): ReturnType<ExtraHost['watch']> => {
+    if (charting) return 'map'
+    if (charted > 0 || closeups?.on || riding || pointed || landing < 1 || visits.onTheWay) return 'busy'
+    return visits.id === null && (!touched || performance.now() - touched > LEFT_ALONE) ? 'flight' : 'hand'
+  }
   const air = {
     turn: (right: number, down: number): void => { if (closeups?.on) closeups.lean(right, down); else hold().turn(right, down) },
     zoom: (times: number): void => {
@@ -655,7 +670,8 @@ export async function createCity(options: CityOptions) {
     const { x, y, z } = aim()
     climb = Math.max(TAKE_OFF, Math.min(3.8, 1.4 + camera.position.distanceTo(riderAt.set(x, y, z)) / 500))
     fromPosition.copy(camera.position)
-    fromTurn.copy(camera.quaternion)
+    // It goes on looking up as much as it was on top of that.
+    fromTurn.copy(camera.quaternion).multiply(toTurn.setFromAxisAngle(sight.set(1, 0, 0), -gazing))
   }
   /** To the opening picture, from where one is and from where one was looking. */
   const home = (pace?: THREE.Vector3): void => {
@@ -752,6 +768,7 @@ export async function createCity(options: CityOptions) {
     shared.uBeam.value.w = 0
     if (visits.step(elapsed, seconds)) {
       // The camera is theirs.
+      gazing = 0
     } else if (riding && ground) {
       const { rider } = ground
       advance(ride, controls, terrain, elapsed)
@@ -786,6 +803,7 @@ export async function createCity(options: CityOptions) {
         if (!options.still) tour += elapsed
         fly(tour)
       }
+      gaze(elapsed)
     }
     if (!visits.id && !riding && landing >= 1) lean(under ?? beside(), elapsed)
     for (const { door } of extras) door?.point(under === door.id)
